@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   Compe-In — Design System
+   Deep navy + teal accent palette with dark mode support.
+   ============================================================================ */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border-color);
+  --color-muted: var(--muted);
+
+  /* Brand */
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-fg);
+
+  /* Status */
+  --color-status-open: var(--status-open);
+  --color-status-closing: var(--status-closing);
+  --color-status-ongoing: var(--status-ongoing);
+  --color-status-ended: var(--status-ended);
+
+  /* Fonts */
+  --font-sans: var(--font-geist-sans), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* --------------------------------------------------------------------------
+   Light Mode (default)
+   -------------------------------------------------------------------------- */
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --surface-hover: #f1f5f9;
+  --border-color: #e2e8f0;
+  --muted: #64748b;
+
+  --primary: #1e3a5f;
+  --primary-hover: #2a4a73;
+  --primary-fg: #ffffff;
+  --accent: #14b8a6;
+  --accent-hover: #0d9488;
+  --accent-fg: #ffffff;
+
+  --status-open: #059669;
+  --status-closing: #d97706;
+  --status-ongoing: #2563eb;
+  --status-ended: #94a3b8;
+}
+
+/* --------------------------------------------------------------------------
+   Dark Mode
+   -------------------------------------------------------------------------- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b1120;
+    --foreground: #e2e8f0;
+    --surface: #1a2332;
+    --surface-hover: #243044;
+    --border-color: #2d3f56;
+    --muted: #94a3b8;
+
+    --primary: #38bdf8;
+    --primary-hover: #7dd3fc;
+    --primary-fg: #0b1120;
+    --accent: #2dd4bf;
+    --accent-hover: #5eead4;
+    --accent-fg: #0b1120;
+
+    --status-open: #34d399;
+    --status-closing: #fbbf24;
+    --status-ongoing: #60a5fa;
+    --status-ended: #64748b;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Base
+   -------------------------------------------------------------------------- */
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* Smooth transitions for theme switching */
+* {
+  transition-property: background-color, border-color, color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-in-out;
+}
+
+/* --------------------------------------------------------------------------
+   Scrollbar styling (webkit)
+   -------------------------------------------------------------------------- */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+/* --------------------------------------------------------------------------
+   Focus ring utility
+   -------------------------------------------------------------------------- */
+.focus-ring {
+  outline: none;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
