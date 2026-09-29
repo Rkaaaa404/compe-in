@@ -26,6 +26,7 @@ export const competitionSchema = z.object({
   instagram_url: z.url('URL tidak valid').optional().or(z.literal('')),
   linkedin_url: z.url('URL tidak valid').optional().or(z.literal('')),
   contact_url: z.string().optional(),
+  image_path: z.string().optional().or(z.literal('')),
 });
 
 export type CompetitionFormData = z.infer<typeof competitionSchema>;
