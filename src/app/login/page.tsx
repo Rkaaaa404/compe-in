@@ -11,6 +11,11 @@ function LoginContent() {
   const supabase = createClient();
 
   const handleLogin = async () => {
+    if (!supabase) {
+      alert('Koneksi Supabase belum dikonfigurasi. Silakan periksa file .env.local.');
+      return;
+    }
+
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -43,10 +48,17 @@ function LoginContent() {
           </div>
         )}
 
+        {!supabase && (
+          <div className="rounded-lg bg-amber-500/10 border border-amber-500/20 p-3 text-xs text-amber-500 text-left">
+            <span className="font-semibold">Perhatian:</span> Supabase belum dikonfigurasi. Periksa kredensial di <code>.env.local</code>.
+          </div>
+        )}
+
         {/* Login button */}
         <button
           onClick={handleLogin}
-          className="w-full flex items-center justify-center gap-3 rounded-xl bg-surface border border-border px-6 py-3.5 text-sm font-semibold text-foreground hover:bg-surface-hover transition-all shadow-sm hover:shadow-md"
+          disabled={!supabase}
+          className="w-full flex items-center justify-center gap-3 rounded-xl bg-surface border border-border px-6 py-3.5 text-sm font-semibold text-foreground hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow-md"
         >
           {/* Google icon */}
           <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">

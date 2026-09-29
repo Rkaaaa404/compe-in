@@ -40,7 +40,6 @@ const NAV_LINKS: NavLink[] = [
     href: '/competitions/new',
     label: 'Tambah',
     icon: <Plus size={18} />,
-    authRequired: true,
   },
   {
     href: '/admin',

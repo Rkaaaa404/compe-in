@@ -1,0 +1,506 @@
+import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import Image from 'next/image';
+import { getCompetitionBySlug } from '@/lib/services/competitions';
+import { createClient } from '@/lib/supabase/server';
+import {
+  CATEGORY_LABELS,
+  LEVEL_LABELS,
+  STAGE_TYPE_LABELS,
+  STATUS_LABELS,
+  type Stage,
+} from '@/types';
+import {
+  formatDate,
+  formatDateTime,
+  daysUntil,
+  formatIDR,
+} from '@/lib/utils/dates';
+import { getNearestDeadline } from '@/lib/utils/status';
+import { CompetitionActions } from '@/components/competitions/CompetitionActions';
+import { InstagramIcon } from '@/components/ui/Icons';
+import {
+  Trophy,
+  Calendar,
+  Clock,
+  Coins,
+  Globe,
+  FileText,
+  Phone,
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  ExternalLink,
+  MapPin,
+  Building,
+} from 'lucide-react';
+
+interface PageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export default async function CompetitionDetailPage({ params }: PageProps) {
+  const { slug } = await params;
+  const competition = await getCompetitionBySlug(slug);
+
+  if (!competition) {
+    notFound();
+  }
+
+  // Get current auth user to determine edit permissions
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  let isAdmin = false;
+  if (user) {
+    const { data: profile } = await supabase
+      .from('users')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+    isAdmin = profile?.role === 'admin';
+  }
+
+  const nearestStage = getNearestDeadline(competition.stages);
+  const daysRemaining = nearestStage ? daysUntil(nearestStage.end_date) : null;
+
+  // Check data freshness (> 30 days)
+  const isStale =
+    competition.last_verified_at &&
+    daysUntil(competition.last_verified_at) < -30;
+
+  // Filter registration stages for batch comparison table
+  const registrationStages = competition.stages.filter(
+    (s) => s.type === 'registration'
+  );
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+      {/* Top back navigation */}
+      <div className="flex items-center justify-between">
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors"
+        >
+          <ArrowLeft size={15} /> Kembali ke Dashboard
+        </Link>
+
+        <CompetitionActions
+          competition={competition}
+          currentUserId={user?.id}
+          isAdmin={isAdmin}
+        />
+      </div>
+
+      {/* Hero Banner Header */}
+      <div className="relative rounded-3xl overflow-hidden border border-border bg-surface shadow-sm">
+        {competition.image_path ? (
+          <div className="relative h-48 sm:h-72 w-full overflow-hidden bg-background">
+            <Image
+              src={competition.image_path}
+              alt={competition.name}
+              fill
+              className="object-cover"
+              priority
+              unoptimized
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/40 to-transparent" />
+          </div>
+        ) : (
+          <div className="h-28 sm:h-36 w-full bg-gradient-to-r from-primary/30 via-accent/20 to-primary/10 border-b border-border/50" />
+        )}
+
+        <div className="p-5 sm:p-8 space-y-4">
+          {/* Status & Category Pills */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-semibold tracking-wide ${
+                competition.status === 'open'
+                  ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/25'
+                  : competition.status === 'closing_soon'
+                    ? 'bg-amber-500/15 text-amber-500 border border-amber-500/25'
+                    : competition.status === 'ongoing'
+                      ? 'bg-blue-500/15 text-blue-500 border border-blue-500/25'
+                      : 'bg-slate-500/15 text-slate-500 border border-slate-500/25'
+              }`}
+            >
+              ● {STATUS_LABELS[competition.status]}
+            </span>
+
+            <span className="px-3 py-1 rounded-full text-xs font-medium bg-surface border border-border text-foreground">
+              {CATEGORY_LABELS[competition.category]}
+            </span>
+
+            {competition.level && (
+              <span className="px-3 py-1 rounded-full text-xs font-medium bg-surface border border-border text-muted">
+                {LEVEL_LABELS[competition.level]}
+              </span>
+            )}
+          </div>
+
+          {/* Title & Organizer */}
+          <div>
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-foreground tracking-tight">
+              {competition.name}
+            </h1>
+            {competition.organizer && (
+              <p className="text-sm sm:text-base text-muted mt-1.5 flex items-center gap-2">
+                <Building size={16} className="text-accent shrink-0" />
+                {competition.organizer}
+              </p>
+            )}
+          </div>
+
+          {/* Data Freshness Indicator */}
+          <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs border-t border-border/70 text-muted">
+            <div className="flex items-center gap-2 flex-wrap">
+              {isStale && (
+                <span className="inline-flex items-center gap-1 text-amber-500 font-semibold">
+                  <AlertTriangle size={14} /> Data mungkin usang
+                </span>
+              )}
+              <span>
+                Terakhir diverifikasi:{' '}
+                {competition.last_verified_at
+                  ? formatDate(competition.last_verified_at)
+                  : 'Baru ditambahkan'}
+              </span>
+            </div>
+
+            {competition.source_url && (
+              <a
+                href={competition.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
+              >
+                Lihat Sumber Data Asli <ExternalLink size={12} />
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Grid: Content (8 cols) + Sidebar (4 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* Left Column: Details & Timeline */}
+        <div className="lg:col-span-8 space-y-8">
+          {/* Nearest Deadline Widget */}
+          {nearestStage && (
+            <div className="rounded-2xl border border-accent/30 bg-accent/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-accent">
+                  Batas Waktu Terdekat
+                </span>
+                <h3 className="text-base font-bold text-foreground">
+                  {nearestStage.name}
+                </h3>
+                <p className="text-xs text-muted">
+                  Deadline: {formatDateTime(nearestStage.end_date)}
+                </p>
+              </div>
+
+              <div className="text-left sm:text-right shrink-0">
+                {daysRemaining !== null && (
+                  <div
+                    className={`inline-block px-4 py-2 rounded-xl text-sm font-bold ${
+                      daysRemaining <= 3
+                        ? 'bg-rose-500/20 text-rose-500 border border-rose-500/30'
+                        : daysRemaining <= 7
+                          ? 'bg-amber-500/20 text-amber-500 border border-amber-500/30'
+                          : 'bg-accent/20 text-accent border border-accent/30'
+                    }`}
+                  >
+                    {daysRemaining === 0
+                      ? 'Hari Ini Terakhir!'
+                      : daysRemaining > 0
+                        ? `${daysRemaining} Hari Lagi`
+                        : 'Sudah Berakhir'}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Description */}
+          {competition.description && (
+            <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-3">
+              <h2 className="text-lg font-bold text-foreground">
+                Tentang Kompetisi
+              </h2>
+              <div className="text-sm text-foreground/90 whitespace-pre-line leading-relaxed">
+                {competition.description}
+              </div>
+            </div>
+          )}
+
+          {/* Stages Timeline */}
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-6">
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+                  <Calendar size={20} className="text-accent" />
+                  Alur & Jadwal Tahapan
+                </h2>
+                <p className="text-xs text-muted mt-0.5">
+                  Seluruh tahapan kegiatan dari awal hingga penganugerahan pemenang.
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-muted">
+                {competition.stages.length} Tahap
+              </span>
+            </div>
+
+            <div className="relative pl-6 space-y-8 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-border">
+              {competition.stages.map((stage: Stage, index: number) => {
+                const isPast = new Date(stage.end_date) < new Date();
+                const isNow =
+                  new Date(stage.start_date) <= new Date() &&
+                  new Date(stage.end_date) >= new Date();
+
+                return (
+                  <div key={stage.id} className="relative group">
+                    {/* Node Dot */}
+                    <span
+                      className={`absolute -left-6 top-1 h-5 w-5 rounded-full border-2 flex items-center justify-center transition-all ${
+                        isNow
+                          ? 'bg-accent border-accent text-accent-foreground ring-4 ring-accent/20'
+                          : isPast
+                            ? 'bg-surface border-muted/50 text-muted'
+                            : 'bg-surface border-border text-foreground'
+                      }`}
+                    >
+                      {isPast ? (
+                        <CheckCircle2 size={12} className="text-muted" />
+                      ) : (
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                      )}
+                    </span>
+
+                    {/* Stage Card */}
+                    <div
+                      className={`rounded-xl border p-4 sm:p-5 transition-all ${
+                        isNow
+                          ? 'bg-accent/[0.04] border-accent/40 shadow-sm'
+                          : 'bg-background border-border/80'
+                      }`}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-sm font-bold text-foreground">
+                            {stage.name}
+                          </h3>
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface border border-border text-muted">
+                            {STAGE_TYPE_LABELS[stage.type]}
+                          </span>
+                          {stage.is_attendance_required && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/15 text-rose-500 border border-rose-500/25">
+                              Wajib Hadir
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Fee Badge */}
+                        <div className="text-xs font-semibold">
+                          {stage.is_free ? (
+                            <span className="text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-md">
+                              Gratis
+                            </span>
+                          ) : (
+                            <span className="text-foreground bg-surface border border-border px-2 py-0.5 rounded-md">
+                              {stage.price_idr ? formatIDR(stage.price_idr) : 'Berbayar'}
+                              {stage.price_note ? ` (${stage.price_note})` : ''}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Dates */}
+                      <div className="flex items-center gap-4 text-xs text-muted mt-2">
+                        <div className="flex items-center gap-1.5">
+                          <Clock size={13} className="text-accent" />
+                          <span>
+                            {formatDateTime(stage.start_date)} —{' '}
+                            {formatDateTime(stage.end_date)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Registration Batch Comparison Table */}
+          {registrationStages.length > 1 && (
+            <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-4">
+              <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+                <Coins size={18} className="text-accent" />
+                Perbandingan Biaya & Batch Pendaftaran
+              </h2>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-border bg-background text-muted">
+                    <tr>
+                      <th className="py-2.5 px-3 font-semibold">Gelombang</th>
+                      <th className="py-2.5 px-3 font-semibold">Periode</th>
+                      <th className="py-2.5 px-3 font-semibold">Biaya</th>
+                      <th className="py-2.5 px-3 font-semibold">Keterangan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {registrationStages.map((stage) => (
+                      <tr key={stage.id} className="hover:bg-surface-hover/50">
+                        <td className="py-3 px-3 font-medium text-foreground">
+                          {stage.name}
+                        </td>
+                        <td className="py-3 px-3 text-muted">
+                          {formatDate(stage.start_date)} - {formatDate(stage.end_date)}
+                        </td>
+                        <td className="py-3 px-3 font-bold text-foreground">
+                          {stage.is_free
+                            ? 'Gratis'
+                            : stage.price_idr
+                              ? formatIDR(stage.price_idr)
+                              : 'Berbayar'}
+                        </td>
+                        <td className="py-3 px-3 text-muted">
+                          {stage.price_note || '-'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right Column: Links & Info Sidebar */}
+        <div className="lg:col-span-4 space-y-6">
+          {/* Quick Info Box */}
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-4">
+            <h3 className="text-sm font-bold text-foreground uppercase tracking-wider text-muted">
+              Ringkasan Info
+            </h3>
+
+            <div className="space-y-3 text-xs">
+              <div className="flex justify-between py-1 border-b border-border/60">
+                <span className="text-muted">Kategori</span>
+                <span className="font-semibold text-foreground">
+                  {CATEGORY_LABELS[competition.category]}
+                </span>
+              </div>
+
+              <div className="flex justify-between py-1 border-b border-border/60">
+                <span className="text-muted">Tingkat</span>
+                <span className="font-semibold text-foreground">
+                  {competition.level ? LEVEL_LABELS[competition.level] : 'Nasional'}
+                </span>
+              </div>
+
+              <div className="flex justify-between py-1 border-b border-border/60">
+                <span className="text-muted">Status</span>
+                <span className="font-semibold text-foreground">
+                  {STATUS_LABELS[competition.status]}
+                </span>
+              </div>
+
+              <div className="flex justify-between py-1 border-b border-border/60">
+                <span className="text-muted">Jumlah Tahap</span>
+                <span className="font-semibold text-foreground">
+                  {competition.stages.length} Tahap
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* External Links */}
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-4">
+            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+              <Globe size={16} className="text-accent" />
+              Tautan & Kontak Resmi
+            </h3>
+
+            <div className="space-y-2.5">
+              {competition.website_url ? (
+                <a
+                  href={competition.website_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-between p-3 rounded-xl bg-background border border-border hover:bg-surface-hover text-xs font-semibold text-foreground transition-all group"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <Globe size={15} className="text-accent" /> Website Resmi
+                  </span>
+                  <ExternalLink
+                    size={14}
+                    className="text-muted group-hover:text-foreground shrink-0"
+                  />
+                </a>
+              ) : null}
+
+              {competition.guidebook_url ? (
+                <a
+                  href={competition.guidebook_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-between p-3 rounded-xl bg-background border border-border hover:bg-surface-hover text-xs font-semibold text-foreground transition-all group"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <FileText size={15} className="text-rose-500" /> Buku Panduan (PDF)
+                  </span>
+                  <ExternalLink
+                    size={14}
+                    className="text-muted group-hover:text-foreground shrink-0"
+                  />
+                </a>
+              ) : null}
+
+              {competition.instagram_url ? (
+                <a
+                  href={competition.instagram_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-between p-3 rounded-xl bg-background border border-border hover:bg-surface-hover text-xs font-semibold text-foreground transition-all group"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <InstagramIcon size={15} className="text-pink-500" /> Instagram
+                  </span>
+                  <ExternalLink
+                    size={14}
+                    className="text-muted group-hover:text-foreground shrink-0"
+                  />
+                </a>
+              ) : null}
+
+              {competition.contact_url ? (
+                <div className="p-3 rounded-xl bg-background border border-border text-xs space-y-1">
+                  <span className="flex items-center gap-2 text-muted font-medium">
+                    <Phone size={14} className="text-emerald-500" /> Narahubung Panitia
+                  </span>
+                  <p className="font-semibold text-foreground pl-5 break-all">
+                    {competition.contact_url}
+                  </p>
+                </div>
+              ) : null}
+
+              {!competition.website_url &&
+                !competition.guidebook_url &&
+                !competition.instagram_url &&
+                !competition.contact_url && (
+                  <p className="text-xs text-muted">
+                    Tidak ada tautan eksternal yang dicantumkan.
+                  </p>
+                )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

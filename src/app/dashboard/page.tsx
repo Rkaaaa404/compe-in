@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { Search } from 'lucide-react';
+import Link from 'next/link';
+import { Search, Plus } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'Dashboard',
@@ -70,6 +71,14 @@ export default function DashboardPage() {
           Kompetisi yang ditambahkan akan muncul di sini. 
           Mulai dengan menambah kompetisi pertamamu!
         </p>
+        <div className="mt-5">
+          <Link
+            href="/competitions/new"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:bg-accent-hover transition-colors shadow-sm"
+          >
+            <Plus size={16} /> Tambah Kompetisi Baru
+          </Link>
+        </div>
       </div>
     </div>
   );
