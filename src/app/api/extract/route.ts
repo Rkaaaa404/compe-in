@@ -221,7 +221,7 @@ Instruksi:
 `;
 
     const result = await generateObject({
-      model: google('gemini-2.0-flash'),
+      model: google('gemini-3.8-flash'),
       schema: extractionSchema,
       prompt,
     });

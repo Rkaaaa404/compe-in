@@ -25,6 +25,10 @@ import {
   AlertCircle,
   Loader2,
   ExternalLink,
+  Sparkles,
+  Wand2,
+  X,
+  RotateCcw,
 } from 'lucide-react';
 
 interface CompetitionFormProps {
@@ -78,6 +82,59 @@ export function CompetitionForm({
   const [isUploading, setIsUploading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+
+  // AI Caption Refiner state
+  const [isRefineOpen, setIsRefineOpen] = useState(false);
+  const [rawCaption, setRawCaption] = useState('');
+  const [isRefining, setIsRefining] = useState(false);
+  const [refinedPreview, setRefinedPreview] = useState<string | null>(null);
+  const [refineError, setRefineError] = useState<string | null>(null);
+
+  const handleRefineCaption = async (overrideCaption?: string) => {
+    const textToProcess = overrideCaption !== undefined ? overrideCaption : rawCaption;
+    if (!textToProcess.trim()) {
+      setRefineError('Masukkan atau tempelkan teks caption terlebih dahulu.');
+      return;
+    }
+
+    setRefineError(null);
+    setIsRefining(true);
+    try {
+      const res = await fetch('/api/refine-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          caption: textToProcess,
+          competitionName: formData.competition.name || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (!data.success || !data.description) {
+        throw new Error(data.error || 'Gagal merapikan deskripsi');
+      }
+
+      setRefinedPreview(data.description);
+    } catch (err: any) {
+      setRefineError(err.message || 'Terjadi kesalahan saat memproses caption.');
+    } finally {
+      setIsRefining(false);
+    }
+  };
+
+  const handleApplyRefined = () => {
+    if (!refinedPreview) return;
+    handleCompetitionChange('description', refinedPreview);
+    setIsRefineOpen(false);
+    setRefinedPreview(null);
+    setRawCaption('');
+  };
+
+  const handleSampleCaption = () => {
+    const sample = `🔥🚀 HALO WARGA TECH!! PROUDLY PRESENT: UI HACKFEST 2026 🎉🏆 Siapkan tim kalian 3 orang buat bikin solusi AI terbaik. Total hadiah 25 JUTA RUPIAH!! E-sertif buat semua peserta yaaa. Terbuka untuk seluruh mhs D3/D4/S1 se-Indonesia. Jangan lupa follow @uihackfest dan tag 3 temen kalian di kolom komentar!! #lomba #hackathon #infolomba #fyp #coding`;
+    setRawCaption(sample);
+    handleRefineCaption(sample);
+  };
 
   const handleCompetitionChange = (field: string, value: any) => {
     setFormData((prev) => ({
@@ -272,18 +329,128 @@ export function CompetitionForm({
           </div>
 
           {/* Deskripsi */}
-          <div className="sm:col-span-12">
-            <label className="block text-xs font-medium text-foreground mb-1">
-              Deskripsi Singkat / Ketentuan Kompetisi
-            </label>
+          <div className="sm:col-span-12 space-y-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <label className="block text-xs font-medium text-foreground">
+                Deskripsi Singkat / Ketentuan Kompetisi
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setIsRefineOpen(!isRefineOpen)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-accent/10 border border-accent/25 text-accent text-xs font-semibold hover:bg-accent/20 transition-all shadow-sm"
+              >
+                <Sparkles size={13} />
+                <span>{isRefineOpen ? 'Tutup Asisten AI' : 'Rapikan dari Caption Medsos (AI)'}</span>
+              </button>
+            </div>
+
+            {/* Expandable Caption Refiner Assistant */}
+            {isRefineOpen && (
+              <div className="rounded-xl border border-accent/30 bg-accent/[0.03] p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Wand2 size={14} className="text-accent" />
+                      Auto-Format Deskripsi dari Caption Berantakan
+                    </h4>
+                    <p className="text-[11px] text-muted mt-0.5">
+                      Tempel caption Instagram / WhatsApp yang banyak emoji & hashtag. AI akan menyaringnya menjadi deskripsi terstruktur (Tema, Syarat Peserta, Hadiah).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsRefineOpen(false)}
+                    className="text-muted hover:text-foreground p-1 rounded-md"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <textarea
+                    rows={4}
+                    placeholder="Tempel caption broadcast atau postingan lomba yang berantakan di sini..."
+                    value={rawCaption}
+                    onChange={(e) => setRawCaption(e.target.value)}
+                    disabled={isRefining}
+                    className="w-full px-3 py-2 rounded-lg bg-background border border-border text-xs text-foreground font-mono focus:outline-none focus:ring-1 focus:ring-accent"
+                  />
+                  {refineError && (
+                    <p className="text-[11px] text-rose-500">{refineError}</p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                  <button
+                    type="button"
+                    onClick={handleSampleCaption}
+                    disabled={isRefining}
+                    className="text-[11px] text-muted hover:text-foreground underline"
+                  >
+                    Coba Contoh Caption Berantakan
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleRefineCaption()}
+                    disabled={isRefining || !rawCaption.trim()}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent text-accent-foreground text-xs font-semibold hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                  >
+                    {isRefining ? (
+                      <>
+                        <Loader2 size={13} className="animate-spin" />
+                        <span>Merapikan dengan AI...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles size={13} />
+                        <span>Format Deskripsi</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* Preview Result */}
+                {refinedPreview && (
+                  <div className="mt-3 pt-3 border-t border-accent/20 space-y-2.5">
+                    <span className="text-[11px] font-bold text-accent uppercase tracking-wider block">
+                      Hasil Format AI:
+                    </span>
+                    <div className="rounded-lg bg-background border border-border p-3 text-xs text-foreground/90 whitespace-pre-line max-h-48 overflow-y-auto leading-relaxed">
+                      {refinedPreview}
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRefinedPreview(null)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium text-muted hover:text-foreground"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleApplyRefined}
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-sm"
+                      >
+                        <CheckCircle size={13} />
+                        <span>Terapkan ke Kolom Deskripsi</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <textarea
-              rows={4}
+              rows={5}
               placeholder="Jelaskan tema lomba, eligibility peserta, gambaran umum, hadiah, atau ketentuan lainnya..."
               value={formData.competition.description || ''}
               onChange={(e) =>
                 handleCompetitionChange('description', e.target.value)
               }
-              className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent leading-relaxed"
             />
           </div>
         </div>
