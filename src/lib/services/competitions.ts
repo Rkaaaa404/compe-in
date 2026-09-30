@@ -64,14 +64,22 @@ export async function searchCompetitions(
       const stages = (row.stages ?? []) as Stage[];
       const status = computeStatus(stages);
       const nearestStage = getNearestDeadline(stages);
+      const regStages = stages.filter((s) => s.type === 'registration');
+      const paidStages = stages.filter((s) => !s.is_free && s.price_idr && s.price_idr > 0);
+      const isFreeComp = regStages.length > 0 ? regStages.some((s) => s.is_free) : true;
+      const minPrice = paidStages.length > 0 ? Math.min(...paidStages.map((s) => s.price_idr || 0)) : null;
 
       return {
         ...row,
         stages: undefined, // Don't leak full stages in card view
         status,
         nearest_deadline: nearestStage?.end_date ?? null,
+        nearest_stage_name: nearestStage?.name ?? null,
         days_remaining: nearestStage ? daysUntil(nearestStage.end_date) : null,
         is_joined: false, // Will be enriched per-user if needed
+        is_free: isFreeComp,
+        min_price_idr: minPrice,
+        stages_count: stages.length,
       } as CompetitionCard;
     });
 

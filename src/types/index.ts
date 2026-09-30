@@ -115,8 +115,12 @@ export interface CompetitionWithStages extends Competition {
 /** Competition card data for the dashboard */
 export interface CompetitionCard extends Competition {
   nearest_deadline: string | null;
+  nearest_stage_name?: string | null;
   days_remaining: number | null;
   is_joined: boolean;
+  is_free?: boolean;
+  min_price_idr?: number | null;
+  stages_count?: number;
 }
 
 /** User's joined competition with stage info */

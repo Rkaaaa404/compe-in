@@ -1,0 +1,371 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import Link from 'next/link';
+import {
+  CATEGORY_LABELS,
+  LEVEL_LABELS,
+  STATUS_LABELS,
+  type CompetitionCard as CompetitionCardType,
+  type CompetitionCategory,
+  type CompetitionLevel,
+  type CompetitionStatus,
+  type Competition,
+  type Stage,
+} from '@/types';
+import { CompetitionCard } from './CompetitionCard';
+import { UpcomingDeadlinesBar } from './UpcomingDeadlinesBar';
+import {
+  Search,
+  X,
+  SlidersHorizontal,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Layers,
+} from 'lucide-react';
+
+interface UpcomingItem {
+  competition: Competition;
+  stage: Stage;
+  days_remaining: number;
+}
+
+interface DashboardClientProps {
+  initialCompetitions: CompetitionCardType[];
+  upcomingDeadlines: UpcomingItem[];
+}
+
+export function DashboardClient({
+  initialCompetitions,
+  upcomingDeadlines,
+}: DashboardClientProps) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<
+    CompetitionCategory | 'all'
+  >('all');
+  const [selectedStatus, setSelectedStatus] = useState<
+    CompetitionStatus | 'all'
+  >('all');
+  const [selectedLevel, setSelectedLevel] = useState<
+    CompetitionLevel | 'all'
+  >('all');
+  const [priceFilter, setPriceFilter] = useState<'all' | 'free' | 'paid'>('all');
+  const [sortBy, setSortBy] = useState<'deadline' | 'newest' | 'name'>('deadline');
+
+  const categoriesList: Array<{ id: CompetitionCategory | 'all'; label: string }> = [
+    { id: 'all', label: 'Semua Kategori' },
+    { id: 'hackathon', label: CATEGORY_LABELS.hackathon },
+    { id: 'ctf', label: CATEGORY_LABELS.ctf },
+    { id: 'business_case', label: CATEGORY_LABELS.business_case },
+    { id: 'ui_ux', label: CATEGORY_LABELS.ui_ux },
+    { id: 'data_science', label: CATEGORY_LABELS.data_science },
+    { id: 'other', label: CATEGORY_LABELS.other },
+  ];
+
+  // Filter & sort logic
+  const filteredCompetitions = useMemo(() => {
+    let result = [...initialCompetitions];
+
+    // Text search
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      result = result.filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          (c.organizer && c.organizer.toLowerCase().includes(q)) ||
+          (c.description && c.description.toLowerCase().includes(q))
+      );
+    }
+
+    // Category filter
+    if (selectedCategory !== 'all') {
+      result = result.filter((c) => c.category === selectedCategory);
+    }
+
+    // Status filter
+    if (selectedStatus !== 'all') {
+      result = result.filter((c) => c.status === selectedStatus);
+    }
+
+    // Level filter
+    if (selectedLevel !== 'all') {
+      result = result.filter((c) => c.level === selectedLevel);
+    }
+
+    // Free / Paid filter
+    if (priceFilter === 'free') {
+      result = result.filter((c) => c.is_free);
+    } else if (priceFilter === 'paid') {
+      result = result.filter((c) => !c.is_free);
+    }
+
+    // Sorting
+    result.sort((a, b) => {
+      if (sortBy === 'deadline') {
+        // Active deadlines first, then null deadlines
+        if (a.days_remaining !== null && b.days_remaining !== null) {
+          return a.days_remaining - b.days_remaining;
+        }
+        if (a.days_remaining !== null) return -1;
+        if (b.days_remaining !== null) return 1;
+        return 0;
+      }
+      if (sortBy === 'newest') {
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      }
+      if (sortBy === 'name') {
+        return a.name.localeCompare(b.name);
+      }
+      return 0;
+    });
+
+    return result;
+  }, [
+    initialCompetitions,
+    searchQuery,
+    selectedCategory,
+    selectedStatus,
+    selectedLevel,
+    priceFilter,
+    sortBy,
+  ]);
+
+  const hasActiveFilters =
+    searchQuery.trim() !== '' ||
+    selectedCategory !== 'all' ||
+    selectedStatus !== 'all' ||
+    selectedLevel !== 'all' ||
+    priceFilter !== 'all';
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('all');
+    setSelectedStatus('all');
+    setSelectedLevel('all');
+    setPriceFilter('all');
+    setSortBy('deadline');
+  };
+
+  // Compute category counts
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: initialCompetitions.length };
+    initialCompetitions.forEach((c) => {
+      counts[c.category] = (counts[c.category] || 0) + 1;
+    });
+    return counts;
+  }, [initialCompetitions]);
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+      {/* Hero Header */}
+      <div className="text-center max-w-2xl mx-auto space-y-2">
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+          Temukan & Pantau <span className="text-accent">Kompetisi</span>
+        </h1>
+        <p className="text-sm sm:text-base text-muted">
+          Pusat informasi terlengkap hackathon, CTF, UI/UX, dan perlombaan teknologi dengan pelacakan jadwal terpadu.
+        </p>
+      </div>
+
+      {/* Upcoming Deadlines Highlight Bar */}
+      {upcomingDeadlines.length > 0 && (
+        <UpcomingDeadlinesBar items={upcomingDeadlines} />
+      )}
+
+      {/* Search & Filter Controls */}
+      <div className="space-y-4">
+        {/* Search Input Bar */}
+        <div className="relative max-w-3xl mx-auto">
+          <Search
+            size={18}
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+          />
+          <input
+            type="text"
+            placeholder="Cari berdasarkan nama lomba, penyelenggara, atau topik..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full rounded-2xl border border-border bg-surface py-3.5 pl-11 pr-11 text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent shadow-sm"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-muted hover:text-foreground p-1"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        {/* Category Pills (Horizontal Scroll on Mobile) */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none justify-start sm:justify-center">
+          {categoriesList.map((cat) => {
+            const count = categoryCounts[cat.id] || 0;
+            const isSelected = selectedCategory === cat.id;
+
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                  isSelected
+                    ? 'bg-accent text-accent-foreground shadow-sm'
+                    : 'bg-surface border border-border text-muted hover:text-foreground hover:bg-surface-hover'
+                }`}
+              >
+                <span>{cat.label}</span>
+                {count > 0 && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                      isSelected
+                        ? 'bg-black/20 text-accent-foreground'
+                        : 'bg-background text-muted'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Sub-Filters: Status, Price, Level, Sort */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/70 text-xs">
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Status Selector */}
+            <select
+              value={selectedStatus}
+              onChange={(e) =>
+                setSelectedStatus(e.target.value as CompetitionStatus | 'all')
+              }
+              className="px-3 py-1.5 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="all">Semua Status</option>
+              {Object.entries(STATUS_LABELS).map(([val, label]) => (
+                <option key={val} value={val}>
+                  {label}
+                </option>
+              ))}
+            </select>
+
+            {/* Price Filter */}
+            <select
+              value={priceFilter}
+              onChange={(e) =>
+                setPriceFilter(e.target.value as 'all' | 'free' | 'paid')
+              }
+              className="px-3 py-1.5 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="all">Semua Biaya</option>
+              <option value="free">Gratis (Free)</option>
+              <option value="paid">Berbayar</option>
+            </select>
+
+            {/* Level Filter */}
+            <select
+              value={selectedLevel}
+              onChange={(e) =>
+                setSelectedLevel(e.target.value as CompetitionLevel | 'all')
+              }
+              className="px-3 py-1.5 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+            >
+              <option value="all">Semua Tingkat</option>
+              {Object.entries(LEVEL_LABELS).map(([val, label]) => (
+                <option key={val} value={val}>
+                  {label}
+                </option>
+              ))}
+            </select>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="flex items-center gap-1 text-accent hover:underline font-semibold ml-1"
+              >
+                <RotateCcw size={12} /> Reset Filter
+              </button>
+            )}
+          </div>
+
+          {/* Sort selector */}
+          <div className="flex items-center gap-2">
+            <span className="text-muted hidden sm:inline">Urutkan:</span>
+            <select
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(e.target.value as 'deadline' | 'newest' | 'name')
+              }
+              className="px-3 py-1.5 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent font-medium"
+            >
+              <option value="deadline">Batas Waktu Terdekat</option>
+              <option value="newest">Terbaru Ditambahkan</option>
+              <option value="name">Nama (A-Z)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Results Header / Count */}
+      <div className="flex items-center justify-between text-xs text-muted">
+        <span>
+          Menampilkan <strong className="text-foreground">{filteredCompetitions.length}</strong>{' '}
+          kompetisi
+        </span>
+
+        <Link
+          href="/competitions/new"
+          className="inline-flex items-center gap-1.5 text-accent hover:underline font-semibold"
+        >
+          <Plus size={14} /> Tambah Kompetisi
+        </Link>
+      </div>
+
+      {/* Competitions Grid */}
+      {filteredCompetitions.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredCompetitions.map((competition) => (
+            <CompetitionCard key={competition.id} competition={competition} />
+          ))}
+        </div>
+      ) : (
+        /* Empty State */
+        <div className="text-center py-16 rounded-2xl border border-dashed border-border bg-surface/50 p-8 space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-surface border border-border text-muted">
+            <Search size={24} />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-foreground">
+              Tidak Ada Kompetisi yang Cocok
+            </h3>
+            <p className="text-xs text-muted max-w-sm mx-auto mt-1">
+              Coba sesuaikan kata kunci pencarian atau ubah filter kategori dan status.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-center gap-3 pt-2">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="px-4 py-2 rounded-xl bg-surface border border-border text-xs font-semibold text-foreground hover:bg-surface-hover transition-colors"
+              >
+                Hapus Semua Filter
+              </button>
+            )}
+            <Link
+              href="/competitions/new"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:bg-accent-hover transition-colors"
+            >
+              <Plus size={14} /> Daftarkan Kompetisi Baru
+            </Link>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

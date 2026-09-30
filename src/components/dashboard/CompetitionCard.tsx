@@ -1,0 +1,172 @@
+import Link from 'next/link';
+import Image from 'next/image';
+import {
+  CATEGORY_LABELS,
+  LEVEL_LABELS,
+  STATUS_LABELS,
+  type CompetitionCard as CompetitionCardType,
+} from '@/types';
+import { formatDate, formatIDR } from '@/lib/utils/dates';
+import {
+  Building,
+  Clock,
+  Coins,
+  Layers,
+  AlertTriangle,
+  ArrowUpRight,
+  Trophy,
+} from 'lucide-react';
+
+interface CompetitionCardProps {
+  competition: CompetitionCardType;
+}
+
+export function CompetitionCard({ competition }: CompetitionCardProps) {
+  const isStale =
+    competition.last_verified_at &&
+    new Date().getTime() - new Date(competition.last_verified_at).getTime() >
+      30 * 24 * 60 * 60 * 1000;
+
+  const daysRemaining = competition.days_remaining;
+
+  return (
+    <Link
+      href={`/competitions/${competition.slug}`}
+      className="group relative flex flex-col justify-between rounded-2xl border border-border bg-surface hover:border-accent/50 hover:shadow-lg transition-all duration-200 overflow-hidden"
+    >
+      {/* Top Banner & Badges */}
+      <div>
+        <div className="relative h-40 w-full overflow-hidden bg-background">
+          {competition.image_path ? (
+            <Image
+              src={competition.image_path}
+              alt={competition.name}
+              fill
+              className="object-cover group-hover:scale-105 transition-transform duration-300"
+              unoptimized
+            />
+          ) : (
+            <div className="h-full w-full bg-gradient-to-br from-primary/30 via-accent/15 to-primary/10 flex items-center justify-center">
+              <Trophy size={40} className="text-accent/40 group-hover:scale-110 transition-transform duration-300" />
+            </div>
+          )}
+
+          {/* Gradient Overlay */}
+          <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/30" />
+
+          {/* Category & Level Badges */}
+          <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
+            <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-surface/90 backdrop-blur-md text-foreground border border-border/80 shadow-sm">
+              {CATEGORY_LABELS[competition.category]}
+            </span>
+            {competition.level && (
+              <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-black/40 backdrop-blur-md text-white border border-white/20">
+                {LEVEL_LABELS[competition.level]}
+              </span>
+            )}
+          </div>
+
+          {/* Status Pill */}
+          <div className="absolute top-3 right-3">
+            <span
+              className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border ${
+                competition.status === 'open'
+                  ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                  : competition.status === 'closing_soon'
+                    ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                    : competition.status === 'ongoing'
+                      ? 'bg-blue-500/20 text-blue-400 border-blue-500/30'
+                      : 'bg-slate-500/20 text-slate-400 border-slate-500/30'
+              }`}
+            >
+              ● {STATUS_LABELS[competition.status]}
+            </span>
+          </div>
+        </div>
+
+        {/* Content Body */}
+        <div className="p-4 sm:p-5 space-y-3">
+          {/* Title */}
+          <div>
+            <h3 className="font-bold text-base text-foreground line-clamp-2 group-hover:text-accent transition-colors leading-snug">
+              {competition.name}
+            </h3>
+            {competition.organizer && (
+              <p className="text-xs text-muted flex items-center gap-1.5 mt-1 truncate">
+                <Building size={13} className="text-accent shrink-0" />
+                <span className="truncate">{competition.organizer}</span>
+              </p>
+            )}
+          </div>
+
+          {/* Nearest Deadline Widget */}
+          {competition.nearest_deadline && (
+            <div
+              className={`rounded-xl p-2.5 border text-xs flex items-center justify-between gap-2 ${
+                daysRemaining !== null && daysRemaining <= 3
+                  ? 'bg-rose-500/10 border-rose-500/25 text-rose-500'
+                  : daysRemaining !== null && daysRemaining <= 7
+                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-500'
+                    : 'bg-background border-border text-foreground'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 truncate">
+                <Clock size={13} className="shrink-0" />
+                <span className="truncate font-medium">
+                  {competition.nearest_stage_name || 'Batas Waktu'}: {formatDate(competition.nearest_deadline)}
+                </span>
+              </div>
+              <span className="font-bold text-[11px] shrink-0">
+                {daysRemaining === 0
+                  ? 'Hari Ini!'
+                  : daysRemaining !== null && daysRemaining > 0
+                    ? `${daysRemaining} hari lagi`
+                    : 'Berakhir'}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Footer Meta */}
+      <div className="p-4 sm:p-5 pt-0">
+        <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-muted">
+          {/* Price / Fee */}
+          <div className="flex items-center gap-1.5 font-semibold">
+            <Coins size={13} className="text-accent" />
+            {competition.is_free ? (
+              <span className="text-emerald-500 font-bold">Gratis</span>
+            ) : competition.min_price_idr ? (
+              <span className="text-foreground">
+                Mulai {formatIDR(competition.min_price_idr)}
+              </span>
+            ) : (
+              <span className="text-foreground">Berbayar</span>
+            )}
+          </div>
+
+          {/* Stages & Freshness */}
+          <div className="flex items-center gap-2">
+            {isStale && (
+              <span
+                title="Data belum diverifikasi lebih dari 30 hari"
+                className="text-amber-500"
+              >
+                <AlertTriangle size={13} />
+              </span>
+            )}
+            {competition.stages_count !== undefined && (
+              <span className="flex items-center gap-1 text-[11px]">
+                <Layers size={12} /> {competition.stages_count} Tahap
+              </span>
+            )}
+            <ArrowUpRight
+              size={14}
+              className="text-muted group-hover:text-accent group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"
+            />
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
