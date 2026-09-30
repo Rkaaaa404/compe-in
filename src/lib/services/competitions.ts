@@ -345,11 +345,14 @@ export async function updateCompetition(
 
   const { data: userProfile } = await supabase
     .from('users')
-    .select('role')
+    .select('role, email')
     .eq('id', userId)
     .single();
 
-  const isAdmin = userProfile?.role === 'admin';
+  const isAdmin =
+    userProfile?.role === 'admin' ||
+    (!!process.env.ADMIN_EMAIL && userProfile?.email === process.env.ADMIN_EMAIL);
+
   if (existing.created_by !== userId && !isAdmin) {
     throw new Error('Anda tidak memiliki izin untuk mengubah kompetisi ini');
   }
@@ -448,11 +451,14 @@ export async function deleteCompetition(
 
   const { data: userProfile } = await supabase
     .from('users')
-    .select('role')
+    .select('role, email')
     .eq('id', userId)
     .single();
 
-  const isAdmin = userProfile?.role === 'admin';
+  const isAdmin =
+    userProfile?.role === 'admin' ||
+    (!!process.env.ADMIN_EMAIL && userProfile?.email === process.env.ADMIN_EMAIL);
+
   if (existing.created_by !== userId && !isAdmin) {
     throw new Error('Anda tidak memiliki izin untuk menghapus kompetisi ini');
   }
@@ -463,4 +469,41 @@ export async function deleteCompetition(
   }
 
   return true;
+}
+
+// ---------------------------------------------------------------------------
+// verifyCompetition — updates last_verified_at to combat data staleness
+// ---------------------------------------------------------------------------
+
+export async function verifyCompetition(
+  id: string,
+  userId: string
+): Promise<string> {
+  const supabase = await createClient();
+
+  const { data: userProfile } = await supabase
+    .from('users')
+    .select('role, email')
+    .eq('id', userId)
+    .single();
+
+  const isAdmin =
+    userProfile?.role === 'admin' ||
+    (!!process.env.ADMIN_EMAIL && userProfile?.email === process.env.ADMIN_EMAIL);
+
+  if (!isAdmin) {
+    throw new Error('Hanya admin yang dapat memverifikasi ulang kompetisi');
+  }
+
+  const verifiedAt = new Date().toISOString();
+  const { error } = await supabase
+    .from('competitions')
+    .update({ last_verified_at: verifiedAt })
+    .eq('id', id);
+
+  if (error) {
+    throw new Error(error.message || 'Gagal memverifikasi kompetisi');
+  }
+
+  return verifiedAt;
 }

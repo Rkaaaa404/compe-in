@@ -28,11 +28,14 @@ export default async function EditCompetitionPage({ params }: PageProps) {
 
     const { data: profile } = await supabase
       .from('users')
-      .select('role')
+      .select('role, email')
       .eq('id', user.id)
       .single();
 
-    const isAdmin = profile?.role === 'admin';
+    const isAdmin =
+      profile?.role === 'admin' ||
+      (!!process.env.ADMIN_EMAIL &&
+        (user.email === process.env.ADMIN_EMAIL || profile?.email === process.env.ADMIN_EMAIL));
     if (competition.created_by !== user.id && !isAdmin) {
       redirect(`/competitions/${slug}`);
     }

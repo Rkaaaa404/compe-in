@@ -60,7 +60,7 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
 
   if (user) {
     const [{ data: profile }, { data: joinRow }] = await Promise.all([
-      supabase.from('users').select('role').eq('id', user.id).single(),
+      supabase.from('users').select('role, email').eq('id', user.id).single(),
       supabase
         .from('user_competitions')
         .select('*')
@@ -69,7 +69,10 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
         .maybeSingle(),
     ]);
 
-    isAdmin = profile?.role === 'admin';
+    isAdmin =
+      profile?.role === 'admin' ||
+      (!!process.env.ADMIN_EMAIL &&
+        (user.email === process.env.ADMIN_EMAIL || profile?.email === process.env.ADMIN_EMAIL));
     userJoinData = joinRow;
   }
 

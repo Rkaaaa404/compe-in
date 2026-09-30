@@ -63,14 +63,18 @@ export default function Navbar() {
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
       if (user) {
-        supabase
-          .from('users')
-          .select('role')
-          .eq('id', user.id)
-          .single()
-          .then(({ data }) => {
-            if (data) setRole(data.role as UserRole);
-          });
+        if (process.env.NEXT_PUBLIC_ADMIN_EMAIL && user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
+          setRole('admin');
+        } else {
+          supabase
+            .from('users')
+            .select('role')
+            .eq('id', user.id)
+            .single()
+            .then(({ data }) => {
+              if (data) setRole(data.role as UserRole);
+            });
+        }
       }
     });
 
@@ -80,14 +84,18 @@ export default function Navbar() {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
       if (session?.user) {
-        supabase
-          .from('users')
-          .select('role')
-          .eq('id', session.user.id)
-          .single()
-          .then(({ data }) => {
-            if (data) setRole(data.role as UserRole);
-          });
+        if (process.env.NEXT_PUBLIC_ADMIN_EMAIL && session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
+          setRole('admin');
+        } else {
+          supabase
+            .from('users')
+            .select('role')
+            .eq('id', session.user.id)
+            .single()
+            .then(({ data }) => {
+              if (data) setRole(data.role as UserRole);
+            });
+        }
       } else {
         setRole('user');
       }
