@@ -18,6 +18,7 @@ import {
 } from '@/lib/utils/dates';
 import { getNearestDeadline } from '@/lib/utils/status';
 import { CompetitionActions } from '@/components/competitions/CompetitionActions';
+import { JoinButton } from '@/components/competitions/JoinButton';
 import { InstagramIcon } from '@/components/ui/Icons';
 import {
   Trophy,
@@ -33,6 +34,7 @@ import {
   ExternalLink,
   MapPin,
   Building,
+  Sparkles,
 } from 'lucide-react';
 
 interface PageProps {
@@ -47,20 +49,28 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  // Get current auth user to determine edit permissions
+  // Get current auth user to determine edit permissions & join status
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   let isAdmin = false;
+  let userJoinData: any = null;
+
   if (user) {
-    const { data: profile } = await supabase
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single();
+    const [{ data: profile }, { data: joinRow }] = await Promise.all([
+      supabase.from('users').select('role').eq('id', user.id).single(),
+      supabase
+        .from('user_competitions')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('competition_id', competition.id)
+        .maybeSingle(),
+    ]);
+
     isAdmin = profile?.role === 'admin';
+    userJoinData = joinRow;
   }
 
   const nearestStage = getNearestDeadline(competition.stages);
@@ -382,6 +392,28 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
 
         {/* Right Column: Links & Info Sidebar */}
         <div className="lg:col-span-4 space-y-6">
+          {/* Join Action Card */}
+          <div className="rounded-2xl border border-accent/40 bg-accent/5 p-6 shadow-sm space-y-3">
+            <div className="flex items-center gap-2 font-bold text-foreground">
+              <Sparkles size={18} className="text-accent" />
+              <span>{userJoinData ? 'Status Pendaftaran' : 'Ikuti Kompetisi'}</span>
+            </div>
+            <p className="text-xs text-muted leading-relaxed">
+              {userJoinData
+                ? 'Anda telah mengikuti kompetisi ini. Seluruh jadwal dan batas waktu telah tersimpan di kalender & timeline pribadi Anda.'
+                : 'Ikuti kompetisi ini untuk memasukkannya ke Gantt timeline pribadi dan mengaktifkan deteksi bentrok jadwal otomatis.'}
+            </p>
+            <JoinButton
+              competition={competition}
+              isJoined={!!userJoinData}
+              registeredStageId={userJoinData?.registered_stage_id}
+              feePaidIdr={userJoinData?.fee_paid_idr}
+              notes={userJoinData?.notes}
+              className="w-full justify-center"
+              size="lg"
+            />
+          </div>
+
           {/* Quick Info Box */}
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-4">
             <h3 className="text-sm font-bold text-foreground uppercase tracking-wider text-muted">
