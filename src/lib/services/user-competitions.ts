@@ -70,6 +70,30 @@ export async function joinCompetition(params: {
 }): Promise<UserCompetition> {
   const supabase = await createClient();
 
+  // Check if already joined to update rather than duplicate key error
+  const { data: existing } = await supabase
+    .from('user_competitions')
+    .select('id')
+    .eq('user_id', params.userId)
+    .eq('competition_id', params.competitionId)
+    .maybeSingle();
+
+  if (existing) {
+    const { data, error } = await supabase
+      .from('user_competitions')
+      .update({
+        registered_stage_id: params.registeredStageId ?? null,
+        fee_paid_idr: params.feePaidIdr ?? null,
+        notes: params.notes ?? null,
+      })
+      .eq('id', existing.id)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data as UserCompetition;
+  }
+
   const { data, error } = await supabase
     .from('user_competitions')
     .insert({
