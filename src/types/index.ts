@@ -181,3 +181,89 @@ export const LEVEL_LABELS: Record<CompetitionLevel, string> = {
   national: 'Nasional',
   international: 'Internasional',
 };
+
+// ---------------------------------------------------------------------------
+// Calendar Event Representation
+// ---------------------------------------------------------------------------
+
+export interface CalendarEvent {
+  id: string; // stage id
+  competitionId: string;
+  competitionName: string;
+  competitionSlug: string;
+  competitionCategory: CompetitionCategory;
+  competitionLevel: CompetitionLevel | null;
+  organizer: string | null;
+  imagePath: string | null;
+  stageName: string;
+  stageType: StageType;
+  isAttendanceRequired: boolean;
+  startDate: string;
+  endDate: string;
+  isFree: boolean;
+  priceIdr: number | null;
+  priceNote: string | null;
+  isJoined?: boolean;
+}
+
+export const STAGE_TYPE_COLORS: Record<
+  StageType,
+  { bg: string; text: string; border: string; dot: string; pill: string }
+> = {
+  registration: {
+    bg: 'bg-blue-500/10 dark:bg-blue-500/20',
+    text: 'text-blue-700 dark:text-blue-300',
+    border: 'border-blue-500/30',
+    dot: 'bg-blue-500',
+    pill: 'bg-blue-500 text-white',
+  },
+  submission: {
+    bg: 'bg-amber-500/10 dark:bg-amber-500/20',
+    text: 'text-amber-700 dark:text-amber-300',
+    border: 'border-amber-500/30',
+    dot: 'bg-amber-500',
+    pill: 'bg-amber-500 text-white',
+  },
+  evaluation: {
+    bg: 'bg-purple-500/10 dark:bg-purple-500/20',
+    text: 'text-purple-700 dark:text-purple-300',
+    border: 'border-purple-500/30',
+    dot: 'bg-purple-500',
+    pill: 'bg-purple-500 text-white',
+  },
+  event: {
+    bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
+    text: 'text-emerald-700 dark:text-emerald-300',
+    border: 'border-emerald-500/30',
+    dot: 'bg-emerald-500',
+    pill: 'bg-emerald-500 text-white',
+  },
+  announcement: {
+    bg: 'bg-rose-500/10 dark:bg-rose-500/20',
+    text: 'text-rose-700 dark:text-rose-300',
+    border: 'border-rose-500/30',
+    dot: 'bg-rose-500',
+    pill: 'bg-rose-500 text-white',
+  },
+  workshop: {
+    bg: 'bg-teal-500/10 dark:bg-teal-500/20',
+    text: 'text-teal-700 dark:text-teal-300',
+    border: 'border-teal-500/30',
+    dot: 'bg-teal-500',
+    pill: 'bg-teal-500 text-white',
+  },
+  mentoring: {
+    bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
+    text: 'text-indigo-700 dark:text-indigo-300',
+    border: 'border-indigo-500/30',
+    dot: 'bg-indigo-500',
+    pill: 'bg-indigo-500 text-white',
+  },
+  networking: {
+    bg: 'bg-pink-500/10 dark:bg-pink-500/20',
+    text: 'text-pink-700 dark:text-pink-300',
+    border: 'border-pink-500/30',
+    dot: 'bg-pink-500',
+    pill: 'bg-pink-500 text-white',
+  },
+};

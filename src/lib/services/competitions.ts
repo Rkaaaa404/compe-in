@@ -108,6 +108,38 @@ export async function searchCompetitions(
 }
 
 // ---------------------------------------------------------------------------
+// getAllCompetitionsWithStages — used by Calendar and Gantt Timeline
+// ---------------------------------------------------------------------------
+
+export async function getAllCompetitionsWithStages(): Promise<CompetitionWithStages[]> {
+  try {
+    const supabase = await createClient();
+
+    const { data, error } = await supabase
+      .from('competitions')
+      .select('*, stages(*)')
+      .order('created_at', { ascending: false });
+
+    if (error || !data) return [];
+
+    return data.map((row) => {
+      const stages = ((row.stages ?? []) as Stage[]).sort(
+        (a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime() || a.sort_order - b.sort_order
+      );
+
+      return {
+        ...row,
+        stages,
+        status: computeStatus(stages),
+      } as CompetitionWithStages;
+    });
+  } catch (err) {
+    console.warn('getAllCompetitionsWithStages query skipped:', err);
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
 // getCompetitionDetail — used by Detail page and Chatbot
 // ---------------------------------------------------------------------------
 
