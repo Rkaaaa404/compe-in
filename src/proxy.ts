@@ -1,11 +1,11 @@
-import { updateSession } from '@/lib/supabase/middleware';
+import { updateSession } from '@/lib/supabase/proxy';
 import { type NextRequest } from 'next/server';
 
 /**
- * Next.js middleware — runs on every matched request.
- * Refreshes Supabase auth session and handles route protection.
+ * Next.js 16 proxy — runs on every matched request.
+ * Refreshes Supabase auth session across requests and responses.
  */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   return await updateSession(request);
 }
 

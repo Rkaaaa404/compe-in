@@ -5,6 +5,11 @@ import {
   joinCompetition,
   unjoinCompetition,
 } from '@/lib/services/user-competitions';
+import {
+  joinCompetitionSchema,
+  unjoinCompetitionSchema,
+} from '@/lib/validators/competition';
+import { ServiceError, handleRouteError } from '@/lib/services/errors';
 
 export async function GET() {
   try {
@@ -15,19 +20,14 @@ export async function GET() {
     } = await supabase.auth.getUser();
 
     if (authErr || !user) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized. Silakan masuk terlebih dahulu.' },
-        { status: 401 }
-      );
+      throw new ServiceError(401, 'Unauthorized');
     }
 
     const competitions = await getUserCompetitions(user.id);
     return NextResponse.json({ success: true, competitions });
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, error: err.message || 'Gagal memuat kompetisi diikuti' },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    const errorResponse = handleRouteError(err);
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
   }
 }
 
@@ -40,36 +40,30 @@ export async function POST(request: Request) {
     } = await supabase.auth.getUser();
 
     if (authErr || !user) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized. Silakan masuk untuk mengikuti kompetisi.' },
-        { status: 401 }
-      );
+      throw new ServiceError(401, 'Unauthorized. Silakan masuk untuk mengikuti kompetisi.');
     }
 
     const body = await request.json();
-    const { competitionId, registeredStageId, feePaidIdr, notes } = body;
+    const parseResult = joinCompetitionSchema.safeParse(body);
 
-    if (!competitionId) {
-      return NextResponse.json(
-        { success: false, error: 'ID Kompetisi diperlukan' },
-        { status: 400 }
-      );
+    if (!parseResult.success) {
+      throw new ServiceError(400, 'Data keikutsertaan tidak valid', parseResult.error.format());
     }
+
+    const { competitionId, registeredStageId, feePaidIdr, notes } = parseResult.data;
 
     const joined = await joinCompetition({
       userId: user.id,
       competitionId,
-      registeredStageId: registeredStageId || undefined,
-      feePaidIdr: feePaidIdr !== undefined ? Number(feePaidIdr) : undefined,
-      notes: notes || undefined,
+      registeredStageId,
+      feePaidIdr,
+      notes,
     });
 
     return NextResponse.json({ success: true, joined });
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, error: err.message || 'Gagal mengikuti kompetisi' },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    const errorResponse = handleRouteError(err);
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
   }
 }
 
@@ -82,28 +76,23 @@ export async function DELETE(request: Request) {
     } = await supabase.auth.getUser();
 
     if (authErr || !user) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized' },
-        { status: 401 }
-      );
+      throw new ServiceError(401, 'Unauthorized');
     }
 
     const body = await request.json();
-    const { competitionId } = body;
+    const parseResult = unjoinCompetitionSchema.safeParse(body);
 
-    if (!competitionId) {
-      return NextResponse.json(
-        { success: false, error: 'ID Kompetisi diperlukan' },
-        { status: 400 }
-      );
+    if (!parseResult.success) {
+      throw new ServiceError(400, 'ID Kompetisi tidak valid');
     }
 
-    await unjoinCompetition(user.id, competitionId);
-    return NextResponse.json({ success: true, message: 'Berhasil berhenti mengikuti kompetisi' });
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, error: err.message || 'Gagal menghapus kompetisi' },
-      { status: 500 }
-    );
+    await unjoinCompetition(user.id, parseResult.data.competitionId);
+    return NextResponse.json({
+      success: true,
+      message: 'Berhasil berhenti mengikuti kompetisi',
+    });
+  } catch (err: unknown) {
+    const errorResponse = handleRouteError(err);
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
   }
 }

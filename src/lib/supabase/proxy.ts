@@ -16,9 +16,9 @@ function isSupabaseConfigured(): boolean {
 }
 
 /**
- * Middleware helper: refreshes the Supabase auth session on every request.
+ * Proxy helper: refreshes the Supabase auth session on every request.
  * This ensures server-side components always have a valid session token.
- * Gracefully skips if Supabase is not configured.
+ * Propagates session cookies on both request and response.
  */
 export async function updateSession(request: NextRequest) {
   // Skip if Supabase isn't configured yet (dev without credentials)

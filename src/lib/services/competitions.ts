@@ -1,8 +1,9 @@
 import { createClient } from '@/lib/supabase/server';
 import { computeStatus, getNearestDeadline } from '@/lib/utils/status';
 import { daysUntil } from '@/lib/utils/dates';
-import { generateSlug, uniqueSlug } from '@/lib/utils/slug';
+import { generateSlug } from '@/lib/utils/slug';
 import type { CompetitionWithStagesFormData } from '@/lib/validators/competition';
+import { ServiceError } from '@/lib/services/errors';
 import type {
   Competition,
   CompetitionCard,
@@ -31,80 +32,117 @@ export interface SearchParams {
 // searchCompetitions — used by Dashboard and Chatbot
 // ---------------------------------------------------------------------------
 
-export async function searchCompetitions(
-  params: SearchParams
-): Promise<CompetitionCard[]> {
-  try {
-    const supabase = await createClient();
-    const { query, category, level, isFree, limit = 50, offset = 0 } = params;
+export async function getAllCompetitionCards(): Promise<CompetitionCard[]> {
+  const supabase = await createClient();
+  const allRows: Record<string, unknown>[] = [];
+  const pageSize = 1000;
+  let from = 0;
 
-    // Build the query
-    let q = supabase
+  while (true) {
+    const { data, error } = await supabase
       .from('competitions')
       .select('*, stages(*)')
       .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1);
+      .order('id', { ascending: false })
+      .range(from, from + pageSize - 1);
 
-    if (query) {
-      q = q.ilike('name', `%${query}%`);
-    }
-    if (category) {
-      q = q.eq('category', category);
-    }
-    if (level) {
-      q = q.eq('level', level);
+    if (error) {
+      throw new ServiceError(500, error.message || 'Gagal memuat katalog kompetisi');
     }
 
-    const { data, error } = await q;
-
-    if (error || !data) return [];
-
-    // Compute status and nearest deadline on-read
-    let results: CompetitionCard[] = data.map((row) => {
-      const stages = (row.stages ?? []) as Stage[];
-      const status = computeStatus(stages);
-      const nearestStage = getNearestDeadline(stages);
-      const regStages = stages.filter((s) => s.type === 'registration');
-      const paidStages = stages.filter((s) => !s.is_free && s.price_idr && s.price_idr > 0);
-      const isFreeComp = regStages.length > 0 ? regStages.some((s) => s.is_free) : true;
-      const minPrice = paidStages.length > 0 ? Math.min(...paidStages.map((s) => s.price_idr || 0)) : null;
-
-      return {
-        ...row,
-        stages: undefined, // Don't leak full stages in card view
-        status,
-        nearest_deadline: nearestStage?.end_date ?? null,
-        nearest_stage_name: nearestStage?.name ?? null,
-        days_remaining: nearestStage ? daysUntil(nearestStage.end_date) : null,
-        is_joined: false, // Will be enriched per-user if needed
-        is_free: isFreeComp,
-        min_price_idr: minPrice,
-        stages_count: stages.length,
-      } as CompetitionCard;
-    });
-
-    // Post-filter by computed status
-    if (params.status) {
-      results = results.filter((c) => c.status === params.status);
-    }
-
-    // Post-filter by free/paid (requires checking stages)
-    if (isFree !== undefined) {
-      results = results.filter((c) => {
-        const stages = (data.find((d) => d.id === c.id)?.stages ?? []) as Stage[];
-        const regStages = stages.filter((s) => s.type === 'registration');
-        if (regStages.length === 0) return isFree;
-        return isFree
-          ? regStages.some((s) => s.is_free)
-          : regStages.some((s) => !s.is_free);
-      });
-    }
-
-    return results;
-  } catch (err) {
-    console.warn('searchCompetitions query skipped (Supabase unconfigured or offline):', err);
-    return [];
+    if (!data || data.length === 0) break;
+    allRows.push(...data);
+    if (data.length < pageSize) break;
+    from += pageSize;
   }
+
+  return allRows.map(rowToCompetitionCard);
+}
+
+function rowToCompetitionCard(row: Record<string, unknown>): CompetitionCard {
+  const rawStages = Array.isArray(row.stages) ? row.stages : [];
+  const stages = (rawStages as Stage[]).sort(
+    (a, b) =>
+      a.sort_order - b.sort_order ||
+      new Date(a.start_date).getTime() - new Date(b.start_date).getTime()
+  );
+  const status = computeStatus(stages);
+  const nearestStage = getNearestDeadline(stages);
+  const regStages = stages.filter((s) => s.type === 'registration');
+  const isFreeComp = regStages.length > 0 ? regStages.some((s) => s.is_free) : true;
+  const paidRegStages = regStages.filter(
+    (s) => !s.is_free && typeof s.price_idr === 'number' && s.price_idr > 0
+  );
+  const minPrice =
+    paidRegStages.length > 0
+      ? Math.min(...paidRegStages.map((s) => s.price_idr || 0))
+      : null;
+
+  return {
+    id: row.id as string,
+    created_by: row.created_by as string,
+    name: row.name as string,
+    slug: row.slug as string,
+    description: (row.description as string) || null,
+    category: row.category as CompetitionCategory,
+    level: (row.level as CompetitionLevel) || null,
+    organizer: (row.organizer as string) || null,
+    website_url: (row.website_url as string) || null,
+    guidebook_url: (row.guidebook_url as string) || null,
+    source_url: (row.source_url as string) || null,
+    instagram_url: (row.instagram_url as string) || null,
+    linkedin_url: (row.linkedin_url as string) || null,
+    contact_url: (row.contact_url as string) || null,
+    image_path: (row.image_path as string) || null,
+    status,
+    nearest_deadline: nearestStage?.end_date ?? null,
+    nearest_stage_name: nearestStage?.name ?? null,
+    days_remaining: nearestStage ? daysUntil(nearestStage.end_date) : null,
+    is_joined: false,
+    is_free: isFreeComp,
+    min_price_idr: minPrice,
+    stages_count: stages.length,
+    created_at: row.created_at as string,
+    updated_at: row.updated_at as string,
+    last_verified_at: (row.last_verified_at as string) || null,
+  };
+}
+
+export async function searchCompetitions(
+  params: SearchParams
+): Promise<CompetitionCard[]> {
+  const { query, category, level, status, isFree, limit = 50, offset = 0 } = params;
+  const catalog = await getAllCompetitionCards();
+
+  let filtered = catalog;
+
+  if (query) {
+    const q = query.toLowerCase();
+    filtered = filtered.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        (c.organizer && c.organizer.toLowerCase().includes(q)) ||
+        (c.description && c.description.toLowerCase().includes(q))
+    );
+  }
+
+  if (category) {
+    filtered = filtered.filter((c) => c.category === category);
+  }
+
+  if (level) {
+    filtered = filtered.filter((c) => c.level === level);
+  }
+
+  if (status) {
+    filtered = filtered.filter((c) => c.status === status);
+  }
+
+  if (isFree !== undefined) {
+    filtered = filtered.filter((c) => (isFree ? c.is_free : !c.is_free));
+  }
+
+  return filtered.slice(offset, offset + limit);
 }
 
 // ---------------------------------------------------------------------------
@@ -112,31 +150,43 @@ export async function searchCompetitions(
 // ---------------------------------------------------------------------------
 
 export async function getAllCompetitionsWithStages(): Promise<CompetitionWithStages[]> {
-  try {
-    const supabase = await createClient();
+  const supabase = await createClient();
+  const allRows: Record<string, unknown>[] = [];
+  const pageSize = 1000;
+  let from = 0;
 
+  while (true) {
     const { data, error } = await supabase
       .from('competitions')
       .select('*, stages(*)')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + pageSize - 1);
 
-    if (error || !data) return [];
+    if (error) {
+      throw new ServiceError(500, error.message || 'Gagal memuat kompetisi dari database');
+    }
 
-    return data.map((row) => {
-      const stages = ((row.stages ?? []) as Stage[]).sort(
-        (a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime() || a.sort_order - b.sort_order
-      );
-
-      return {
-        ...row,
-        stages,
-        status: computeStatus(stages),
-      } as CompetitionWithStages;
-    });
-  } catch (err) {
-    console.warn('getAllCompetitionsWithStages query skipped:', err);
-    return [];
+    if (!data || data.length === 0) break;
+    allRows.push(...data);
+    if (data.length < pageSize) break;
+    from += pageSize;
   }
+
+  return allRows.map((row) => {
+    const rawStages = Array.isArray(row.stages) ? row.stages : [];
+    const stages = (rawStages as Stage[]).sort(
+      (a, b) =>
+        new Date(a.start_date).getTime() - new Date(b.start_date).getTime() ||
+        a.sort_order - b.sort_order
+    );
+
+    return {
+      ...row,
+      stages,
+      status: computeStatus(stages),
+    } as unknown as CompetitionWithStages;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -146,59 +196,59 @@ export async function getAllCompetitionsWithStages(): Promise<CompetitionWithSta
 export async function getCompetitionBySlug(
   slug: string
 ): Promise<CompetitionWithStages | null> {
-  try {
-    const supabase = await createClient();
+  const supabase = await createClient();
 
-    const { data, error } = await supabase
-      .from('competitions')
-      .select('*, stages(*)')
-      .eq('slug', slug)
-      .single();
+  const { data, error } = await supabase
+    .from('competitions')
+    .select('*, stages(*)')
+    .eq('slug', slug)
+    .maybeSingle();
 
-    if (error || !data) return null;
-
-    const stages = ((data.stages ?? []) as Stage[]).sort(
-      (a, b) => a.sort_order - b.sort_order
-    );
-
-    return {
-      ...data,
-      stages,
-      status: computeStatus(stages),
-    } as CompetitionWithStages;
-  } catch (err) {
-    console.warn('getCompetitionBySlug skipped (Supabase unconfigured or offline):', err);
-    return null;
+  if (error) {
+    throw new ServiceError(500, error.message || 'Gagal memuat detail kompetisi');
   }
+
+  if (!data) return null;
+
+  const rawStages = Array.isArray(data.stages) ? data.stages : [];
+  const stages = (rawStages as Stage[]).sort(
+    (a, b) => a.sort_order - b.sort_order
+  );
+
+  return {
+    ...data,
+    stages,
+    status: computeStatus(stages),
+  } as unknown as CompetitionWithStages;
 }
 
 export async function getCompetitionById(
   id: string
 ): Promise<CompetitionWithStages | null> {
-  try {
-    const supabase = await createClient();
+  const supabase = await createClient();
 
-    const { data, error } = await supabase
-      .from('competitions')
-      .select('*, stages(*)')
-      .eq('id', id)
-      .single();
+  const { data, error } = await supabase
+    .from('competitions')
+    .select('*, stages(*)')
+    .eq('id', id)
+    .maybeSingle();
 
-    if (error || !data) return null;
-
-    const stages = ((data.stages ?? []) as Stage[]).sort(
-      (a, b) => a.sort_order - b.sort_order
-    );
-
-    return {
-      ...data,
-      stages,
-      status: computeStatus(stages),
-    } as CompetitionWithStages;
-  } catch (err) {
-    console.warn('getCompetitionById skipped (Supabase unconfigured or offline):', err);
-    return null;
+  if (error) {
+    throw new ServiceError(500, error.message || 'Gagal memuat detail kompetisi');
   }
+
+  if (!data) return null;
+
+  const rawStages = Array.isArray(data.stages) ? data.stages : [];
+  const stages = (rawStages as Stage[]).sort(
+    (a, b) => a.sort_order - b.sort_order
+  );
+
+  return {
+    ...data,
+    stages,
+    status: computeStatus(stages),
+  } as unknown as CompetitionWithStages;
 }
 
 // ---------------------------------------------------------------------------
@@ -208,28 +258,27 @@ export async function getCompetitionById(
 export async function getUpcomingDeadlines(
   limit: number = 5
 ): Promise<{ competition: Competition; stage: Stage; days_remaining: number }[]> {
-  try {
-    const supabase = await createClient();
+  const supabase = await createClient();
 
-    const { data, error } = await supabase
-      .from('stages')
-      .select('*, competition:competitions(*)')
-      .eq('type', 'registration')
-      .gt('end_date', new Date().toISOString())
-      .order('end_date', { ascending: true })
-      .limit(limit);
+  const { data, error } = await supabase
+    .from('stages')
+    .select('*, competition:competitions(*)')
+    .eq('type', 'registration')
+    .gt('end_date', new Date().toISOString())
+    .order('end_date', { ascending: true })
+    .limit(limit);
 
-    if (error || !data) return [];
-
-    return data.map((row) => ({
-      competition: row.competition as unknown as Competition,
-      stage: row as unknown as Stage,
-      days_remaining: daysUntil(row.end_date),
-    }));
-  } catch (err) {
-    console.warn('getUpcomingDeadlines skipped (Supabase unconfigured or offline):', err);
-    return [];
+  if (error) {
+    throw new ServiceError(500, error.message || 'Gagal memuat batas waktu terdekat');
   }
+
+  if (!data) return [];
+
+  return data.map((row) => ({
+    competition: row.competition as unknown as Competition,
+    stage: row as unknown as Stage,
+    days_remaining: daysUntil(row.end_date),
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -238,27 +287,15 @@ export async function getUpcomingDeadlines(
 
 export async function createCompetition(
   data: CompetitionWithStagesFormData,
-  userId: string
+  _userId?: string
 ): Promise<CompetitionWithStages> {
+  void _userId;
   const supabase = await createClient();
 
-  // 1. Generate unique slug
   let slug = generateSlug(data.competition.name);
   if (!slug) slug = 'kompetisi';
 
-  const { data: existing } = await supabase
-    .from('competitions')
-    .select('id')
-    .eq('slug', slug)
-    .maybeSingle();
-
-  if (existing) {
-    slug = uniqueSlug(data.competition.name);
-  }
-
-  // 2. Insert competition row
-  const compInsertPayload = {
-    created_by: userId,
+  const compPayload = {
     name: data.competition.name,
     slug,
     description: data.competition.description || null,
@@ -272,22 +309,9 @@ export async function createCompetition(
     linkedin_url: data.competition.linkedin_url || null,
     contact_url: data.competition.contact_url || null,
     image_path: data.competition.image_path || null,
-    last_verified_at: new Date().toISOString(),
   };
 
-  const { data: compRow, error: compErr } = await supabase
-    .from('competitions')
-    .insert(compInsertPayload)
-    .select()
-    .single();
-
-  if (compErr || !compRow) {
-    throw new Error(compErr?.message || 'Gagal menyimpan kompetisi');
-  }
-
-  // 3. Insert stages
-  const stageRows = data.stages.map((s, idx) => ({
-    competition_id: compRow.id,
+  const stagesPayload = data.stages.map((s, idx) => ({
     name: s.name,
     type: s.type,
     is_attendance_required: s.is_attendance_required,
@@ -299,20 +323,21 @@ export async function createCompetition(
     sort_order: s.sort_order ?? idx,
   }));
 
-  const { data: stagesData, error: stagesErr } = await supabase
-    .from('stages')
-    .insert(stageRows)
-    .select();
+  const { data: rpcResult, error } = await supabase.rpc(
+    'create_competition_with_stages',
+    {
+      p_competition: compPayload,
+      p_stages: stagesPayload,
+    }
+  );
 
-  if (stagesErr) {
-    // Attempt rollback of created competition if stage insertion fails
-    await supabase.from('competitions').delete().eq('id', compRow.id);
-    throw new Error(stagesErr.message || 'Gagal menyimpan tahapan kompetisi');
+  if (error) {
+    throw new ServiceError(400, error.message || 'Gagal menyimpan kompetisi');
   }
 
-  const stages = (stagesData ?? []).sort(
-    (a: Stage, b: Stage) => a.sort_order - b.sort_order
-  );
+  const resultObj = rpcResult as { competition: Competition; stages: Stage[] };
+  const compRow = resultObj.competition;
+  const stages = resultObj.stages || [];
 
   return {
     ...compRow,
@@ -328,37 +353,12 @@ export async function createCompetition(
 export async function updateCompetition(
   id: string,
   data: CompetitionWithStagesFormData,
-  userId: string
+  _userId?: string
 ): Promise<CompetitionWithStages> {
+  void _userId;
   const supabase = await createClient();
 
-  // 1. Verify existence and permission
-  const { data: existing, error: findErr } = await supabase
-    .from('competitions')
-    .select('id, created_by, slug')
-    .eq('id', id)
-    .single();
-
-  if (findErr || !existing) {
-    throw new Error('Kompetisi tidak ditemukan');
-  }
-
-  const { data: userProfile } = await supabase
-    .from('users')
-    .select('role, email')
-    .eq('id', userId)
-    .single();
-
-  const isAdmin =
-    userProfile?.role === 'admin' ||
-    (!!process.env.ADMIN_EMAIL && userProfile?.email === process.env.ADMIN_EMAIL);
-
-  if (existing.created_by !== userId && !isAdmin) {
-    throw new Error('Anda tidak memiliki izin untuk mengubah kompetisi ini');
-  }
-
-  // 2. Update competition row
-  const compUpdatePayload = {
+  const compPayload = {
     name: data.competition.name,
     description: data.competition.description || null,
     category: data.competition.category,
@@ -371,33 +371,10 @@ export async function updateCompetition(
     linkedin_url: data.competition.linkedin_url || null,
     contact_url: data.competition.contact_url || null,
     image_path: data.competition.image_path || null,
-    last_verified_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
   };
 
-  const { data: compRow, error: compErr } = await supabase
-    .from('competitions')
-    .update(compUpdatePayload)
-    .eq('id', id)
-    .select()
-    .single();
-
-  if (compErr || !compRow) {
-    throw new Error(compErr?.message || 'Gagal memperbarui kompetisi');
-  }
-
-  // 3. Replace stages: delete existing and insert new stages
-  const { error: delStagesErr } = await supabase
-    .from('stages')
-    .delete()
-    .eq('competition_id', id);
-
-  if (delStagesErr) {
-    throw new Error(delStagesErr.message || 'Gagal mengatur ulang tahapan kompetisi');
-  }
-
-  const stageRows = data.stages.map((s, idx) => ({
-    competition_id: id,
+  const stagesPayload = data.stages.map((s, idx) => ({
+    id: s.id,
     name: s.name,
     type: s.type,
     is_attendance_required: s.is_attendance_required,
@@ -409,18 +386,28 @@ export async function updateCompetition(
     sort_order: s.sort_order ?? idx,
   }));
 
-  const { data: stagesData, error: stagesErr } = await supabase
-    .from('stages')
-    .insert(stageRows)
-    .select();
+  const { data: rpcResult, error } = await supabase.rpc(
+    'update_competition_with_stages',
+    {
+      p_competition_id: id,
+      p_competition: compPayload,
+      p_stages: stagesPayload,
+    }
+  );
 
-  if (stagesErr) {
-    throw new Error(stagesErr.message || 'Gagal memperbarui tahapan kompetisi');
+  if (error) {
+    if (error.message.includes('tidak ditemukan')) {
+      throw new ServiceError(404, error.message);
+    }
+    if (error.message.includes('izin')) {
+      throw new ServiceError(403, error.message);
+    }
+    throw new ServiceError(400, error.message || 'Gagal memperbarui kompetisi');
   }
 
-  const stages = (stagesData ?? []).sort(
-    (a: Stage, b: Stage) => a.sort_order - b.sort_order
-  );
+  const resultObj = rpcResult as { competition: Competition; stages: Stage[] };
+  const compRow = resultObj.competition;
+  const stages = resultObj.stages || [];
 
   return {
     ...compRow,
@@ -451,13 +438,11 @@ export async function deleteCompetition(
 
   const { data: userProfile } = await supabase
     .from('users')
-    .select('role, email')
+    .select('role')
     .eq('id', userId)
     .single();
 
-  const isAdmin =
-    userProfile?.role === 'admin' ||
-    (!!process.env.ADMIN_EMAIL && userProfile?.email === process.env.ADMIN_EMAIL);
+  const isAdmin = userProfile?.role === 'admin';
 
   if (existing.created_by !== userId && !isAdmin) {
     throw new Error('Anda tidak memiliki izin untuk menghapus kompetisi ini');
@@ -483,26 +468,30 @@ export async function verifyCompetition(
 
   const { data: userProfile } = await supabase
     .from('users')
-    .select('role, email')
+    .select('role')
     .eq('id', userId)
     .single();
 
-  const isAdmin =
-    userProfile?.role === 'admin' ||
-    (!!process.env.ADMIN_EMAIL && userProfile?.email === process.env.ADMIN_EMAIL);
+  const isAdmin = userProfile?.role === 'admin';
 
   if (!isAdmin) {
-    throw new Error('Hanya admin yang dapat memverifikasi ulang kompetisi');
+    throw new ServiceError(403, 'Hanya admin yang dapat memverifikasi ulang kompetisi');
   }
 
   const verifiedAt = new Date().toISOString();
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('competitions')
     .update({ last_verified_at: verifiedAt })
-    .eq('id', id);
+    .eq('id', id)
+    .select('id, last_verified_at')
+    .maybeSingle();
 
   if (error) {
     throw new Error(error.message || 'Gagal memverifikasi kompetisi');
+  }
+
+  if (!updated) {
+    throw new ServiceError(404, 'Kompetisi tidak ditemukan');
   }
 
   return verifiedAt;

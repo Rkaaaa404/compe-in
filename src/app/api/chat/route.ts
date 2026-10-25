@@ -1,77 +1,147 @@
 import { NextRequest } from 'next/server';
-import { streamText, stepCountIs } from 'ai';
-import { createClient } from '@/lib/supabase/server';
+import { streamText, isStepCount, createTextStreamResponse } from 'ai';
+import { requireUser } from '@/lib/supabase/auth';
 import { getLanguageModel, SYSTEM_PROMPT } from '@/lib/ai/provider';
 import { createChatTools } from '@/lib/ai/tools';
+import { chatInputSchema, parseBoundedJson } from '@/lib/validators/ai';
+import { ServiceError } from '@/lib/services/errors';
+
+export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
   try {
-    const { messages } = await request.json();
+    // 1. Authenticate user before body parsing or model execution
+    const { user } = await requireUser();
 
-    if (!Array.isArray(messages) || messages.length === 0) {
-      return new Response(JSON.stringify({ error: 'Daftar pesan tidak valid.' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    // 2. Bound raw JSON body to 128 KiB
+    const rawBody = await parseBoundedJson(request, 131072);
+    const parseResult = chatInputSchema.safeParse(rawBody);
+
+    if (!parseResult.success) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: 'Format percakapan tidak valid',
+          details: parseResult.error.format(),
+        }),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
     }
 
-    // Get current authenticated user to scope tool data
-    let userId: string | null = null;
-    try {
-      const supabase = await createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      userId = user?.id ?? null;
-    } catch {
-      // Unauthenticated session is normal
-    }
+    const { messages } = parseResult.data;
 
-    const model = getLanguageModel();
-    const tools = createChatTools(userId);
+    // 3. Obtain model and read-only user-scoped tools
+    const model = getLanguageModel('gemini-2.5-flash');
+    const tools = createChatTools(user.id);
 
-    // Fallback if no valid API key is present
-    if (!model) {
-      const fallbackStream = new ReadableStream({
-        start(controller) {
-          const text =
-            'Halo! Saya **Compe-In Assistant**. 🤖\n\n' +
-            'Kunci API Gemini (`GOOGLE_GENERATIVE_AI_API_KEY`) belum terkonfigurasi aktif di sistem. ' +
-            'Namun Anda tetap dapat menelusuri seluruh kompetisi langsung melalui:\n\n' +
-            '- 🔍 **[Jelajahi Dashboard](/dashboard)** untuk mencari dan memfilter lomba.\n' +
-            '- 📅 **[Buka Kalender](/calendar)** untuk melihat jadwal registrasi dan timeline kegiatan.\n' +
-            '- ➕ **[Tambah Lomba](/competitions/new)** untuk memasukkan info kompetisi baru.\n\n' +
-            'Ada yang bisa saya bantu terkait fitur platform Compe-In?';
-          controller.enqueue(new TextEncoder().encode(text));
-          controller.close();
-        },
-      });
+    // 4. Combined abort signal: abort when client disconnects or timeout hits at 50s
+    const timeoutSignal = AbortSignal.timeout(50000);
+    const combinedSignal = AbortSignal.any([request.signal, timeoutSignal]);
 
-      return new Response(fallbackStream, {
-        headers: {
-          'Content-Type': 'text/plain; charset=utf-8',
-          'Cache-Control': 'no-cache',
-        },
-      });
-    }
-
-    // Stream response using Vercel AI SDK with multi-turn tool calling
+    // 5. Stream text with multi-turn tool calling
     const result = streamText({
       model,
       system: SYSTEM_PROMPT,
       messages,
       tools,
-      stopWhen: stepCountIs(5),
+      stopWhen: isStepCount(5),
+      maxOutputTokens: 2048,
+      abortSignal: combinedSignal,
     });
 
-    return result.toTextStreamResponse();
-  } catch (err: any) {
-    console.error('Chatbot API error:', err);
+    // 6. TransformStream: filter and forward only text-delta.text
+    let hasEmittedText = false;
+    let hasError = false;
+
+    type TextPart = {
+      type: string;
+      text?: string;
+    };
+
+    const textTransformStream = new TransformStream<TextPart, string>({
+      transform(chunk, controller) {
+        if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
+          hasEmittedText = true;
+          controller.enqueue(chunk.text);
+        } else if (chunk.type === 'error' || chunk.type === 'tool-error') {
+          hasError = true;
+        }
+      },
+      flush(controller) {
+        if (hasError && !hasEmittedText) {
+          controller.enqueue(
+            '\n\n[Maaf, terjadi kendala saat memproses jawaban dari model AI.]'
+          );
+        } else if (!hasEmittedText) {
+          controller.enqueue(
+            '\n\n[Maaf, asisten tidak menghasilkan jawaban untuk pertanyaan ini.]'
+          );
+        }
+      },
+    });
+
+    const outputStream = result.stream.pipeThrough(textTransformStream);
+    return createTextStreamResponse({ stream: outputStream });
+  } catch (err: unknown) {
+    if (err instanceof ServiceError) {
+      return new Response(
+        JSON.stringify({ success: false, error: err.message }),
+        {
+          status: err.status,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    const errStr = err instanceof Error ? err.message : String(err);
+
+    // Check for quota/rate limit error
+    if (
+      errStr.includes('429') ||
+      errStr.includes('quota') ||
+      errStr.includes('RESOURCE_EXHAUSTED')
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error:
+            'Batas kuota API Gemini telah tercapai. Silakan coba beberapa saat lagi.',
+        }),
+        {
+          status: 429,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    // Check for timeout
+    if (errStr.includes('timeout') || (err instanceof Error && err.name === 'TimeoutError')) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: 'Waktu tunggu permintaan habis (timeout 50 detik)',
+        }),
+        {
+          status: 504,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    console.error('[Chat API Error]:', err);
+
     return new Response(
-      'Maaf, terjadi kendala saat memproses permintaan Anda. Silakan coba kembali atau gunakan fitur pencarian di Dashboard.',
+      JSON.stringify({
+        success: false,
+        error: 'Terjadi kendala saat memproses percakapan dengan AI.',
+      }),
       {
-        status: 500,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        status: 502,
+        headers: { 'Content-Type': 'application/json' },
       }
     );
   }

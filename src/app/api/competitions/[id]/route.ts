@@ -7,6 +7,7 @@ import {
   deleteCompetition,
 } from '@/lib/services/competitions';
 import { competitionWithStagesSchema } from '@/lib/validators/competition';
+import { ServiceError, handleRouteError } from '@/lib/services/errors';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -23,18 +24,13 @@ export async function GET(request: NextRequest, context: RouteContext) {
       : await getCompetitionBySlug(id);
 
     if (!competition) {
-      return NextResponse.json(
-        { success: false, error: 'Kompetisi tidak ditemukan' },
-        { status: 404 }
-      );
+      throw new ServiceError(404, 'Kompetisi tidak ditemukan');
     }
 
     return NextResponse.json({ success: true, data: competition });
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal mengambil detail kompetisi' },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    const errorResponse = handleRouteError(err);
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
   }
 }
 
@@ -48,34 +44,22 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json(
-        { success: false, error: 'Anda harus masuk untuk mengubah kompetisi' },
-        { status: 401 }
-      );
+      throw new ServiceError(401, 'Unauthorized');
     }
 
     const body = await request.json();
     const parseResult = competitionWithStagesSchema.safeParse(body);
 
     if (!parseResult.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Data formulir tidak valid',
-          details: parseResult.error.format(),
-        },
-        { status: 400 }
-      );
+      throw new ServiceError(400, 'Data formulir tidak valid', parseResult.error.format());
     }
 
     const updated = await updateCompetition(id, parseResult.data, user.id);
 
     return NextResponse.json({ success: true, data: updated });
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memperbarui kompetisi' },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    const errorResponse = handleRouteError(err);
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
   }
 }
 
@@ -89,19 +73,17 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json(
-        { success: false, error: 'Anda harus masuk untuk menghapus kompetisi' },
-        { status: 401 }
-      );
+      throw new ServiceError(401, 'Unauthorized');
     }
 
     await deleteCompetition(id, user.id);
 
-    return NextResponse.json({ success: true, message: 'Kompetisi berhasil dihapus' });
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal menghapus kompetisi' },
-      { status: 500 }
-    );
+    return NextResponse.json({
+      success: true,
+      message: 'Kompetisi berhasil dihapus',
+    });
+  } catch (err: unknown) {
+    const errorResponse = handleRouteError(err);
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
   }
 }

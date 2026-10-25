@@ -1,0 +1,248 @@
+import { z } from 'zod/v4';
+import { ServiceError } from '@/lib/services/errors';
+
+// ---------------------------------------------------------------------------
+// 1. Extraction Input Schema (strictly one nonblank source)
+// ---------------------------------------------------------------------------
+
+export const extractionInputSchema = z
+  .object({
+    url: z.string().max(2048, 'URL maksimal 2048 karakter').optional(),
+    text: z.string().max(15000, 'Teks maksimal 15000 karakter').optional(),
+  })
+  .strict()
+  .refine(
+    (data) => {
+      const hasUrl = Boolean(data.url && data.url.trim().length > 0);
+      const hasText = Boolean(data.text && data.text.trim().length > 0);
+      return (hasUrl && !hasText) || (!hasUrl && hasText);
+    },
+    { message: 'Harus menyertakan tepat satu sumber non-kosong: URL atau teks' }
+  );
+
+export type ExtractionInput = z.infer<typeof extractionInputSchema>;
+
+// ---------------------------------------------------------------------------
+// 2. Refinement Input Schema
+// ---------------------------------------------------------------------------
+
+export const refinementInputSchema = z
+  .object({
+    caption: z
+      .string()
+      .min(1, 'Teks caption wajib diisi')
+      .max(8000, 'Teks caption maksimal 8000 karakter'),
+    competitionName: z
+      .string()
+      .max(200, 'Nama kompetisi maksimal 200 karakter')
+      .optional(),
+  })
+  .strict();
+
+export type RefinementInput = z.infer<typeof refinementInputSchema>;
+
+// ---------------------------------------------------------------------------
+// 3. Chat Input Schema (strict user/assistant roles, cap 20 msgs & 30k chars)
+// ---------------------------------------------------------------------------
+
+export const chatMessageSchema = z
+  .object({
+    role: z.enum(['user', 'assistant'], {
+      message: 'Role hanya boleh "user" atau "assistant"',
+    }),
+    content: z
+      .string()
+      .min(1, 'Pesan tidak boleh kosong')
+      .max(8000, 'Pesan maksimal 8000 karakter per giliran'),
+  })
+  .strict();
+
+export const chatInputSchema = z
+  .object({
+    messages: z
+      .array(chatMessageSchema)
+      .min(1, 'Minimal satu pesan harus dikirim')
+      .max(20, 'Riwayat percakapan maksimal 20 pesan'),
+  })
+  .strict()
+  .refine(
+    (data) => {
+      const totalChars = data.messages.reduce(
+        (sum, m) => sum + m.content.length,
+        0
+      );
+      return totalChars <= 30000;
+    },
+    { message: 'Total karakter riwayat pesan melebihi batas 30.000 karakter' }
+  );
+
+export type ChatInput = z.infer<typeof chatInputSchema>;
+
+// ---------------------------------------------------------------------------
+// 4. Extraction Model Output Schema (Output.object)
+// ---------------------------------------------------------------------------
+
+export const extractionOutputSchema = z.object({
+  name: z.string().describe('Nama lengkap kompetisi atau lomba'),
+  organizer: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Penyelenggara kompetisi jika diketahui'),
+  category: z
+    .enum([
+      'hackathon',
+      'ctf',
+      'business_case',
+      'ui_ux',
+      'data_science',
+      'other',
+    ])
+    .describe(
+      'Kategori kompetisi yang paling sesuai (gunakan other jika tidak pasti)'
+    ),
+  level: z
+    .enum(['national', 'international'])
+    .nullable()
+    .optional()
+    .describe('Tingkat kompetisi nasional atau internasional jika diketahui'),
+  description: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Deskripsi singkat atau tema kompetisi jika ada'),
+  website_url: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('URL situs web resmi jika ada'),
+  guidebook_url: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('URL buku panduan (guidebook) jika ada'),
+  source_url: z.string().nullable().optional().describe('URL sumber info lomba'),
+  instagram_url: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Tautan akun Instagram jika ada'),
+  contact_url: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Kontak panitia jika ada'),
+  stages: z
+    .array(
+      z.object({
+        name: z
+          .string()
+          .describe('Nama tahap (misal: Pendaftaran, Submission, Final)'),
+        type: z.enum([
+          'registration',
+          'submission',
+          'evaluation',
+          'event',
+          'announcement',
+          'workshop',
+          'mentoring',
+          'networking',
+        ]),
+        is_attendance_required: z
+          .boolean()
+          .describe(
+            'Apakah tahap ini butuh kehadiran peserta secara waktu nyata (live/offline/zoom)'
+          ),
+        start_date: z
+          .string()
+          .nullable()
+          .optional()
+          .describe(
+            'Waktu mulai tahap dalam format ISO timestamp dengan offset WIB (UTC+7), misal: 2026-11-15T00:00:00+07:00. Jika tidak diketahui biarkan kosong/null.'
+          ),
+        end_date: z
+          .string()
+          .nullable()
+          .optional()
+          .describe(
+            'Batas waktu/selesai tahap dalam format ISO timestamp dengan offset WIB (UTC+7), misal: 2026-11-20T23:59:00+07:00. Jika tidak diketahui biarkan kosong/null.'
+          ),
+        is_free: z
+          .boolean()
+          .nullable()
+          .optional()
+          .describe('Apakah gratis? Null jika tidak disebutkan'),
+        price_idr: z
+          .number()
+          .int()
+          .min(0)
+          .nullable()
+          .optional()
+          .describe(
+            'Biaya pendaftaran dalam Rupiah (IDR). 0 jika gratis, null jika tidak diketahui'
+          ),
+        price_note: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('Catatan biaya pendaftaran jika ada'),
+      })
+    )
+    .default([]),
+});
+
+export type ExtractionOutput = z.infer<typeof extractionOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// 5. Bounded JSON parser (128 KiB limit before parsing)
+// ---------------------------------------------------------------------------
+
+export async function parseBoundedJson(
+  request: Request,
+  maxBytes: number = 131072
+): Promise<unknown> {
+  const contentLength = request.headers.get('content-length');
+  if (contentLength && parseInt(contentLength, 10) > maxBytes) {
+    throw new ServiceError(413, 'Ukuran payload melebihi batas 128 KB');
+  }
+
+  const body = request.body;
+  if (!body) {
+    throw new ServiceError(400, 'Payload tidak boleh kosong');
+  }
+
+  const reader = body.getReader();
+  let totalBytes = 0;
+  const chunks: Uint8Array[] = [];
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      totalBytes += value.length;
+      if (totalBytes > maxBytes) {
+        reader.cancel();
+        throw new ServiceError(413, 'Ukuran payload melebihi batas 128 KB');
+      }
+      chunks.push(value);
+    }
+  }
+
+  const totalBuffer = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    totalBuffer.set(chunk, offset);
+    offset += chunk.length;
+  }
+
+  const text = new TextDecoder('utf-8').decode(totalBuffer);
+  if (!text.trim()) {
+    throw new ServiceError(400, 'Payload tidak boleh kosong');
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ServiceError(400, 'Format JSON tidak valid');
+  }
+}

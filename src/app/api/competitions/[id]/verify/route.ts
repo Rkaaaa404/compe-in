@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { verifyCompetition } from '@/lib/services/competitions';
+import { ServiceError, handleRouteError } from '@/lib/services/errors';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -16,18 +17,13 @@ export async function POST(request: NextRequest, context: RouteContext) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized' },
-        { status: 401 }
-      );
+      throw new ServiceError(401, 'Unauthorized');
     }
 
     const verifiedAt = await verifyCompetition(id, user.id);
     return NextResponse.json({ success: true, verifiedAt });
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, error: error.message || 'Gagal memverifikasi kompetisi' },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    const errorResponse = handleRouteError(err);
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
   }
 }

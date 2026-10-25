@@ -1,0 +1,49 @@
+import { createClient } from '@/lib/supabase/server';
+import { ServiceError } from '@/lib/services/errors';
+import type { User, SupabaseClient } from '@supabase/supabase-js';
+
+export interface VerifiedUserSession {
+  user: User;
+  supabase: SupabaseClient;
+}
+
+/**
+ * Reusable server-side auth gate.
+ * Verifies session using createClient() and auth.getUser().
+ * Throws ServiceError(401) on missing/invalid session.
+ * Throws ServiceError(503) if auth backend is offline/unreachable.
+ */
+export async function requireUser(): Promise<VerifiedUserSession> {
+  let supabase: SupabaseClient;
+  try {
+    supabase = await createClient();
+  } catch {
+    throw new ServiceError(503, 'Layanan autentikasi tidak tersedia saat ini');
+  }
+
+  try {
+    const { data, error } = await supabase.auth.getUser();
+
+    if (error) {
+      if (error.status && error.status >= 500) {
+        throw new ServiceError(503, 'Layanan autentikasi tidak dapat dihubungi');
+      }
+      throw new ServiceError(
+        401,
+        'Autentikasi diperlukan. Silakan masuk terlebih dahulu.'
+      );
+    }
+
+    if (!data?.user) {
+      throw new ServiceError(
+        401,
+        'Autentikasi diperlukan. Silakan masuk terlebih dahulu.'
+      );
+    }
+
+    return { user: data.user, supabase };
+  } catch (err: unknown) {
+    if (err instanceof ServiceError) throw err;
+    throw new ServiceError(503, 'Layanan autentikasi tidak dapat dihubungi');
+  }
+}

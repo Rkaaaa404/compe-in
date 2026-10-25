@@ -6,6 +6,7 @@ import type {
   Competition,
 } from '@/types';
 import { computeStatus } from '@/lib/utils/status';
+import { ServiceError } from '@/lib/services/errors';
 
 // ---------------------------------------------------------------------------
 // getUserCompetitions — used by "My Competitions" and Chatbot
@@ -28,7 +29,11 @@ export async function getUserCompetitions(
     .eq('user_id', userId)
     .order('joined_at', { ascending: false });
 
-  if (error || !data) return [];
+  if (error) {
+    throw new ServiceError(500, error.message || 'Gagal memuat kompetisi yang diikuti');
+  }
+
+  if (!data) return [];
 
   return data.map((row) => {
     const comp = row.competition as unknown as Competition & { stages: Stage[] };
@@ -64,49 +69,38 @@ export async function getUserCompetitions(
 export async function joinCompetition(params: {
   userId: string;
   competitionId: string;
-  registeredStageId?: string;
-  feePaidIdr?: number;
-  notes?: string;
+  registeredStageId?: string | null;
+  feePaidIdr?: number | null;
+  notes?: string | null;
 }): Promise<UserCompetition> {
   const supabase = await createClient();
 
-  // Check if already joined to update rather than duplicate key error
-  const { data: existing } = await supabase
-    .from('user_competitions')
-    .select('id')
-    .eq('user_id', params.userId)
-    .eq('competition_id', params.competitionId)
-    .maybeSingle();
-
-  if (existing) {
-    const { data, error } = await supabase
-      .from('user_competitions')
-      .update({
-        registered_stage_id: params.registeredStageId ?? null,
-        fee_paid_idr: params.feePaidIdr ?? null,
-        notes: params.notes ?? null,
-      })
-      .eq('id', existing.id)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return data as UserCompetition;
+  const patch: Record<string, unknown> = {};
+  if ('registeredStageId' in params) {
+    patch.registered_stage_id = params.registeredStageId ?? null;
+  }
+  if ('feePaidIdr' in params) {
+    patch.fee_paid_idr = params.feePaidIdr ?? null;
+  }
+  if ('notes' in params) {
+    patch.notes = params.notes ?? null;
   }
 
-  const { data, error } = await supabase
-    .from('user_competitions')
-    .insert({
-      user_id: params.userId,
-      competition_id: params.competitionId,
-      registered_stage_id: params.registeredStageId ?? null,
-      fee_paid_idr: params.feePaidIdr ?? null,
-      notes: params.notes ?? null,
-    })
-    .select()
-    .single();
+  const { data, error } = await supabase.rpc('upsert_user_competition', {
+    p_competition_id: params.competitionId,
+    p_patch: patch,
+  });
 
-  if (error) throw error;
+  if (error) {
+    if (error.message.includes('tidak ditemukan')) {
+      throw new ServiceError(404, error.message);
+    }
+    if (error.message.includes('registrasi') || error.message.includes('tidak valid')) {
+      throw new ServiceError(400, error.message);
+    }
+    throw new ServiceError(500, error.message || 'Gagal menyimpan status keikutsertaan');
+  }
+
   return data as UserCompetition;
 }
 
@@ -126,7 +120,9 @@ export async function unjoinCompetition(
     .eq('user_id', userId)
     .eq('competition_id', competitionId);
 
-  if (error) throw error;
+  if (error) {
+    throw new ServiceError(500, error.message || 'Gagal membatalkan keikutsertaan');
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -139,12 +135,16 @@ export async function isJoined(
 ): Promise<boolean> {
   const supabase = await createClient();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('user_competitions')
     .select('id')
     .eq('user_id', userId)
     .eq('competition_id', competitionId)
     .maybeSingle();
+
+  if (error) {
+    throw new ServiceError(500, error.message || 'Gagal memeriksa status keikutsertaan');
+  }
 
   return !!data;
 }

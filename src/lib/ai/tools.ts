@@ -31,9 +31,11 @@ export function createChatTools(userId?: string | null) {
           .optional()
           .describe('Tingkat kompetisi: national atau international'),
         status: z
-          .enum(['open', 'closing_soon', 'ongoing', 'ended'])
+          .enum(['upcoming', 'open', 'closing_soon', 'ongoing', 'ended'])
           .optional()
-          .describe('Status kompetisi: open (dibuka), closing_soon (segera ditutup), ongoing, atau ended'),
+          .describe(
+            'Status kompetisi: upcoming (belum dibuka), open (dibuka), closing_soon (segera ditutup), ongoing, atau ended'
+          ),
         isFree: z.boolean().optional().describe('True jika hanya mencari yang pendaftarannya gratis'),
       }),
       execute: async ({ query, category, level, status, isFree }) => {
