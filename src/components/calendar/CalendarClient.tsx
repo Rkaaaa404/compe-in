@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
+import { APP_TIME_ZONE } from '@/lib/utils/dates';
 import {
   format,
   startOfMonth,
@@ -10,14 +12,10 @@ import {
   endOfWeek,
   eachDayOfInterval,
   isSameMonth,
-  isSameDay,
-  isToday,
   addMonths,
   subMonths,
   addWeeks,
   subWeeks,
-  startOfDay,
-  endOfDay,
 } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import {
@@ -42,12 +40,10 @@ import {
   STAGE_TYPE_COLORS,
   type CompetitionWithStages,
   type CalendarEvent,
-  type CompetitionCategory,
-  type StageType,
 } from '@/types';
 import { CalendarEventModal } from './CalendarEventModal';
 import { CalendarLegend } from './CalendarLegend';
-import { formatDateRange, formatDateTime, daysUntil } from '@/lib/utils/dates';
+import { formatDateRange, daysUntil } from '@/lib/utils/dates';
 
 interface CalendarClientProps {
   initialCompetitions: CompetitionWithStages[];
@@ -61,12 +57,23 @@ export function CalendarClient({
   userJoinedCompetitionIds = [],
 }: CalendarClientProps) {
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
-  const [viewMode, setViewMode] = useState<ViewMode>('month');
+  const [selectedViewMode, setSelectedViewMode] = useState<ViewMode | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedStageType, setSelectedStageType] = useState<string>('all');
   const [showMyOnly, setShowMyOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+
+  const isMobile = useSyncExternalStore(
+    (onStoreChange) => {
+      window.addEventListener('resize', onStoreChange);
+      return () => window.removeEventListener('resize', onStoreChange);
+    },
+    () => window.innerWidth < 640,
+    () => false
+  );
+
+  const viewMode: ViewMode = selectedViewMode ?? (isMobile ? 'agenda' : 'month');
 
   const joinedSet = useMemo(
     () => new Set(userJoinedCompetitionIds),
@@ -88,6 +95,7 @@ export function CalendarClient({
           competitionLevel: comp.level,
           organizer: comp.organizer,
           imagePath: comp.image_path,
+          guidebookUrl: comp.guidebook_url || null,
           stageName: stage.name,
           stageType: stage.type,
           isAttendanceRequired: stage.is_attendance_required,
@@ -172,15 +180,20 @@ export function CalendarClient({
     return eachDayOfInterval({ start: weekStart, end: weekEnd });
   }, [currentDate]);
 
-  // Helper: check if event falls on a specific date
+  // Helper: check if event falls on a specific WIB calendar date
+  const todayWibStr = formatInTimeZone(new Date(), APP_TIME_ZONE, 'yyyy-MM-dd');
+  const isTodayWib = (day: Date) => {
+    return formatInTimeZone(day, APP_TIME_ZONE, 'yyyy-MM-dd') === todayWibStr;
+  };
+
   const getEventsForDay = (day: Date) => {
-    const dayStart = startOfDay(day).getTime();
-    const dayEnd = endOfDay(day).getTime();
+    const dayStr = formatInTimeZone(day, APP_TIME_ZONE, 'yyyy-MM-dd');
+    const dayStart = fromZonedTime(`${dayStr}T00:00:00.000`, APP_TIME_ZONE).getTime();
+    const dayEnd = fromZonedTime(`${dayStr}T23:59:59.999`, APP_TIME_ZONE).getTime();
 
     return filteredEvents.filter((event) => {
       const eStart = new Date(event.startDate).getTime();
       const eEnd = new Date(event.endDate).getTime();
-      // Overlap condition: event starts before or during day, and ends during or after day
       return eStart <= dayEnd && eEnd >= dayStart;
     });
   };
@@ -207,7 +220,8 @@ export function CalendarClient({
           {/* View Mode Toggle */}
           <div className="flex items-center rounded-xl border border-border bg-surface p-1 text-xs font-medium">
             <button
-              onClick={() => setViewMode('month')}
+              type="button"
+              onClick={() => setSelectedViewMode('month')}
               className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
                 viewMode === 'month'
                   ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
@@ -218,7 +232,8 @@ export function CalendarClient({
               Bulan
             </button>
             <button
-              onClick={() => setViewMode('week')}
+              type="button"
+              onClick={() => setSelectedViewMode('week')}
               className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
                 viewMode === 'week'
                   ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
@@ -229,7 +244,8 @@ export function CalendarClient({
               Minggu
             </button>
             <button
-              onClick={() => setViewMode('agenda')}
+              type="button"
+              onClick={() => setSelectedViewMode('agenda')}
               className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
                 viewMode === 'agenda'
                   ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
@@ -408,7 +424,7 @@ export function CalendarClient({
             {monthDays.map((day) => {
               const dayEvents = getEventsForDay(day);
               const inCurrentMonth = isSameMonth(day, currentDate);
-              const isCurrentDay = isToday(day);
+              const isCurrentDay = isTodayWib(day);
 
               return (
                 <div
@@ -495,7 +511,7 @@ export function CalendarClient({
           {/* Header */}
           <div className="grid grid-cols-7 border-b border-border bg-surface-hover/60 text-center divide-x divide-border">
             {weekDays.map((day) => {
-              const isCurrent = isToday(day);
+              const isCurrent = isTodayWib(day);
               return (
                 <div
                   key={day.toISOString()}
@@ -522,7 +538,7 @@ export function CalendarClient({
           <div className="grid grid-cols-7 divide-x divide-border min-h-[420px]">
             {weekDays.map((day) => {
               const dayEvents = getEventsForDay(day);
-              const isCurrent = isToday(day);
+              const isCurrent = isTodayWib(day);
 
               return (
                 <div

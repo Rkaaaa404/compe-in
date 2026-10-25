@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { formatDate } from '@/lib/utils/dates';
-import { Flame, Clock, ArrowRight } from 'lucide-react';
+import { Flame, ArrowRight } from 'lucide-react';
 import type { Competition, Stage } from '@/types';
 
 interface UpcomingItem {

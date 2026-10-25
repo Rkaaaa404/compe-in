@@ -5,7 +5,8 @@ import {
   ATTENDANCE_REQUIRED_TYPES,
   type StageType,
 } from '@/types';
-import type { StageFormData } from '@/lib/validators/competition';
+import type { StageDraft } from '@/lib/validators/competition';
+import { toDateTimeInput } from '@/lib/utils/dates';
 import {
   Plus,
   Trash2,
@@ -14,12 +15,11 @@ import {
   AlertCircle,
   Clock,
   Coins,
-  CheckCircle2,
 } from 'lucide-react';
 
 interface StagesFormProps {
-  stages: StageFormData[];
-  onChange: (stages: StageFormData[]) => void;
+  stages: StageDraft[];
+  onChange: (stages: StageDraft[]) => void;
   errors?: Record<string, string>;
   isAiExtracted?: boolean;
 }
@@ -27,16 +27,14 @@ interface StagesFormProps {
 export function StagesForm({
   stages,
   onChange,
+  errors,
   isAiExtracted = false,
 }: StagesFormProps) {
   const handleAddStage = (defaultType: StageType = 'registration') => {
-    const now = new Date();
-    const startStr = now.toISOString().slice(0, 16);
-    const endStr = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 16);
+    const nowIso = new Date().toISOString();
+    const endIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-    const newStage: StageFormData = {
+    const newStage: StageDraft = {
       name:
         defaultType === 'registration'
           ? `Registrasi Batch ${stages.filter((s) => s.type === 'registration').length + 1}`
@@ -47,8 +45,8 @@ export function StagesForm({
               : 'Tahap Baru',
       type: defaultType,
       is_attendance_required: ATTENDANCE_REQUIRED_TYPES.includes(defaultType),
-      start_date: startStr,
-      end_date: endStr,
+      start_date: toDateTimeInput(nowIso),
+      end_date: toDateTimeInput(endIso),
       is_free: true,
       price_idr: 0,
       price_note: '',
@@ -58,7 +56,7 @@ export function StagesForm({
     onChange([...stages, newStage]);
   };
 
-  const handleUpdateStage = (index: number, updates: Partial<StageFormData>) => {
+  const handleUpdateStage = (index: number, updates: Partial<StageDraft>) => {
     const updated = [...stages];
     const current = updated[index];
 
@@ -77,7 +75,7 @@ export function StagesForm({
       return;
     }
     const updated = stages.filter((_, i) => i !== index);
-    // Re-index sort order
+    // Re-index sort order while preserving original stage id
     onChange(updated.map((s, idx) => ({ ...s, sort_order: idx })));
   };
 
@@ -102,7 +100,7 @@ export function StagesForm({
             Tahapan & Jadwal Kompetisi
           </h3>
           <p className="text-xs text-muted">
-            Atur timeline mulai dari pendaftaran, pengumpulan karya, hingga acara puncak.
+            Atur timeline mulai dari pendaftaran, pengumpulan karya, hingga acara puncak (WIB).
           </p>
         </div>
 
@@ -139,7 +137,7 @@ export function StagesForm({
               Perhatian: Tanggal dan biaya di bawah diekstrak otomatis oleh AI.
             </p>
             <p className="text-amber-500/90">
-              Pastikan Anda mengecek kembali kebenaran tanggal mulai, batas akhir (deadline), dan biaya pendaftaran sebelum menyimpan.
+              Pastikan Anda mengecek kembali kebenaran tanggal mulai, batas akhir (deadline), dan biaya pendaftaran sebelum menyimpan. Tanggal yang tidak diketahui tetap kosong.
             </p>
           </div>
         </div>
@@ -159,6 +157,12 @@ export function StagesForm({
       ) : (
         <div className="space-y-4">
           {stages.map((stage, index) => {
+            const nameError = errors?.[`stages.${index}.name`];
+            const startError = errors?.[`stages.${index}.start_date`];
+            const endError = errors?.[`stages.${index}.end_date`];
+            const isFreeError = errors?.[`stages.${index}.is_free`];
+            const priceError = errors?.[`stages.${index}.price_idr`];
+
             const hasDateError =
               stage.start_date &&
               stage.end_date &&
@@ -166,7 +170,7 @@ export function StagesForm({
 
             return (
               <div
-                key={index}
+                key={stage.id || index}
                 className={`relative rounded-xl border p-4 sm:p-5 transition-all ${
                   isAiExtracted
                     ? 'border-amber-500/30 bg-amber-500/[0.02]'
@@ -188,8 +192,20 @@ export function StagesForm({
                       </span>
                     )}
                     {stage.type === 'registration' && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/15 text-blue-500 border border-blue-500/25">
-                        {stage.is_free ? 'Gratis' : 'Berbayar'}
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          stage.is_free === true
+                            ? 'bg-blue-500/15 text-blue-500 border-blue-500/25'
+                            : stage.is_free === false
+                              ? 'bg-amber-500/15 text-amber-500 border-amber-500/25'
+                              : 'bg-zinc-500/15 text-muted border-border'
+                        }`}
+                      >
+                        {stage.is_free === true
+                          ? 'Gratis'
+                          : stage.is_free === false
+                            ? 'Berbayar'
+                            : 'Biaya Belum Ditentukan'}
                       </span>
                     )}
                   </div>
@@ -238,9 +254,14 @@ export function StagesForm({
                         handleUpdateStage(index, { name: e.target.value })
                       }
                       placeholder="Contoh: Pendaftaran Gelombang 1"
-                      className="w-full px-3 py-2 rounded-lg bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+                      className={`w-full px-3 py-2 rounded-lg bg-background border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
+                        nameError ? 'border-red-500' : 'border-border'
+                      }`}
                       required
                     />
+                    {nameError && (
+                      <p className="text-[11px] text-red-500 mt-1">{nameError}</p>
+                    )}
                   </div>
 
                   {/* Type */}
@@ -268,38 +289,43 @@ export function StagesForm({
                   {/* Start Date */}
                   <div className="sm:col-span-6">
                     <label className="block text-xs font-medium text-foreground mb-1">
-                      Waktu Mulai <span className="text-red-500">*</span>
+                      Waktu Mulai (WIB) <span className="text-red-500">*</span>
                     </label>
                     <input
                       type="datetime-local"
-                      value={stage.start_date ? stage.start_date.slice(0, 16) : ''}
+                      value={stage.start_date || ''}
                       onChange={(e) =>
                         handleUpdateStage(index, { start_date: e.target.value })
                       }
-                      className="w-full px-3 py-2 rounded-lg bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+                      className={`w-full px-3 py-2 rounded-lg bg-background border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
+                        startError ? 'border-red-500' : 'border-border'
+                      }`}
                       required
                     />
+                    {startError && (
+                      <p className="text-[11px] text-red-500 mt-1">{startError}</p>
+                    )}
                   </div>
 
                   {/* End Date */}
                   <div className="sm:col-span-6">
                     <label className="block text-xs font-medium text-foreground mb-1">
-                      Batas Waktu (Deadline) <span className="text-red-500">*</span>
+                      Batas Waktu / Selesai (WIB) <span className="text-red-500">*</span>
                     </label>
                     <input
                       type="datetime-local"
-                      value={stage.end_date ? stage.end_date.slice(0, 16) : ''}
+                      value={stage.end_date || ''}
                       onChange={(e) =>
                         handleUpdateStage(index, { end_date: e.target.value })
                       }
                       className={`w-full px-3 py-2 rounded-lg bg-background border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
-                        hasDateError ? 'border-red-500' : 'border-border'
+                        endError || hasDateError ? 'border-red-500' : 'border-border'
                       }`}
                       required
                     />
-                    {hasDateError && (
+                    {(endError || hasDateError) && (
                       <p className="text-[11px] text-red-500 mt-1">
-                        Batas waktu harus setelah tanggal mulai.
+                        {endError || 'Batas waktu harus setelah tanggal mulai.'}
                       </p>
                     )}
                   </div>
@@ -326,36 +352,63 @@ export function StagesForm({
                     </p>
                   </div>
 
-                  {/* Fee Section (relevant for registration or general stages) */}
+                  {/* Fee Section */}
                   <div className="sm:col-span-12 pt-2 border-t border-border/60">
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                      <label className="flex items-center gap-2 cursor-pointer shrink-0">
-                        <input
-                          type="checkbox"
-                          checked={stage.is_free}
-                          onChange={(e) =>
+                      <span className="text-xs font-medium text-foreground flex items-center gap-1 shrink-0">
+                        <Coins size={14} className="text-emerald-500" />
+                        Biaya Pendaftaran:
+                      </span>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() =>
                             handleUpdateStage(index, {
-                              is_free: e.target.checked,
-                              price_idr: e.target.checked ? 0 : stage.price_idr || 50000,
+                              is_free: true,
+                              price_idr: 0,
                             })
                           }
-                          className="rounded border-border text-accent focus:ring-accent h-4 w-4"
-                        />
-                        <span className="text-xs font-semibold text-foreground flex items-center gap-1">
-                          <Coins size={14} className="text-emerald-500" />
+                          className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                            stage.is_free === true
+                              ? 'bg-accent/15 border-accent text-accent font-semibold'
+                              : 'bg-background border-border text-muted hover:text-foreground'
+                          }`}
+                        >
                           Gratis (Free)
-                        </span>
-                      </label>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateStage(index, {
+                              is_free: false,
+                              price_idr: stage.price_idr && stage.price_idr > 0 ? stage.price_idr : 50000,
+                            })
+                          }
+                          className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                            stage.is_free === false
+                              ? 'bg-accent/15 border-accent text-accent font-semibold'
+                              : 'bg-background border-border text-muted hover:text-foreground'
+                          }`}
+                        >
+                          Berbayar (Paid)
+                        </button>
+                        {stage.is_free === null && (
+                          <span className="text-xs text-amber-500 font-medium">
+                            (Belum ditentukan — pilih Gratis atau Berbayar)
+                          </span>
+                        )}
+                      </div>
 
-                      {!stage.is_free && (
-                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {stage.is_free === false && (
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 sm:mt-0">
                           <div className="relative">
                             <span className="absolute left-3 top-2 text-xs font-semibold text-muted">
                               Rp
                             </span>
                             <input
                               type="number"
-                              min="0"
+                              min="1"
                               step="5000"
                               placeholder="Nominal biaya (IDR)"
                               value={stage.price_idr ?? ''}
@@ -364,8 +417,13 @@ export function StagesForm({
                                   price_idr: parseInt(e.target.value, 10) || 0,
                                 })
                               }
-                              className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-background border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+                              className={`w-full pl-9 pr-3 py-1.5 rounded-lg bg-background border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
+                                priceError ? 'border-red-500' : 'border-border'
+                              }`}
                             />
+                            {priceError && (
+                              <p className="text-[11px] text-red-500 mt-1">{priceError}</p>
+                            )}
                           </div>
                           <div>
                             <input
@@ -383,6 +441,9 @@ export function StagesForm({
                         </div>
                       )}
                     </div>
+                    {isFreeError && (
+                      <p className="text-[11px] text-red-500 mt-1">{isFreeError}</p>
+                    )}
                   </div>
                 </div>
               </div>

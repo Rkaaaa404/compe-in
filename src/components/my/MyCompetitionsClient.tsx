@@ -1,27 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Trophy,
   Calendar,
   AlertTriangle,
   DollarSign,
   Clock,
-  Sparkles,
-  LayoutDashboard,
   List,
   Search,
   ArrowRight,
-  Plus,
-  ExternalLink,
   Edit,
-  Trash2,
 } from 'lucide-react';
 import type { JoinedCompetition, TimeConflict } from '@/types';
 import { GanttTimeline } from '@/components/timeline/GanttTimeline';
 import { formatIDR, formatDate, daysUntil } from '@/lib/utils/dates';
-import { CATEGORY_LABELS, STAGE_TYPE_LABELS } from '@/types';
+import { CATEGORY_LABELS } from '@/types';
 import { JoinCompetitionModal } from '@/components/competitions/JoinCompetitionModal';
 
 interface MyCompetitionsClientProps {
@@ -33,8 +29,10 @@ export function MyCompetitionsClient({
   initialCompetitions,
   initialConflicts,
 }: MyCompetitionsClientProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'timeline' | 'list'>('timeline');
-  const [selectedCompForEdit, setSelectedCompForEdit] = useState<JoinedCompetition | null>(null);
+  const [selectedCompForEdit, setSelectedCompForEdit] =
+    useState<JoinedCompetition | null>(null);
 
   // Compute summary stats
   const totalCompetitions = initialCompetitions.length;
@@ -44,23 +42,31 @@ export function MyCompetitionsClient({
   );
   const totalConflicts = initialConflicts.length;
 
-  // Find nearest upcoming deadline
-  let nearestDeadline: { compName: string; stageName: string; daysRemaining: number } | null = null;
-  let minDays = Infinity;
+  // Find nearest upcoming deadline across all stage types by actual end_date > now
+  const nearestDeadline = useMemo(() => {
+    let best: {
+      compName: string;
+      stageName: string;
+      daysRemaining: number;
+    } | null = null;
+    let nearestDeadlineMs = Infinity;
+    const nowMs = new Date().getTime();
 
-  for (const item of initialCompetitions) {
-    for (const s of item.stages) {
-      const remaining = daysUntil(s.end_date);
-      if (remaining >= 0 && remaining < minDays) {
-        minDays = remaining;
-        nearestDeadline = {
-          compName: item.competition.name,
-          stageName: s.name,
-          daysRemaining: remaining,
-        };
+    for (const item of initialCompetitions) {
+      for (const s of item.stages) {
+        const endMs = new Date(s.end_date).getTime();
+        if (endMs > nowMs && endMs < nearestDeadlineMs) {
+          nearestDeadlineMs = endMs;
+          best = {
+            compName: item.competition.name,
+            stageName: s.name,
+            daysRemaining: daysUntil(s.end_date),
+          };
+        }
       }
     }
-  }
+    return best;
+  }, [initialCompetitions]);
 
   return (
     <div className="space-y-8">
@@ -348,9 +354,15 @@ export function MyCompetitionsClient({
           isOpen={true}
           onClose={() => setSelectedCompForEdit(null)}
           isAlreadyJoined={true}
-          currentRegisteredStageId={selectedCompForEdit.user_competition.registered_stage_id}
+          currentRegisteredStageId={
+            selectedCompForEdit.user_competition.registered_stage_id
+          }
           currentFeePaid={selectedCompForEdit.user_competition.fee_paid_idr}
           currentNotes={selectedCompForEdit.user_competition.notes}
+          onSuccess={() => {
+            setSelectedCompForEdit(null);
+            router.refresh();
+          }}
         />
       )}
     </div>

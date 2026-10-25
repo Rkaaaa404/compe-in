@@ -7,12 +7,16 @@ export function MyLoginPrompt() {
   const handleLogin = async () => {
     const supabase = createClient();
     if (!supabase) return;
-    await supabase.auth.signInWithOAuth({
+    const currentPath = window.location.pathname + window.location.search + window.location.hash;
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(currentPath)}`,
       },
     });
+    if (error) {
+      alert(`Gagal masuk dengan Google: ${error.message}`);
+    }
   };
 
   return (

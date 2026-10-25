@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, useMemo } from 'react';
 import {
@@ -59,22 +60,24 @@ export default function Navbar() {
   useEffect(() => {
     if (!supabase) return;
 
+    const loadRole = async (userId: string) => {
+      try {
+        const { data } = await supabase
+          .from('users')
+          .select('role')
+          .eq('id', userId)
+          .single();
+        setRole(data?.role === 'admin' ? 'admin' : 'user');
+      } catch {
+        setRole('user');
+      }
+    };
+
     // Get initial session
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
       if (user) {
-        if (process.env.NEXT_PUBLIC_ADMIN_EMAIL && user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
-          setRole('admin');
-        } else {
-          supabase
-            .from('users')
-            .select('role')
-            .eq('id', user.id)
-            .single()
-            .then(({ data }) => {
-              if (data) setRole(data.role as UserRole);
-            });
-        }
+        void loadRole(user.id);
       }
     });
 
@@ -84,18 +87,7 @@ export default function Navbar() {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
       if (session?.user) {
-        if (process.env.NEXT_PUBLIC_ADMIN_EMAIL && session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) {
-          setRole('admin');
-        } else {
-          supabase
-            .from('users')
-            .select('role')
-            .eq('id', session.user.id)
-            .single()
-            .then(({ data }) => {
-              if (data) setRole(data.role as UserRole);
-            });
-        }
+        void loadRole(session.user.id);
       } else {
         setRole('user');
       }
@@ -106,12 +98,16 @@ export default function Navbar() {
 
   const handleLogin = async () => {
     if (!supabase) return;
-    await supabase.auth.signInWithOAuth({
+    const currentPath = window.location.pathname + window.location.search + window.location.hash;
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(currentPath)}`,
       },
     });
+    if (error) {
+      alert(`Gagal masuk dengan Google: ${error.message}`);
+    }
   };
 
   const handleLogout = async () => {
@@ -177,10 +173,13 @@ export default function Navbar() {
                 {/* User avatar */}
                 <div className="hidden sm:flex items-center gap-2">
                   {user.user_metadata?.avatar_url ? (
-                    <img
+                    <Image
                       src={user.user_metadata.avatar_url}
                       alt={user.user_metadata?.full_name ?? 'User'}
-                      className="h-8 w-8 rounded-full ring-2 ring-border"
+                      width={32}
+                      height={32}
+                      className="h-8 w-8 rounded-full ring-2 ring-border object-cover"
+                      unoptimized
                     />
                   ) : (
                     <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-accent-foreground text-sm font-bold">

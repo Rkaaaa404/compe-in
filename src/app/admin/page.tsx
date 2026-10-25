@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { ShieldAlert, ArrowLeft, LogIn } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getAllCompetitionsWithStages } from '@/lib/services/competitions';
 import { AdminClient } from '@/components/admin/AdminClient';
+import AdminLoading from './loading';
 
 export const metadata: Metadata = {
   title: 'Admin Panel & Kurasi Data | Compe-In',
@@ -19,12 +21,8 @@ export default async function AdminPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isSupabaseConfigured =
-    !!process.env.NEXT_PUBLIC_SUPABASE_URL &&
-    !process.env.NEXT_PUBLIC_SUPABASE_URL.includes('placeholder');
-
-  // If Supabase is configured and no user is logged in
-  if (isSupabaseConfigured && !user) {
+  // If no user is logged in
+  if (!user) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center">
         <div className="inline-flex p-4 rounded-2xl bg-amber-500/10 text-amber-500 mb-6 border border-amber-500/20">
@@ -38,7 +36,7 @@ export default async function AdminPage() {
         </p>
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
-            href="/login?redirectTo=/admin"
+            href="/login?next=/admin"
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-2.5 text-sm font-semibold text-accent-foreground shadow-lg shadow-accent/25 hover:bg-accent/90 transition-all"
           >
             <LogIn size={16} />
@@ -56,22 +54,16 @@ export default async function AdminPage() {
     );
   }
 
-  // Check admin privileges if user exists
+  // Check admin privileges in DB
   let isAdmin = false;
   if (user) {
     const { data: profile } = await supabase
       .from('users')
-      .select('role, email')
+      .select('role')
       .eq('id', user.id)
       .single();
 
-    const adminEmail = process.env.ADMIN_EMAIL;
-    isAdmin =
-      profile?.role === 'admin' ||
-      (!!adminEmail && (user.email === adminEmail || profile?.email === adminEmail));
-  } else if (!isSupabaseConfigured) {
-    // Development mode fallback when Supabase is unconfigured
-    isAdmin = true;
+    isAdmin = profile?.role === 'admin';
   }
 
   if (!isAdmin) {
@@ -99,15 +91,21 @@ export default async function AdminPage() {
     );
   }
 
-  // Admin verified: Fetch all competitions with stages
-  const competitions = await getAllCompetitionsWithStages();
-
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <AdminClient
-        initialCompetitions={competitions}
-        currentUserEmail={user?.email || null}
-      />
+      <Suspense fallback={<AdminLoading />}>
+        <AdminData userEmail={user?.email || null} />
+      </Suspense>
     </div>
+  );
+}
+
+async function AdminData({ userEmail }: { userEmail: string | null }) {
+  const competitions = await getAllCompetitionsWithStages();
+  return (
+    <AdminClient
+      initialCompetitions={competitions}
+      currentUserEmail={userEmail}
+    />
   );
 }

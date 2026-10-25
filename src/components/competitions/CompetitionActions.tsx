@@ -8,7 +8,6 @@ import {
   Edit,
   Trash2,
   Check,
-  BookmarkPlus,
   Loader2,
 } from 'lucide-react';
 import type { CompetitionWithStages } from '@/types';
@@ -54,8 +53,9 @@ export function CompetitionActions({
       }
       router.push('/dashboard');
       router.refresh();
-    } catch (err: any) {
-      alert(err.message || 'Gagal menghapus');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Gagal menghapus';
+      alert(message);
       setIsDeleting(false);
       setShowDeleteConfirm(false);
     }

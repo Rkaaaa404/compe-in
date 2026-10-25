@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { createClient } from '@/lib/supabase/client';
 import {
   CATEGORY_LABELS,
   LEVEL_LABELS,
@@ -9,10 +10,15 @@ import {
   type CompetitionLevel,
 } from '@/types';
 import {
+  competitionSchema,
   competitionWithStagesSchema,
+  stageDraftSchema,
+  draftToApiPayload,
+  type CompetitionDraft,
   type CompetitionWithStagesFormData,
-  type StageFormData,
+  type StageDraft,
 } from '@/lib/validators/competition';
+import { toDateTimeInput } from '@/lib/utils/dates';
 import { StagesForm } from './StagesForm';
 import { InstagramIcon } from '@/components/ui/Icons';
 import {
@@ -28,11 +34,10 @@ import {
   Sparkles,
   Wand2,
   X,
-  RotateCcw,
 } from 'lucide-react';
 
 interface CompetitionFormProps {
-  initialData?: CompetitionWithStagesFormData;
+  initialData?: CompetitionDraft;
   onSubmit: (data: CompetitionWithStagesFormData) => Promise<void>;
   submitButtonText?: string;
   isAiExtracted?: boolean;
@@ -44,13 +49,16 @@ export function CompetitionForm({
   submitButtonText = 'Simpan Kompetisi',
   isAiExtracted = false,
 }: CompetitionFormProps) {
-  const [formData, setFormData] = useState<CompetitionWithStagesFormData>(
-    initialData || {
+  const [formData, setFormData] = useState<CompetitionDraft>(() => {
+    if (initialData) return initialData;
+    const now = new Date();
+    const future = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+    return {
       competition: {
         name: '',
         description: '',
         category: 'hackathon',
-        level: 'national',
+        level: null,
         organizer: '',
         website_url: '',
         guidebook_url: '',
@@ -65,18 +73,16 @@ export function CompetitionForm({
           name: 'Pendaftaran Batch 1',
           type: 'registration',
           is_attendance_required: false,
-          start_date: new Date().toISOString().slice(0, 16),
-          end_date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-            .toISOString()
-            .slice(0, 16),
+          start_date: toDateTimeInput(now.toISOString()),
+          end_date: toDateTimeInput(future.toISOString()),
           is_free: true,
           price_idr: 0,
           price_note: '',
           sort_order: 0,
         },
       ],
-    }
-  );
+    };
+  });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -115,9 +121,9 @@ export function CompetitionForm({
       }
 
       setRefinedPreview(data.description);
-    } catch (err: any) {
-      setRefineError(err.message || 'Terjadi kesalahan saat memproses caption.');
-    } finally {
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Terjadi kesalahan saat memproses caption.';
+      setRefineError(message);
       setIsRefining(false);
     }
   };
@@ -136,7 +142,7 @@ export function CompetitionForm({
     handleRefineCaption(sample);
   };
 
-  const handleCompetitionChange = (field: string, value: any) => {
+  const handleCompetitionChange = (field: keyof CompetitionDraft['competition'], value: unknown) => {
     setFormData((prev) => ({
       ...prev,
       competition: {
@@ -146,7 +152,7 @@ export function CompetitionForm({
     }));
   };
 
-  const handleStagesChange = (stages: StageFormData[]) => {
+  const handleStagesChange = (stages: StageDraft[]) => {
     setFormData((prev) => ({
       ...prev,
       stages,
@@ -157,26 +163,64 @@ export function CompetitionForm({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const allowedMimes: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+      'image/gif': 'gif',
+    };
+
+    const ext = allowedMimes[file.type.toLowerCase()];
+    if (!ext) {
+      alert('Format gambar tidak didukung. Harap unggah file JPEG, PNG, WebP, atau GIF.');
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > 5242880) {
+      alert('Ukuran file gambar maksimal adalah 5 MB.');
+      e.target.value = '';
+      return;
+    }
+
     setIsUploading(true);
     try {
-      const uploadFormData = new FormData();
-      uploadFormData.append('file', file);
-
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: uploadFormData,
-      });
-
-      const data = await res.json();
-      if (!data.success || !data.url) {
-        throw new Error(data.error || 'Gagal mengunggah gambar');
+      const supabase = createClient();
+      if (!supabase) {
+        throw new Error('Koneksi Supabase belum dikonfigurasi');
+      }
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        throw new Error('Anda harus masuk terlebih dahulu untuk mengunggah poster.');
       }
 
-      handleCompetitionChange('image_path', data.url);
-    } catch (err: any) {
-      alert(err.message || 'Gagal mengunggah poster');
+      const filePath = `${user.id}/${crypto.randomUUID()}.${ext}`;
+
+      const { data: uploadData, error: uploadErr } = await supabase.storage
+        .from('competition-posters')
+        .upload(filePath, file, {
+          contentType: file.type,
+          upsert: false,
+        });
+
+      if (uploadErr || !uploadData) {
+        throw new Error(uploadErr?.message || 'Gagal mengunggah gambar ke storage');
+      }
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from('competition-posters').getPublicUrl(filePath);
+
+      handleCompetitionChange('image_path', publicUrl);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Gagal mengunggah poster';
+      alert(message);
     } finally {
       setIsUploading(false);
+      e.target.value = '';
     }
   };
 
@@ -185,14 +229,31 @@ export function CompetitionForm({
     setErrorMessage(null);
     setValidationErrors({});
 
-    // Validate with Zod
-    const result = competitionWithStagesSchema.safeParse(formData);
-    if (!result.success) {
-      const fieldErrors: Record<string, string> = {};
-      result.error.issues.forEach((issue) => {
-        const path = issue.path.join('.');
-        fieldErrors[path] = issue.message;
+    const fieldErrors: Record<string, string> = {};
+
+    // Validate competition fields
+    const compResult = competitionSchema.safeParse(formData.competition);
+    if (!compResult.success) {
+      compResult.error.issues.forEach((issue) => {
+        fieldErrors[`competition.${issue.path.join('.')}`] = issue.message;
       });
+    }
+
+    // Validate stage drafts
+    if (!formData.stages || formData.stages.length === 0) {
+      fieldErrors['stages'] = 'Minimal satu tahap harus ditambahkan';
+    } else {
+      formData.stages.forEach((stage, idx) => {
+        const stageRes = stageDraftSchema.safeParse(stage);
+        if (!stageRes.success) {
+          stageRes.error.issues.forEach((issue) => {
+            fieldErrors[`stages.${idx}.${issue.path.join('.')}`] = issue.message;
+          });
+        }
+      });
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
       setValidationErrors(fieldErrors);
       setErrorMessage(
         'Ada data yang belum lengkap atau format tidak sesuai. Silakan periksa kembali bagian yang bertanda merah.'
@@ -203,10 +264,23 @@ export function CompetitionForm({
 
     try {
       setIsSubmitting(true);
-      await onSubmit(result.data);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Terjadi kesalahan saat menyimpan data.');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const apiPayload = draftToApiPayload(formData);
+      const apiResult = competitionWithStagesSchema.safeParse(apiPayload);
+
+      if (!apiResult.success) {
+        apiResult.error.issues.forEach((issue) => {
+          fieldErrors[issue.path.join('.')] = issue.message;
+        });
+        setValidationErrors(fieldErrors);
+        setErrorMessage('Validasi format data gagal. Periksa tanggal atau biaya.');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      await onSubmit(apiResult.data);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Terjadi kesalahan saat menyimpan data.';
+      setErrorMessage(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -311,15 +385,16 @@ export function CompetitionForm({
               Tingkat Kompetisi
             </label>
             <select
-              value={formData.competition.level || 'national'}
+              value={formData.competition.level ?? ''}
               onChange={(e) =>
                 handleCompetitionChange(
                   'level',
-                  e.target.value as CompetitionLevel
+                  e.target.value ? (e.target.value as CompetitionLevel) : null
                 )
               }
               className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
             >
+              <option value="">Pilih Tingkat (Opsional)</option>
               {Object.entries(LEVEL_LABELS).map(([val, label]) => (
                 <option key={val} value={val}>
                   {label}
@@ -486,14 +561,14 @@ export function CompetitionForm({
           <div className="sm:col-span-8 space-y-3">
             <div>
               <label className="block text-xs font-medium text-foreground mb-1">
-                Unggah File Gambar Poster (Maks 5MB)
+                Unggah File Gambar Poster (JPEG, PNG, WebP, GIF — Maks 5 MB)
               </label>
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 onChange={handleImageUpload}
                 disabled={isUploading}
-                className="text-xs text-muted file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-surface-hover file:text-foreground hover:file:bg-border cursor-pointer"
+                className="text-xs text-muted file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-surface-hover file:text-foreground hover:file:bg-border cursor-pointer disabled:opacity-50"
               />
               {isUploading && (
                 <p className="text-xs text-accent mt-1 flex items-center gap-1">
@@ -525,6 +600,7 @@ export function CompetitionForm({
         <StagesForm
           stages={formData.stages}
           onChange={handleStagesChange}
+          errors={validationErrors}
           isAiExtracted={isAiExtracted}
         />
         {validationErrors['stages'] && (

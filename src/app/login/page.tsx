@@ -1,29 +1,37 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { LogIn, Trophy } from 'lucide-react';
+import { safeReturnPath } from '@/lib/utils/navigation';
+import { Trophy } from 'lucide-react';
 
 function LoginContent() {
   const searchParams = useSearchParams();
-  const error = searchParams.get('error');
+  const urlError = searchParams.get('error');
+  const rawNext = searchParams.get('next') || searchParams.get('redirectTo');
+  const safeNext = safeReturnPath(rawNext);
+  const [loginError, setLoginError] = useState<string | null>(null);
   const supabase = createClient();
 
   const handleLogin = async () => {
     if (!supabase) {
-      alert('Koneksi Supabase belum dikonfigurasi. Silakan periksa file .env.local.');
+      setLoginError('Koneksi Supabase belum dikonfigurasi. Silakan periksa file .env.local.');
       return;
     }
 
-    await supabase.auth.signInWithOAuth({
+    setLoginError(null);
+    const { error: signInError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
       },
     });
-  };
 
+    if (signInError) {
+      setLoginError(signInError.message);
+    }
+  };
   return (
     <div className="flex min-h-[80vh] items-center justify-center px-4">
       <div className="w-full max-w-sm space-y-8 text-center">
@@ -42,9 +50,9 @@ function LoginContent() {
         </div>
 
         {/* Error message */}
-        {error && (
+        {(urlError || loginError) && (
           <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-500">
-            Gagal masuk. Silakan coba lagi.
+            {loginError || 'Gagal masuk. Silakan coba lagi.'}
           </div>
         )}
 

@@ -2,29 +2,24 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
+import { APP_TIME_ZONE } from '@/lib/utils/dates';
 import {
   format,
   differenceInDays,
   addDays,
   subDays,
-  isWithinInterval,
-  isToday,
   startOfMonth,
   endOfMonth,
   eachMonthOfInterval,
-  eachWeekOfInterval,
 } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import {
   Calendar,
   AlertTriangle,
-  Clock,
-  Sparkles,
-  ExternalLink,
   ChevronRight,
   Info,
   DollarSign,
-  UserCheck,
 } from 'lucide-react';
 import {
   CATEGORY_LABELS,
@@ -34,7 +29,7 @@ import {
   type Stage,
   type TimeConflict,
 } from '@/types';
-import { formatDate, formatDateTime, formatIDR, daysUntil } from '@/lib/utils/dates';
+import { formatDate, formatIDR } from '@/lib/utils/dates';
 import { JoinCompetitionModal } from '@/components/competitions/JoinCompetitionModal';
 
 interface GanttTimelineProps {
@@ -60,7 +55,7 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
     return set;
   }, [conflicts]);
 
-  // Compute timeline start and end dates
+  // Compute timeline start and end dates in WIB
   const { timelineStart, timelineEnd, totalDays } = useMemo(() => {
     let minTime = Infinity;
     let maxTime = -Infinity;
@@ -74,18 +69,38 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
       }
     }
 
-    const now = new Date();
-    // Default to at least 14 days before now and 60 days after now
-    const defaultStart = subDays(now, 7);
-    const defaultEnd = addDays(now, 60);
+    const nowWibStr = formatInTimeZone(new Date(), APP_TIME_ZONE, 'yyyy-MM-dd');
+    const nowWib = fromZonedTime(`${nowWibStr}T00:00:00`, APP_TIME_ZONE);
 
-    const start = minTime !== Infinity ? subDays(new Date(minTime), 3) : defaultStart;
-    const end = maxTime !== -Infinity ? addDays(new Date(maxTime), 7) : defaultEnd;
+    const startWib =
+      minTime !== Infinity
+        ? subDays(
+            fromZonedTime(
+              formatInTimeZone(new Date(minTime), APP_TIME_ZONE, 'yyyy-MM-dd'),
+              APP_TIME_ZONE
+            ),
+            3
+          )
+        : subDays(nowWib, 7);
 
-    const days = Math.max(differenceInDays(end, start), 30);
+    const rawEndWib =
+      maxTime !== -Infinity
+        ? addDays(
+            fromZonedTime(
+              formatInTimeZone(new Date(maxTime), APP_TIME_ZONE, 'yyyy-MM-dd'),
+              APP_TIME_ZONE
+            ),
+            7
+          )
+        : addDays(nowWib, 60);
+
+    const actualDaySpan = differenceInDays(rawEndWib, startWib);
+    const days = Math.max(actualDaySpan, 30);
+    const endWib = addDays(startWib, days);
+
     return {
-      timelineStart: start,
-      timelineEnd: end,
+      timelineStart: startWib,
+      timelineEnd: endWib,
       totalDays: days,
     };
   }, [competitions]);
@@ -99,21 +114,27 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
     }
   }, [timelineStart, timelineEnd]);
 
-  // Calculate position % for a date
+  // Calculate position % for a WIB date
   const getPositionPercent = (dateStr: string) => {
-    const d = new Date(dateStr);
-    const diff = differenceInDays(d, timelineStart);
+    const dWib = fromZonedTime(
+      formatInTimeZone(new Date(dateStr), APP_TIME_ZONE, 'yyyy-MM-dd'),
+      APP_TIME_ZONE
+    );
+    const diff = differenceInDays(dWib, timelineStart);
     const pct = (diff / totalDays) * 100;
     return Math.max(0, Math.min(100, pct));
   };
 
-  // Today position %
+  // Today position % in WIB
   const todayPercent = useMemo(() => {
-    const diff = differenceInDays(new Date(), timelineStart);
+    const nowWib = fromZonedTime(
+      formatInTimeZone(new Date(), APP_TIME_ZONE, 'yyyy-MM-dd'),
+      APP_TIME_ZONE
+    );
+    const diff = differenceInDays(nowWib, timelineStart);
     const pct = (diff / totalDays) * 100;
     return Math.max(0, Math.min(100, pct));
   }, [timelineStart, totalDays]);
-
   if (competitions.length === 0) {
     return null;
   }
@@ -121,7 +142,7 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
   return (
     <div className="space-y-4">
       {/* Timeline Card */}
-      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
+      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden [--gantt-label-w:10rem] sm:[--gantt-label-w:18rem]">
         {/* Top header bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border bg-surface-hover/40 px-6 py-4 gap-3">
           <div>
@@ -152,7 +173,7 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
             {/* Header: Months Axis */}
             <div className="flex border-b border-border bg-surface text-xs font-semibold text-muted">
               {/* Left sticky column spacer */}
-              <div className="w-72 shrink-0 px-4 py-3 border-r border-border bg-surface">
+              <div className="w-[var(--gantt-label-w)] shrink-0 px-3 sm:px-4 py-3 border-r border-border bg-surface text-xs font-semibold text-muted">
                 Kompetisi & Batch
               </div>
 
@@ -183,9 +204,11 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
               {/* Vertical line for "Hari Ini" across all rows */}
               {todayPercent >= 0 && todayPercent <= 100 && (
                 <div
-                  style={{ left: `calc(18rem + ${todayPercent}% * (100% - 18rem) / 100)` }}
+                  style={{
+                    left: `calc(var(--gantt-label-w) + (${todayPercent}% * (100% - var(--gantt-label-w)) / 100))`,
+                  }}
                   className="absolute top-0 bottom-0 w-0.5 bg-rose-500 z-10 pointer-events-none"
-                  title="Hari Ini"
+                  title="Hari Ini (WIB)"
                 >
                   <span className="absolute -top-1 -left-1.5 h-3 w-3 rounded-full bg-rose-500 ring-2 ring-background" />
                 </div>
@@ -198,7 +221,7 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
                 return (
                   <div key={comp.id} className="flex hover:bg-surface-hover/20 transition-colors group">
                     {/* Left Info Column */}
-                    <div className="w-72 shrink-0 p-4 border-r border-border bg-surface/50 flex flex-col justify-between">
+                    <div className="w-[var(--gantt-label-w)] shrink-0 p-3 sm:p-4 border-r border-border bg-surface/50 flex flex-col justify-between">
                       <div>
                         <div className="flex items-center gap-1.5 mb-1">
                           <span className="rounded-md bg-surface border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted">

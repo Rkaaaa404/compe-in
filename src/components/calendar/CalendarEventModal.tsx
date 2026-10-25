@@ -1,13 +1,11 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   X,
   Calendar,
   Clock,
-  MapPin,
-  ExternalLink,
   BookOpen,
   DollarSign,
   AlertCircle,
@@ -30,13 +28,22 @@ interface CalendarEventModalProps {
 }
 
 export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (event) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else {
+      if (dialog.open) {
+        dialog.close();
+      }
+    }
+  }, [event]);
 
   if (!event) return null;
 
@@ -44,15 +51,23 @@ export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) 
   const remaining = daysUntil(event.endDate);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150"
-      onClick={onClose}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="calendar-modal-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 m-auto bg-transparent p-4 backdrop:bg-background/80 backdrop:backdrop-blur-sm max-w-lg w-full outline-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden transition-all animate-in zoom-in-95 duration-150"
+        className="relative w-full max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl transition-all space-y-0 overflow-hidden"
       >
         {/* Color stripe banner indicating stage type */}
         <div className={`h-2.5 w-full ${stageColors.dot}`} />
@@ -87,6 +102,7 @@ export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) 
             </div>
 
             <button
+              type="button"
               onClick={onClose}
               className="rounded-lg p-1.5 text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
               aria-label="Tutup modal"
@@ -97,7 +113,7 @@ export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) 
 
           {/* Stage & Competition Title */}
           <div className="mt-3">
-            <h3 className="text-xl font-bold text-foreground tracking-tight">
+            <h3 id="calendar-modal-title" className="text-xl font-bold text-foreground tracking-tight">
               {event.stageName}
             </h3>
             <Link
@@ -121,105 +137,90 @@ export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) 
           <div className="mt-5 space-y-3 rounded-xl border border-border bg-surface-hover/40 p-4 text-sm">
             {/* Timeline date range */}
             <div className="flex items-start gap-3">
-              <Calendar size={18} className="text-accent mt-0.5 shrink-0" />
+              <Calendar size={16} className="text-muted shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium text-foreground">Jadwal Tahapan</p>
-                <p className="text-xs text-muted mt-0.5">
-                  Mulai: {formatDateTime(event.startDate)} WIB
+                <p className="text-xs text-muted">Rentang Waktu (WIB)</p>
+                <p className="font-medium text-foreground">
+                  {formatDateTime(event.startDate)} s.d.
                 </p>
-                <p className="text-xs text-muted">
-                  Selesai: {formatDateTime(event.endDate)} WIB
+                <p className="font-medium text-foreground">
+                  {formatDateTime(event.endDate)}
                 </p>
               </div>
             </div>
 
-            {/* Countdown / Remaining */}
-            <div className="flex items-center gap-3">
-              <Clock size={18} className="text-accent shrink-0" />
-              <div className="flex items-center gap-2">
-                <span className="font-medium text-foreground">Status Waktu:</span>
-                {remaining > 0 ? (
-                  <span
-                    className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
-                      remaining <= 3
-                        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                        : remaining <= 7
-                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                        : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                    }`}
-                  >
-                    {remaining} hari lagi
-                  </span>
-                ) : remaining === 0 ? (
-                  <span className="rounded-md bg-rose-500/15 px-2 py-0.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
-                    Hari terakhir!
-                  </span>
-                ) : (
-                  <span className="rounded-md bg-surface px-2 py-0.5 text-xs font-medium text-muted">
-                    Tahapan selesai
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Fee information */}
-            <div className="flex items-center gap-3">
-              <DollarSign size={18} className="text-accent shrink-0" />
+            {/* Attendance requirement */}
+            <div className="flex items-start gap-3">
+              <Clock size={16} className="text-muted shrink-0 mt-0.5" />
               <div>
-                <span className="font-medium text-foreground">Biaya: </span>
-                {event.isFree ? (
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    Gratis
-                  </span>
-                ) : event.priceIdr ? (
-                  <span className="font-semibold text-foreground">
-                    {formatIDR(event.priceIdr)}
-                    {event.priceNote ? ` (${event.priceNote})` : ''}
-                  </span>
-                ) : (
-                  <span className="text-muted">Berbayar</span>
-                )}
+                <p className="text-xs text-muted">Kehadiran</p>
+                <p className="font-medium text-foreground">
+                  {event.isAttendanceRequired ? (
+                    <span className="text-rose-500 font-semibold">
+                      Wajib Hadir (Waktu Nyata / Live)
+                    </span>
+                  ) : (
+                    <span>Tidak wajib hadir realtime (daring / asinkron)</span>
+                  )}
+                </p>
               </div>
             </div>
 
-            {/* Attendance requirement warning / note */}
-            {event.isAttendanceRequired ? (
-              <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300">
-                <AlertCircle size={16} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                <div>
-                  <p className="font-semibold">Wajib Hadir / Synchronous Event</p>
-                  <p className="text-[11px] opacity-90 mt-0.5">
-                    Tahapan ini memerlukan kehadiran Anda (live final, presentasi, atau seminar), sehingga masuk dalam radar pengecekan bentrok jadwal.
-                  </p>
-                </div>
+            {/* Fee Info */}
+            <div className="flex items-start gap-3">
+              <DollarSign size={16} className="text-muted shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs text-muted">Biaya Tahap Ini</p>
+                <p className="font-medium text-foreground">
+                  {event.isFree ? (
+                    <span className="text-emerald-500 font-semibold">Gratis (Free)</span>
+                  ) : event.priceIdr ? (
+                    <span>{formatIDR(event.priceIdr)}</span>
+                  ) : (
+                    <span>Berbayar</span>
+                  )}
+                  {event.priceNote && (
+                    <span className="text-xs text-muted ml-1.5">({event.priceNote})</span>
+                  )}
+                </p>
               </div>
-            ) : (
-              <div className="flex items-center gap-2 text-xs text-muted">
-                <span className="h-1.5 w-1.5 rounded-full bg-muted/60" />
-                <span>Asinkron (Pengumpulan online / non-blocking)</span>
+            </div>
+
+            {/* Deadline urgency note */}
+            {remaining >= 0 && remaining <= 7 && (
+              <div className="flex items-start gap-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 p-2.5 text-xs text-amber-600 dark:text-amber-400">
+                <AlertCircle size={15} className="shrink-0 mt-0.5" />
+                <p>
+                  Batas waktu tersisa <span className="font-bold">{remaining} hari</span> lagi.
+                </p>
               </div>
             )}
           </div>
 
           {/* Action buttons */}
-          <div className="mt-6 flex flex-col sm:flex-row items-center gap-3">
+          <div className="mt-6 flex flex-col sm:flex-row items-center gap-2">
             <Link
               href={`/competitions/${event.competitionSlug}`}
               className="w-full sm:flex-1 flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground hover:bg-accent-hover transition-colors shadow-sm"
             >
               Lihat Detail Kompetisi
-              <ArrowRight size={16} />
+              <ArrowRight size={15} />
             </Link>
 
-            <button
-              onClick={onClose}
-              className="w-full sm:w-auto rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
-            >
-              Tutup
-            </button>
+            {event.guidebookUrl && (
+              <a
+                href={event.guidebookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
+              >
+                <BookOpen size={15} />
+                Buku Panduan
+              </a>
+            )}
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

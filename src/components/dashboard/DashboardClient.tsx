@@ -18,11 +18,8 @@ import { UpcomingDeadlinesBar } from './UpcomingDeadlinesBar';
 import {
   Search,
   X,
-  SlidersHorizontal,
   Plus,
   RotateCcw,
-  Sparkles,
-  Layers,
 } from 'lucide-react';
 
 interface UpcomingItem {

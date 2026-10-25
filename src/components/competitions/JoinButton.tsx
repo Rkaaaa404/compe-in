@@ -1,9 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { BookmarkPlus, Check, Sparkles } from 'lucide-react';
+import { BookmarkPlus, Check } from 'lucide-react';
 import type { CompetitionWithStages } from '@/types';
-import { JoinCompetitionModal } from './JoinCompetitionModal';
+import {
+  JoinCompetitionModal,
+  type JoinedSyncData,
+} from './JoinCompetitionModal';
 
 interface JoinButtonProps {
   competition: CompetitionWithStages;
@@ -17,19 +20,33 @@ interface JoinButtonProps {
 
 export function JoinButton({
   competition,
-  isJoined = false,
-  registeredStageId = null,
-  feePaidIdr = null,
-  notes = null,
+  isJoined: initialIsJoined = false,
+  registeredStageId: initialStageId = null,
+  feePaidIdr: initialFee = null,
+  notes: initialNotes = null,
   className = '',
   size = 'md',
 }: JoinButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [localSync, setLocalSync] = useState<JoinedSyncData | null>(null);
+
+  const isJoined = localSync ? localSync.isJoined : initialIsJoined;
+  const registeredStageId = localSync
+    ? localSync.registeredStageId
+    : initialStageId;
+  const feePaidIdr = localSync ? localSync.feePaidIdr : initialFee;
+  const notes = localSync ? localSync.notes : initialNotes;
 
   const sizeClasses = {
     sm: 'px-2.5 py-1 text-xs',
     md: 'px-3.5 py-2 text-xs',
     lg: 'px-5 py-2.5 text-sm',
+  };
+
+  const handleSuccess = (syncData?: JoinedSyncData) => {
+    if (syncData) {
+      setLocalSync(syncData);
+    }
   };
 
   return (
@@ -64,6 +81,7 @@ export function JoinButton({
         currentRegisteredStageId={registeredStageId}
         currentFeePaid={feePaidIdr}
         currentNotes={notes}
+        onSuccess={handleSuccess}
       />
     </>
   );

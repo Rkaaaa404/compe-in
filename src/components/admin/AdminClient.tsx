@@ -6,9 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   Shield,
   Search,
-  Filter,
   Trophy,
-  Calendar,
   AlertTriangle,
   CheckCircle2,
   Trash2,
@@ -16,7 +14,6 @@ import {
   ExternalLink,
   Plus,
   RotateCcw,
-  Check,
   Loader2,
   Clock,
   Building,
@@ -26,10 +23,10 @@ import {
   STATUS_LABELS,
   LEVEL_LABELS,
   type CompetitionWithStages,
-  type CompetitionCategory,
-  type CompetitionStatus,
+
 } from '@/types';
-import { formatDate, daysUntil } from '@/lib/utils/dates';
+import { formatDate } from '@/lib/utils/dates';
+import { isDataStale } from '@/lib/utils/status';
 
 interface AdminClientProps {
   initialCompetitions: CompetitionWithStages[];
@@ -53,16 +50,15 @@ export function AdminClient({
   // Stats
   const stats = useMemo(() => {
     const total = competitions.length;
+    const upcoming = competitions.filter((c) => c.status === 'upcoming').length;
     const open = competitions.filter((c) => c.status === 'open').length;
     const closingSoon = competitions.filter((c) => c.status === 'closing_soon').length;
     const ongoing = competitions.filter((c) => c.status === 'ongoing').length;
     const ended = competitions.filter((c) => c.status === 'ended').length;
-    const stale = competitions.filter(
-      (c) => !c.last_verified_at || daysUntil(c.last_verified_at) < -30
-    ).length;
+    const stale = competitions.filter((c) => isDataStale(c.last_verified_at)).length;
     const totalStages = competitions.reduce((sum, c) => sum + (c.stages?.length || 0), 0);
 
-    return { total, open, closingSoon, ongoing, ended, stale, totalStages };
+    return { total, upcoming, open, closingSoon, ongoing, ended, stale, totalStages };
   }, [competitions]);
 
   // Filtered competitions
@@ -75,10 +71,7 @@ export function AdminClient({
       if (selectedStatus !== 'all' && comp.status !== selectedStatus) return false;
 
       // Stale filter
-      if (onlyStale) {
-        const isStale = !comp.last_verified_at || daysUntil(comp.last_verified_at) < -30;
-        if (!isStale) return false;
-      }
+      if (onlyStale && !isDataStale(comp.last_verified_at)) return false;
 
       // Search query
       if (searchQuery.trim()) {
@@ -108,9 +101,9 @@ export function AdminClient({
           c.id === comp.id ? { ...c, last_verified_at: data.verifiedAt } : c
         )
       );
-    } catch (err: any) {
-      alert(err.message || 'Gagal memverifikasi');
-    } finally {
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Gagal memverifikasi';
+      alert(message);
       setVerifyingId(null);
     }
   };
@@ -129,9 +122,9 @@ export function AdminClient({
       setCompetitions((prev) => prev.filter((c) => c.id !== confirmDeleteComp.id));
       setConfirmDeleteComp(null);
       router.refresh();
-    } catch (err: any) {
-      alert(err.message || 'Gagal menghapus kompetisi');
-    } finally {
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Gagal menghapus kompetisi';
+      alert(message);
       setDeletingId(null);
     }
   };
@@ -191,10 +184,10 @@ export function AdminClient({
             </span>
           </div>
           <p className="text-2xl font-bold text-foreground mt-2">
-            {stats.open + stats.closingSoon}
+            {stats.open + stats.closingSoon + stats.upcoming}
           </p>
           <p className="text-[11px] text-muted mt-0.5">
-            {stats.open} dibuka, {stats.closingSoon} segera ditutup
+            {stats.open} buka, {stats.upcoming} belum buka, {stats.closingSoon} segera tutup
           </p>
         </div>
 
@@ -345,8 +338,7 @@ export function AdminClient({
                 </tr>
               ) : (
                 filteredCompetitions.map((comp) => {
-                  const isStale =
-                    !comp.last_verified_at || daysUntil(comp.last_verified_at) < -30;
+
                   const isVerifying = verifyingId === comp.id;
 
                   return (
@@ -387,7 +379,9 @@ export function AdminClient({
                       <td className="py-3.5 px-4">
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
-                            comp.status === 'open'
+                            comp.status === 'upcoming'
+                              ? 'bg-indigo-500/15 text-indigo-500 border border-indigo-500/25'
+                              : comp.status === 'open'
                               ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/25'
                               : comp.status === 'closing_soon'
                               ? 'bg-amber-500/15 text-amber-500 border border-amber-500/25'
@@ -414,11 +408,12 @@ export function AdminClient({
                           <p className="text-[11px] text-foreground font-medium">
                             {comp.last_verified_at
                               ? formatDate(comp.last_verified_at)
-                              : 'Belum terverifikasi'}
+                              : 'Belum diverifikasi'}
                           </p>
-                          {isStale && (
-                            <span className="inline-flex items-center gap-1 text-[10px] text-amber-500 font-semibold bg-amber-500/10 px-1.5 py-0.2 rounded">
-                              <AlertTriangle size={10} /> Usang
+                          {isDataStale(comp.last_verified_at) && (
+                            <span className="inline-flex items-center gap-1 text-[10px] text-amber-500 font-semibold bg-amber-500/10 px-1.5 py-0.5 rounded">
+                              <AlertTriangle size={10} />{' '}
+                              {comp.last_verified_at ? 'Usang (>30 hari)' : 'Belum diverifikasi'}
                             </span>
                           )}
                         </div>

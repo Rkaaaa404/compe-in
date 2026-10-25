@@ -7,6 +7,7 @@ import {
   type CompetitionCard as CompetitionCardType,
 } from '@/types';
 import { formatDate, formatIDR } from '@/lib/utils/dates';
+import { isDataStale } from '@/lib/utils/status';
 import {
   Building,
   Clock,
@@ -22,13 +23,8 @@ interface CompetitionCardProps {
 }
 
 export function CompetitionCard({ competition }: CompetitionCardProps) {
-  const isStale =
-    competition.last_verified_at &&
-    new Date().getTime() - new Date(competition.last_verified_at).getTime() >
-      30 * 24 * 60 * 60 * 1000;
-
+  const isStale = isDataStale(competition.last_verified_at);
   const daysRemaining = competition.days_remaining;
-
   return (
     <Link
       href={`/competitions/${competition.slug}`}
@@ -70,13 +66,15 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
           <div className="absolute top-3 right-3">
             <span
               className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border ${
-                competition.status === 'open'
-                  ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
-                  : competition.status === 'closing_soon'
-                    ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
-                    : competition.status === 'ongoing'
-                      ? 'bg-blue-500/20 text-blue-400 border-blue-500/30'
-                      : 'bg-slate-500/20 text-slate-400 border-slate-500/30'
+                competition.status === 'upcoming'
+                  ? 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30'
+                  : competition.status === 'open'
+                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                    : competition.status === 'closing_soon'
+                      ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                      : competition.status === 'ongoing'
+                        ? 'bg-blue-500/20 text-blue-400 border-blue-500/30'
+                        : 'bg-slate-500/20 text-slate-400 border-slate-500/30'
               }`}
             >
               ● {STATUS_LABELS[competition.status]}
@@ -113,7 +111,9 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
               <div className="flex items-center gap-1.5 truncate">
                 <Clock size={13} className="shrink-0" />
                 <span className="truncate font-medium">
-                  {competition.nearest_stage_name || 'Batas Waktu'}: {formatDate(competition.nearest_deadline)}
+                  {competition.status === 'upcoming'
+                    ? `Rencana Pendaftaran (${competition.nearest_stage_name})`
+                    : competition.nearest_stage_name || 'Batas Waktu'}: {formatDate(competition.nearest_deadline)}
                 </span>
               </div>
               <span className="font-bold text-[11px] shrink-0">
@@ -149,8 +149,12 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
           <div className="flex items-center gap-2">
             {isStale && (
               <span
-                title="Data belum diverifikasi lebih dari 30 hari"
-                className="text-amber-500"
+                title={
+                  competition.last_verified_at
+                    ? 'Data belum diverifikasi lebih dari 30 hari'
+                    : 'Belum diverifikasi'
+                }
+                className="text-amber-500 flex items-center gap-1 text-[11px]"
               >
                 <AlertTriangle size={13} />
               </span>

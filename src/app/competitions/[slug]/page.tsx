@@ -9,7 +9,9 @@ import {
   STAGE_TYPE_LABELS,
   STATUS_LABELS,
   type Stage,
+  type UserCompetition,
 } from '@/types';
+import { isDataStale } from '@/lib/utils/status';
 import {
   formatDate,
   formatDateTime,
@@ -21,7 +23,6 @@ import { CompetitionActions } from '@/components/competitions/CompetitionActions
 import { JoinButton } from '@/components/competitions/JoinButton';
 import { InstagramIcon } from '@/components/ui/Icons';
 import {
-  Trophy,
   Calendar,
   Clock,
   Coins,
@@ -32,7 +33,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   ExternalLink,
-  MapPin,
   Building,
   Sparkles,
 } from 'lucide-react';
@@ -56,11 +56,11 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
   } = await supabase.auth.getUser();
 
   let isAdmin = false;
-  let userJoinData: any = null;
+  let userJoinData: UserCompetition | null = null;
 
   if (user) {
     const [{ data: profile }, { data: joinRow }] = await Promise.all([
-      supabase.from('users').select('role, email').eq('id', user.id).single(),
+      supabase.from('users').select('role').eq('id', user.id).single(),
       supabase
         .from('user_competitions')
         .select('*')
@@ -69,21 +69,15 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
         .maybeSingle(),
     ]);
 
-    isAdmin =
-      profile?.role === 'admin' ||
-      (!!process.env.ADMIN_EMAIL &&
-        (user.email === process.env.ADMIN_EMAIL || profile?.email === process.env.ADMIN_EMAIL));
+    isAdmin = profile?.role === 'admin';
     userJoinData = joinRow;
   }
 
   const nearestStage = getNearestDeadline(competition.stages);
   const daysRemaining = nearestStage ? daysUntil(nearestStage.end_date) : null;
 
-  // Check data freshness (> 30 days)
-  const isStale =
-    competition.last_verified_at &&
-    daysUntil(competition.last_verified_at) < -30;
-
+  // Check data freshness (> 30 days or null)
+  const isStale = isDataStale(competition.last_verified_at);
   // Filter registration stages for batch comparison table
   const registrationStages = competition.stages.filter(
     (s) => s.type === 'registration'
@@ -130,13 +124,15 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
           <div className="flex items-center gap-2 flex-wrap">
             <span
               className={`px-3 py-1 rounded-full text-xs font-semibold tracking-wide ${
-                competition.status === 'open'
-                  ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/25'
-                  : competition.status === 'closing_soon'
-                    ? 'bg-amber-500/15 text-amber-500 border border-amber-500/25'
-                    : competition.status === 'ongoing'
-                      ? 'bg-blue-500/15 text-blue-500 border border-blue-500/25'
-                      : 'bg-slate-500/15 text-slate-500 border border-slate-500/25'
+                competition.status === 'upcoming'
+                  ? 'bg-indigo-500/15 text-indigo-500 border border-indigo-500/25'
+                  : competition.status === 'open'
+                    ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/25'
+                    : competition.status === 'closing_soon'
+                      ? 'bg-amber-500/15 text-amber-500 border border-amber-500/25'
+                      : competition.status === 'ongoing'
+                        ? 'bg-blue-500/15 text-blue-500 border border-blue-500/25'
+                        : 'bg-slate-500/15 text-slate-500 border border-slate-500/25'
               }`}
             >
               ● {STATUS_LABELS[competition.status]}
@@ -267,7 +263,7 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
             </div>
 
             <div className="relative pl-6 space-y-8 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-border">
-              {competition.stages.map((stage: Stage, index: number) => {
+              {competition.stages.map((stage: Stage) => {
                 const isPast = new Date(stage.end_date) < new Date();
                 const isNow =
                   new Date(stage.start_date) <= new Date() &&
@@ -434,7 +430,7 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
               <div className="flex justify-between py-1 border-b border-border/60">
                 <span className="text-muted">Tingkat</span>
                 <span className="font-semibold text-foreground">
-                  {competition.level ? LEVEL_LABELS[competition.level] : 'Nasional'}
+                  {competition.level ? LEVEL_LABELS[competition.level] : '-'}
                 </span>
               </div>
 

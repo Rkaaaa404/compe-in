@@ -5,7 +5,11 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { CompetitionForm } from '@/components/competitions/CompetitionForm';
 import type { CompetitionWithStages } from '@/types';
-import type { CompetitionWithStagesFormData } from '@/lib/validators/competition';
+import type {
+  CompetitionDraft,
+  CompetitionWithStagesFormData,
+} from '@/lib/validators/competition';
+import { toDateTimeInput } from '@/lib/utils/dates';
 
 interface EditCompetitionClientProps {
   competition: CompetitionWithStages;
@@ -16,12 +20,12 @@ export function EditCompetitionClient({
 }: EditCompetitionClientProps) {
   const router = useRouter();
 
-  const initialFormData: CompetitionWithStagesFormData = {
+  const initialFormData: CompetitionDraft = {
     competition: {
       name: competition.name,
       description: competition.description || '',
       category: competition.category,
-      level: competition.level || 'national',
+      level: competition.level || null,
       organizer: competition.organizer || '',
       website_url: competition.website_url || '',
       guidebook_url: competition.guidebook_url || '',
@@ -32,11 +36,12 @@ export function EditCompetitionClient({
       image_path: competition.image_path || '',
     },
     stages: competition.stages.map((s, idx) => ({
+      id: s.id,
       name: s.name,
       type: s.type,
       is_attendance_required: s.is_attendance_required,
-      start_date: s.start_date ? s.start_date.slice(0, 16) : '',
-      end_date: s.end_date ? s.end_date.slice(0, 16) : '',
+      start_date: toDateTimeInput(s.start_date),
+      end_date: toDateTimeInput(s.end_date),
       is_free: s.is_free,
       price_idr: s.price_idr || 0,
       price_note: s.price_note || '',

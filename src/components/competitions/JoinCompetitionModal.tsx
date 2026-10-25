@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   X,
@@ -9,13 +9,21 @@ import {
   AlertTriangle,
   Loader2,
   DollarSign,
-  Calendar,
   LogIn,
   Trash2,
+  AlertCircle,
 } from 'lucide-react';
-import type { CompetitionWithStages, Stage, TimeConflict } from '@/types';
+import type { CompetitionWithStages, TimeConflict } from '@/types';
+import type { User } from '@supabase/supabase-js';
 import { formatIDR, formatDate } from '@/lib/utils/dates';
 import { createClient } from '@/lib/supabase/client';
+
+export interface JoinedSyncData {
+  isJoined: boolean;
+  registeredStageId: string | null;
+  feePaidIdr: number | null;
+  notes: string | null;
+}
 
 interface JoinCompetitionModalProps {
   competition: CompetitionWithStages;
@@ -25,12 +33,16 @@ interface JoinCompetitionModalProps {
   currentRegisteredStageId?: string | null;
   currentFeePaid?: number | null;
   currentNotes?: string | null;
-  onSuccess?: () => void;
+  onSuccess?: (syncData?: JoinedSyncData) => void;
 }
 
-export function JoinCompetitionModal({
+export function JoinCompetitionModal(props: JoinCompetitionModalProps) {
+  if (!props.isOpen) return null;
+  return <JoinCompetitionDialog {...props} />;
+}
+
+function JoinCompetitionDialog({
   competition,
-  isOpen,
   onClose,
   isAlreadyJoined = false,
   currentRegisteredStageId = null,
@@ -39,56 +51,68 @@ export function JoinCompetitionModal({
   onSuccess,
 }: JoinCompetitionModalProps) {
   const router = useRouter();
-  const [user, setUser] = useState<any>(null);
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  const [user, setUser] = useState<User | null>(null);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(() => Boolean(createClient()));
   const [selectedStageId, setSelectedStageId] = useState<string>(
     currentRegisteredStageId || ''
   );
   const [feePaid, setFeePaid] = useState<string>(
-    currentFeePaid !== null ? String(currentFeePaid) : ''
+    currentFeePaid !== null && currentFeePaid !== undefined ? String(currentFeePaid) : ''
   );
   const [notes, setNotes] = useState<string>(currentNotes || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUnjoining, setIsUnjoining] = useState(false);
   const [conflicts, setConflicts] = useState<TimeConflict[]>([]);
-  const [isCheckingConflicts, setIsCheckingConflicts] = useState(false);
+  const [conflictError, setConflictError] = useState<string | null>(null);
 
-  // Check auth state
+  // Native dialog showModal on mount
   useEffect(() => {
-    if (!isOpen) return;
-    const supabase = createClient();
-    if (!supabase) {
-      setIsCheckingAuth(false);
-      return;
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
     }
+  }, []);
+
+  // Check auth state asynchronously
+  useEffect(() => {
+    const supabase = createClient();
+    if (!supabase) return;
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
       setIsCheckingAuth(false);
     });
-  }, [isOpen]);
+  }, []);
 
-  // Check conflicts when modal opens
+  // Check conflicts asynchronously with cancelable request
   useEffect(() => {
-    if (!isOpen || !user) return;
-    setIsCheckingConflicts(true);
-    fetch(`/api/my/conflicts?newCompetitionId=${competition.id}`)
+    if (!user) return;
+    const abortCtrl = new AbortController();
+
+    fetch(`/api/my/conflicts?newCompetitionId=${encodeURIComponent(competition.id)}`, {
+      signal: abortCtrl.signal,
+    })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.conflicts) {
-          // Filter to conflicts involving this competition
           const relevant = data.conflicts.filter(
             (c: TimeConflict) =>
               c.competition_a.id === competition.id ||
               c.competition_b.id === competition.id
           );
           setConflicts(relevant);
+        } else {
+          setConflictError(data.error || 'Pemeriksaan bentrok tidak dapat diselesaikan');
         }
       })
-      .catch((err) => console.warn('Could not check conflicts:', err))
-      .finally(() => setIsCheckingConflicts(false));
-  }, [isOpen, user, competition.id]);
+      .catch((err: unknown) => {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setConflictError('Layanan pemeriksaan bentrok jadwal tidak tersedia');
+      });
 
-  if (!isOpen) return null;
+    return () => abortCtrl.abort();
+  }, [user, competition.id]);
 
   const registrationStages = competition.stages.filter(
     (s) => s.type === 'registration'
@@ -108,15 +132,18 @@ export function JoinCompetitionModal({
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || isUnjoining) return;
+
     try {
       setIsSubmitting(true);
+      const feeNumber = feePaid !== '' ? parseInt(feePaid, 10) : null;
       const res = await fetch('/api/my/competitions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           competitionId: competition.id,
           registeredStageId: selectedStageId || null,
-          feePaidIdr: feePaid !== '' ? Number(feePaid) : null,
+          feePaidIdr: isNaN(Number(feeNumber)) ? null : feeNumber,
           notes: notes.trim() || null,
         }),
       });
@@ -126,17 +153,26 @@ export function JoinCompetitionModal({
         throw new Error(data.error || 'Gagal mengikuti kompetisi');
       }
 
-      onSuccess?.();
+      onSuccess?.({
+        isJoined: true,
+        registeredStageId: selectedStageId || null,
+        feePaidIdr: isNaN(Number(feeNumber)) ? null : feeNumber,
+        notes: notes.trim() || null,
+      });
       onClose();
       router.refresh();
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan saat mengikuti kompetisi');
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Terjadi kesalahan saat mengikuti kompetisi';
+      alert(message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleUnjoin = async () => {
+    if (isSubmitting || isUnjoining) return;
+
     if (!confirm(`Yakin ingin berhenti mengikuti kompetisi "${competition.name}"?`)) {
       return;
     }
@@ -154,11 +190,17 @@ export function JoinCompetitionModal({
         throw new Error(data.error || 'Gagal berhenti mengikuti kompetisi');
       }
 
-      onSuccess?.();
+      onSuccess?.({
+        isJoined: false,
+        registeredStageId: null,
+        feePaidIdr: null,
+        notes: null,
+      });
       onClose();
       router.refresh();
-    } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Terjadi kesalahan';
+      alert(message);
     } finally {
       setIsUnjoining(false);
     }
@@ -167,24 +209,37 @@ export function JoinCompetitionModal({
   const handleLogin = async () => {
     const supabase = createClient();
     if (!supabase) return;
-    await supabase.auth.signInWithOAuth({
+    const currentPath =
+      window.location.pathname + window.location.search + window.location.hash;
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(currentPath)}`,
       },
     });
+    if (error) {
+      alert(`Gagal masuk dengan Google: ${error.message}`);
+    }
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150"
-      onClick={onClose}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="join-modal-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 m-auto bg-transparent p-4 backdrop:bg-background/80 backdrop:backdrop-blur-sm max-w-lg w-full outline-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-2xl transition-all animate-in zoom-in-95 duration-150 space-y-5"
+        className="relative w-full max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-surface p-6 shadow-2xl transition-all space-y-5"
       >
         {/* Header */}
         <div className="flex items-start justify-between">
@@ -193,11 +248,12 @@ export function JoinCompetitionModal({
               <BookmarkPlus size={13} />
               {isAlreadyJoined ? 'Kelola Pendaftaran' : 'Ikuti Kompetisi'}
             </span>
-            <h3 className="text-xl font-bold text-foreground">
+            <h3 id="join-modal-title" className="text-xl font-bold text-foreground">
               {competition.name}
             </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="rounded-lg p-1.5 text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
           >
@@ -216,6 +272,7 @@ export function JoinCompetitionModal({
               Simpan kompetisi ini ke kalender dan timeline Gantt pribadimu untuk mendeteksi bentrok jadwal.
             </p>
             <button
+              type="button"
               onClick={handleLogin}
               className="mt-2 inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover transition-colors shadow-sm"
             >
@@ -225,7 +282,14 @@ export function JoinCompetitionModal({
           </div>
         ) : (
           <form onSubmit={handleJoin} className="space-y-4">
-            {/* Conflict Alert Banner if detected */}
+            {/* Conflict Warning or Status */}
+            {conflictError && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300 flex items-start gap-2">
+                <AlertCircle size={15} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <p>{conflictError}</p>
+              </div>
+            )}
+
             {conflicts.length > 0 && (
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-700 dark:text-amber-300 space-y-1.5">
                 <div className="flex items-center gap-1.5 font-bold">
@@ -317,10 +381,11 @@ export function JoinCompetitionModal({
               </label>
               <input
                 type="number"
+                min="0"
                 placeholder="Contoh: 150000 (kosongkan jika gratis)"
                 value={feePaid}
                 onChange={(e) => setFeePaid(e.target.value)}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
 
@@ -331,10 +396,11 @@ export function JoinCompetitionModal({
               </label>
               <textarea
                 rows={2}
+                maxLength={5000}
                 placeholder="Contoh: Nama tim, kontak anggota, strategi pengerjaan..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none resize-none"
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none resize-none"
               />
             </div>
 
@@ -345,7 +411,7 @@ export function JoinCompetitionModal({
                   type="button"
                   onClick={handleUnjoin}
                   disabled={isUnjoining || isSubmitting}
-                  className="flex items-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-500 hover:bg-rose-500/20 transition-colors"
+                  className="flex items-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-500 hover:bg-rose-500/20 transition-colors disabled:opacity-50"
                 >
                   {isUnjoining ? (
                     <Loader2 size={14} className="animate-spin" />
@@ -368,7 +434,7 @@ export function JoinCompetitionModal({
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isUnjoining}
                   className="flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground hover:bg-accent-hover transition-colors shadow-sm disabled:opacity-50"
                 >
                   {isSubmitting ? (
@@ -383,6 +449,6 @@ export function JoinCompetitionModal({
           </form>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }
