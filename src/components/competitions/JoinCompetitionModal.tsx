@@ -382,6 +382,7 @@ function JoinCompetitionDialog({
               <input
                 type="number"
                 min="0"
+                step="any"
                 placeholder="Contoh: 150000 (kosongkan jika gratis)"
                 value={feePaid}
                 onChange={(e) => setFeePaid(e.target.value)}

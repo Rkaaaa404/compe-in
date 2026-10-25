@@ -408,8 +408,8 @@ export function StagesForm({
                             </span>
                             <input
                               type="number"
-                              min="1"
-                              step="5000"
+                              min="0"
+                              step="any"
                               placeholder="Nominal biaya (IDR)"
                               value={stage.price_idr ?? ''}
                               onChange={(e) =>
