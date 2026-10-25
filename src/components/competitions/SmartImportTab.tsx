@@ -85,7 +85,19 @@ Narahubung WhatsApp: 081298765432 (Kak Sarah)`;
       const result = await response.json();
 
       if (!result.success || !result.data) {
-        throw new Error(result.error || 'Gagal mengekstrak informasi lomba.');
+        let errorMsg = result.error || 'Gagal mengekstrak informasi lomba.';
+        if (result.details && typeof result.details === 'object') {
+          const d = result.details as Record<string, { _errors?: string[] }>;
+          const fieldErrors = Object.entries(d).flatMap(([field, val]) =>
+            val?._errors?.length
+              ? val._errors.map((e) => (field === '_errors' ? e : `${field}: ${e}`))
+              : []
+          );
+          if (fieldErrors.length > 0) {
+            errorMsg = `${errorMsg} (${fieldErrors.join(', ')})`;
+          }
+        }
+        throw new Error(errorMsg);
       }
 
       const extracted = result.data;
@@ -236,6 +248,12 @@ Narahubung WhatsApp: 081298765432 (Kak Sarah)`;
             disabled={isLoading}
             className="w-full px-4 py-3 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent leading-relaxed font-mono text-xs"
           />
+          <div className="flex items-center justify-between text-[11px] text-muted">
+            <span>Mendukung teks panduan dan booklet hingga 60.000 karakter.</span>
+            <span className={text.length > 60000 ? 'text-rose-500 font-semibold' : ''}>
+              {text.length.toLocaleString('id-ID')} / 60.000
+            </span>
+          </div>
         </div>
       )}
 

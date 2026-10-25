@@ -8,7 +8,7 @@ import { ServiceError } from '@/lib/services/errors';
 export const extractionInputSchema = z
   .object({
     url: z.string().max(2048, 'URL maksimal 2048 karakter').optional(),
-    text: z.string().max(15000, 'Teks maksimal 15000 karakter').optional(),
+    text: z.string().max(60000, 'Teks maksimal 60.000 karakter').optional(),
   })
   .strict()
   .refine(
