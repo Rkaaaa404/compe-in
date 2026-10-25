@@ -22,8 +22,9 @@ export interface SearchParams {
   query?: string;
   category?: CompetitionCategory;
   level?: CompetitionLevel;
-  status?: CompetitionStatus;
+  status?: CompetitionStatus | 'registration_open';
   isFree?: boolean;
+  sortBy?: 'deadline' | 'newest' | 'name';
   limit?: number;
   offset?: number;
 }
@@ -111,7 +112,7 @@ function rowToCompetitionCard(row: Record<string, unknown>): CompetitionCard {
 export async function searchCompetitions(
   params: SearchParams
 ): Promise<CompetitionCard[]> {
-  const { query, category, level, status, isFree, limit = 50, offset = 0 } = params;
+  const { query, category, level, status, isFree, sortBy, limit = 50, offset = 0 } = params;
   const catalog = await getAllCompetitionCards();
 
   let filtered = catalog;
@@ -135,11 +136,38 @@ export async function searchCompetitions(
   }
 
   if (status) {
-    filtered = filtered.filter((c) => c.status === status);
+    if (status === 'registration_open') {
+      filtered = filtered.filter((c) => c.status === 'open' || c.status === 'closing_soon');
+    } else {
+      filtered = filtered.filter((c) => c.status === status);
+    }
   }
 
   if (isFree !== undefined) {
     filtered = filtered.filter((c) => (isFree ? c.is_free : !c.is_free));
+  }
+
+  if (sortBy) {
+    filtered = [...filtered].sort((a, b) => {
+      if (sortBy === 'deadline') {
+        if (!a.nearest_deadline && !b.nearest_deadline) return 0;
+        if (!a.nearest_deadline) return 1;
+        if (!b.nearest_deadline) return -1;
+        return (
+          new Date(a.nearest_deadline).getTime() -
+          new Date(b.nearest_deadline).getTime()
+        );
+      }
+      if (sortBy === 'newest') {
+        return (
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+      }
+      if (sortBy === 'name') {
+        return a.name.localeCompare(b.name);
+      }
+      return 0;
+    });
   }
 
   return filtered.slice(offset, offset + limit);

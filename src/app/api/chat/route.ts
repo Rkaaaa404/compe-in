@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { streamText, isStepCount, createTextStreamResponse } from 'ai';
 import { requireUser } from '@/lib/supabase/auth';
-import { getLanguageModel, SYSTEM_PROMPT } from '@/lib/ai/provider';
+import { getLanguageModel, getSystemPrompt } from '@/lib/ai/provider';
 import { createChatTools } from '@/lib/ai/tools';
 import { chatInputSchema, parseBoundedJson } from '@/lib/validators/ai';
 import { ServiceError } from '@/lib/services/errors';
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     // 5. Stream text with multi-turn tool calling
     const result = streamText({
       model,
-      system: SYSTEM_PROMPT,
+      system: getSystemPrompt(),
       messages,
       tools,
       stopWhen: isStepCount(5),

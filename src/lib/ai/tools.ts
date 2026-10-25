@@ -8,7 +8,19 @@ import {
 } from '@/lib/services/competitions';
 import { getUserCompetitions } from '@/lib/services/user-competitions';
 import { checkTimeConflicts } from '@/lib/services/conflicts';
-import type { CompetitionCategory, CompetitionLevel, CompetitionStatus } from '@/types';
+import {
+  STATUS_LABELS,
+  type CompetitionCategory,
+  type CompetitionLevel,
+  type CompetitionStatus,
+} from '@/types';
+
+function formatStatusLabel(status: CompetitionStatus): string {
+  if (status === 'closing_soon') {
+    return 'Segera Ditutup (Pendaftaran Masih Aktif)';
+  }
+  return STATUS_LABELS[status] ?? status;
+}
 
 /**
  * Creates the 6 AI tools available to the Chatbot.
@@ -31,10 +43,10 @@ export function createChatTools(userId?: string | null) {
           .optional()
           .describe('Tingkat kompetisi: national atau international'),
         status: z
-          .enum(['upcoming', 'open', 'closing_soon', 'ongoing', 'ended'])
+          .enum(['upcoming', 'open', 'closing_soon', 'ongoing', 'ended', 'registration_open'])
           .optional()
           .describe(
-            'Status kompetisi: upcoming (belum dibuka), open (dibuka), closing_soon (segera ditutup), ongoing, atau ended'
+            'Status kompetisi: gunakan "registration_open" untuk mencari semua lomba yang pendaftarannya masih aktif (gabungan open dan closing_soon). Atau gunakan status spesifik: upcoming (belum dibuka), open (dibuka > 7 hari), closing_soon (segera ditutup <= 7 hari tapi MASIH BISA DAFTAR), ongoing, atau ended'
           ),
         isFree: z.boolean().optional().describe('True jika hanya mencari yang pendaftarannya gratis'),
       }),
@@ -43,21 +55,21 @@ export function createChatTools(userId?: string | null) {
           query,
           category: category as CompetitionCategory,
           level: level as CompetitionLevel,
-          status: status as CompetitionStatus,
+          status: status as CompetitionStatus | 'registration_open',
           isFree,
           limit: 15,
         });
 
         if (results.length === 0) {
           return {
-            found: false,
+            found: false as const,
             message: 'Tidak ada kompetisi yang cocok dengan kriteria pencarian tersebut.',
             results: [],
           };
         }
 
         return {
-          found: true,
+          found: true as const,
           count: results.length,
           results: results.map((c) => ({
             id: c.id,
@@ -67,6 +79,9 @@ export function createChatTools(userId?: string | null) {
             level: c.level,
             organizer: c.organizer,
             status: c.status,
+            status_label: formatStatusLabel(c.status),
+            is_registration_open: c.status === 'open' || c.status === 'closing_soon',
+            nearest_stage_name: c.nearest_stage_name,
             nearest_deadline: c.nearest_deadline,
             days_remaining: c.days_remaining,
             is_free: c.is_free,
@@ -93,11 +108,11 @@ export function createChatTools(userId?: string | null) {
         }
 
         if (!competition) {
-          return { found: false, message: 'Kompetisi tidak ditemukan.' };
+          return { found: false as const, message: 'Kompetisi tidak ditemukan.' };
         }
 
         return {
-          found: true,
+          found: true as const,
           id: competition.id,
           name: competition.name,
           slug: competition.slug,
@@ -106,6 +121,9 @@ export function createChatTools(userId?: string | null) {
           level: competition.level,
           description: competition.description,
           status: competition.status,
+          status_label: formatStatusLabel(competition.status),
+          is_registration_open:
+            competition.status === 'open' || competition.status === 'closing_soon',
           website_url: competition.website_url,
           guidebook_url: competition.guidebook_url,
           instagram_url: competition.instagram_url,
@@ -218,14 +236,14 @@ export function createChatTools(userId?: string | null) {
         const deadlines = await getUpcomingDeadlines(limit);
         if (deadlines.length === 0) {
           return {
-            found: false,
+            found: false as const,
             message: 'Saat ini belum ada batas waktu pendaftaran dalam waktu dekat.',
             deadlines: [],
           };
         }
 
         return {
-          found: true,
+          found: true as const,
           deadlines: deadlines.map((d) => ({
             competition_name: d.competition.name,
             competition_slug: d.competition.slug,
@@ -251,8 +269,15 @@ export function createChatTools(userId?: string | null) {
           .boolean()
           .optional()
           .describe('True jika pengguna hanya ingin lomba yang gratis pendaftarannya'),
+        onlyOpenRegistration: z
+          .boolean()
+          .optional()
+          .default(true)
+          .describe(
+            'True jika hanya merekomendasikan lomba yang pendaftarannya masih aktif (open / closing_soon). Default: true'
+          ),
       }),
-      execute: async ({ interest, isFreeOnly }) => {
+      execute: async ({ interest, isFreeOnly, onlyOpenRegistration = true }) => {
         // Map common keywords to category
         let category: CompetitionCategory | undefined;
         const lower = interest.toLowerCase();
@@ -270,20 +295,27 @@ export function createChatTools(userId?: string | null) {
 
         const results = await searchCompetitions({
           category,
+          status: onlyOpenRegistration ? 'registration_open' : undefined,
           isFree: isFreeOnly,
           limit: 10,
         });
 
+        const activeResults = results.filter((c) => c.status !== 'ended');
+
         return {
           interest,
           categoryMatched: category || 'all',
-          recommendations: results.map((c) => ({
+          recommendations: activeResults.map((c) => ({
             name: c.name,
             slug: c.slug,
             category: c.category,
             level: c.level,
             organizer: c.organizer,
             status: c.status,
+            status_label: formatStatusLabel(c.status),
+            is_registration_open: c.status === 'open' || c.status === 'closing_soon',
+            nearest_stage_name: c.nearest_stage_name,
+            nearest_deadline: c.nearest_deadline,
             is_free: c.is_free,
             days_remaining: c.days_remaining,
           })),
