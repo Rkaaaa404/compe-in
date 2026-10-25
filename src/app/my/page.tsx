@@ -3,27 +3,37 @@ import { Suspense } from 'react';
 import { requirePageUser } from '@/lib/supabase/auth';
 import { getUserCompetitions } from '@/lib/services/user-competitions';
 import { checkTimeConflicts } from '@/lib/services/conflicts';
+import { getProjectOverview } from '@/lib/services/project-management';
 import { MyCompetitionsClient } from '@/components/my/MyCompetitionsClient';
+import { ProjectOverviewClient } from '@/components/projects/ProjectOverviewClient';
 import MyCompetitionsLoading from './loading';
 
 export const metadata: Metadata = {
-  title: 'Timeline & Kompetisi Saya | Compe-In',
+  title: 'Manajemen Proyek & Timeline | Compe-In',
   description:
-    'Kelola kompetisi yang Anda ikuti, pantau Gantt chart tahapan, dan deteksi bentrok jadwal secara otomatis.',
+    'Kelola proyek persiapan kompetisi, jadwal sub-tugas tim, dependensi, dan pantau linimasa kompetisi secara otomatis.',
 };
 
 export const dynamic = 'force-dynamic';
 
-async function MyCompetitionsData({ userId }: { userId: string }) {
-  const [competitions, conflictsResult] = await Promise.all([
+async function MyPageData({ userId }: { userId: string }) {
+  const [competitions, conflictsResult, overview] = await Promise.all([
     getUserCompetitions(userId),
     checkTimeConflicts(userId),
+    getProjectOverview(),
   ]);
 
-  return (
+  const registrationPanel = (
     <MyCompetitionsClient
       initialCompetitions={competitions}
       initialConflicts={conflictsResult.conflicts}
+    />
+  );
+
+  return (
+    <ProjectOverviewClient
+      initialOverview={overview}
+      registrationPanel={registrationPanel}
     />
   );
 }
@@ -34,7 +44,7 @@ export default async function MyPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <Suspense fallback={<MyCompetitionsLoading />}>
-        <MyCompetitionsData userId={user.id} />
+        <MyPageData userId={user.id} />
       </Suspense>
     </div>
   );
