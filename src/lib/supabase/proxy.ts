@@ -32,7 +32,8 @@ export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const search = request.nextUrl.search;
   const isApi = pathname === '/api' || pathname.startsWith('/api/');
-  const isAuthExempt = pathname === '/login' || pathname === '/auth/callback';
+  const isAuthExempt =
+    pathname === '/login' || pathname === '/auth/callback' || pathname === '/invite';
 
   // Missing Supabase configuration
   if (!isSupabaseConfigured()) {
