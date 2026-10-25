@@ -85,23 +85,42 @@ export function computeStatus(
 }
 
 /**
- * Find the nearest not-yet-ended registration deadline (including scheduled/upcoming ones).
- * Returns null if no future or open registration stage exists.
+ * Find the nearest not-yet-ended registration deadline.
+ * Chooses earliest-ending active registration (start <= now < end) first;
+ * only when none is active chooses earliest-ending future registration (start > now).
+ * Returns null when neither exists.
  */
 export function getNearestDeadline(
   stages: Stage[],
   now: Date = new Date()
 ): Stage | null {
+  if (!stages || stages.length === 0) return null;
   const nowMs = now.getTime();
 
-  const notEndedRegs = stages
-    .filter((s) => s.type === 'registration' && new Date(s.end_date).getTime() > nowMs)
-    .sort(
-      (a, b) =>
-        new Date(a.end_date).getTime() - new Date(b.end_date).getTime()
-    );
+  let earliestActive: Stage | null = null;
+  let earliestActiveEnd = Infinity;
+  let earliestFuture: Stage | null = null;
+  let earliestFutureEnd = Infinity;
 
-  return notEndedRegs[0] ?? null;
+  for (const s of stages) {
+    if (s.type !== 'registration') continue;
+    const startMs = new Date(s.start_date).getTime();
+    const endMs = new Date(s.end_date).getTime();
+
+    if (startMs <= nowMs && nowMs < endMs) {
+      if (endMs < earliestActiveEnd) {
+        earliestActiveEnd = endMs;
+        earliestActive = s;
+      }
+    } else if (startMs > nowMs && endMs > nowMs) {
+      if (endMs < earliestFutureEnd) {
+        earliestFutureEnd = endMs;
+        earliestFuture = s;
+      }
+    }
+  }
+
+  return earliestActive ?? earliestFuture ?? null;
 }
 
 /**

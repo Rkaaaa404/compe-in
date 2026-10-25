@@ -34,6 +34,19 @@ export function safeReturnPath(value: string | null | undefined): string {
     if (parsed.origin !== 'https://localhost') {
       return '/dashboard';
     }
+    const pathname = parsed.pathname;
+    if (
+      pathname === '/' ||
+      pathname === '/login' ||
+      pathname.startsWith('/login/') ||
+      pathname === '/auth' ||
+      pathname.startsWith('/auth/') ||
+      pathname === '/api' ||
+      pathname.startsWith('/api/')
+    ) {
+      return '/dashboard';
+    }
+
     // Return relative pathname + search + hash
     return parsed.pathname + parsed.search + parsed.hash;
   } catch {

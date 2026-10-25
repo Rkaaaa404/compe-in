@@ -49,13 +49,17 @@ export async function POST(request: NextRequest) {
       messages,
       tools,
       stopWhen: isStepCount(5),
+      prepareStep: ({ stepNumber }) => {
+        if (stepNumber === 4) {
+          return { toolChoice: 'none' };
+        }
+      },
       maxOutputTokens: 2048,
       abortSignal: combinedSignal,
     });
-
     // 6. TransformStream: filter and forward only text-delta.text
     let hasEmittedText = false;
-    let hasError = false;
+    let hasEncounteredError = false;
 
     type TextPart = {
       type: string;
@@ -67,14 +71,22 @@ export async function POST(request: NextRequest) {
         if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
           hasEmittedText = true;
           controller.enqueue(chunk.text);
-        } else if (chunk.type === 'error' || chunk.type === 'tool-error') {
-          hasError = true;
+        } else if (
+          chunk.type === 'error' ||
+          chunk.type === 'tool-error' ||
+          chunk.type === 'abort'
+        ) {
+          hasEncounteredError = true;
         }
       },
       flush(controller) {
-        if (hasError && !hasEmittedText) {
+        if (request.signal.aborted) {
+          return;
+        }
+
+        if (hasEncounteredError) {
           controller.enqueue(
-            '\n\n[Maaf, terjadi kendala saat memproses jawaban dari model AI.]'
+            '\n\nSebagian jawaban mungkin belum lengkap karena pengambilan data atau layanan AI mengalami kendala. Silakan coba lagi.'
           );
         } else if (!hasEmittedText) {
           controller.enqueue(

@@ -39,4 +39,16 @@ describe('safeReturnPath', () => {
     expect(safeReturnPath('/dashboard\r')).toBe('/dashboard');
     expect(safeReturnPath('/dashboard\0')).toBe('/dashboard');
   });
+
+  it('normalizes root, login, auth, and api paths to /dashboard', () => {
+    expect(safeReturnPath('/')).toBe('/dashboard');
+    expect(safeReturnPath('/login')).toBe('/dashboard');
+    expect(safeReturnPath('/login?next=/calendar')).toBe('/dashboard');
+    expect(safeReturnPath('/login/callback')).toBe('/dashboard');
+    expect(safeReturnPath('/auth')).toBe('/dashboard');
+    expect(safeReturnPath('/auth/callback?code=test')).toBe('/dashboard');
+    expect(safeReturnPath('/api')).toBe('/dashboard');
+    expect(safeReturnPath('/api/competitions')).toBe('/dashboard');
+    expect(safeReturnPath('/api/chat')).toBe('/dashboard');
+  });
 });

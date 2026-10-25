@@ -118,13 +118,18 @@ export async function searchCompetitions(
   let filtered = catalog;
 
   if (query) {
-    const q = query.toLowerCase();
-    filtered = filtered.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        (c.organizer && c.organizer.toLowerCase().includes(q)) ||
-        (c.description && c.description.toLowerCase().includes(q))
-    );
+    const tokens = query
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((t) => t.length > 0);
+
+    if (tokens.length > 0) {
+      filtered = filtered.filter((c) => {
+        const combined = `${c.name} ${c.organizer ?? ''} ${c.description ?? ''}`.toLowerCase();
+        return tokens.every((token) => combined.includes(token));
+      });
+    }
   }
 
   if (category) {
@@ -287,12 +292,15 @@ export async function getUpcomingDeadlines(
   limit: number = 5
 ): Promise<{ competition: Competition; stage: Stage; days_remaining: number }[]> {
   const supabase = await createClient();
+  const now = new Date();
+  const nowIso = now.toISOString();
 
   const { data, error } = await supabase
     .from('stages')
     .select('*, competition:competitions(*)')
     .eq('type', 'registration')
-    .gt('end_date', new Date().toISOString())
+    .lte('start_date', nowIso)
+    .gt('end_date', nowIso)
     .order('end_date', { ascending: true })
     .limit(limit);
 
@@ -305,7 +313,7 @@ export async function getUpcomingDeadlines(
   return data.map((row) => ({
     competition: row.competition as unknown as Competition,
     stage: row as unknown as Stage,
-    days_remaining: daysUntil(row.end_date),
+    days_remaining: daysUntil(row.end_date, now),
   }));
 }
 

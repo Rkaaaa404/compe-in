@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { getCompetitionBySlug } from '@/lib/services/competitions';
-import { createClient } from '@/lib/supabase/server';
+import { requirePageUser } from '@/lib/supabase/auth';
 import { EditCompetitionClient } from './EditCompetitionClient';
 
 interface PageProps {
@@ -9,19 +9,12 @@ interface PageProps {
 
 export default async function EditCompetitionPage({ params }: PageProps) {
   const { slug } = await params;
+  const { user, supabase } = await requirePageUser(`/competitions/${slug}/edit`);
+
   const competition = await getCompetitionBySlug(slug);
 
   if (!competition) {
     notFound();
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect(`/login?next=/competitions/${slug}/edit`);
   }
 
   const { data: profile } = await supabase

@@ -84,39 +84,36 @@ export default function Navbar() {
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
       if (session?.user) {
         void loadRole(session.user.id);
       } else {
         setRole('user');
+        if (event === 'SIGNED_OUT' && pathname !== '/login') {
+          window.location.replace('/login');
+        }
       }
     });
 
     return () => subscription.unsubscribe();
-  }, [supabase]);
-
-  const handleLogin = async () => {
-    if (!supabase) return;
-    const currentPath = window.location.pathname + window.location.search + window.location.hash;
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(currentPath)}`,
-      },
-    });
-    if (error) {
-      alert(`Gagal masuk dengan Google: ${error.message}`);
-    }
-  };
+  }, [pathname, supabase]);
 
   const handleLogout = async () => {
     if (!supabase) return;
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      alert(`Gagal keluar: ${error.message}`);
+      return;
+    }
     setUser(null);
     setRole('user');
+    window.location.replace('/login');
   };
 
+  if (pathname === '/login') {
+    return null;
+  }
   const visibleLinks = NAV_LINKS.filter((link) => {
     if (link.adminOnly && role !== 'admin') return false;
     if (link.authRequired && !user) return false;
@@ -200,15 +197,14 @@ export default function Navbar() {
                 </button>
               </div>
             ) : (
-              <button
-                onClick={handleLogin}
+              <Link
+                href={`/login?next=${encodeURIComponent(pathname || '/dashboard')}`}
                 className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover transition-colors"
               >
                 <LogIn size={18} />
                 Masuk
-              </button>
+              </Link>
             )}
-
             {/* Mobile menu toggle */}
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
@@ -278,7 +274,7 @@ export default function Navbar() {
               );
             })}
 
-            {user && (
+            {user ? (
               <div className="pt-2 mt-1 border-t border-border">
                 <button
                   onClick={() => {
@@ -290,6 +286,17 @@ export default function Navbar() {
                   <LogOut size={18} />
                   Keluar
                 </button>
+              </div>
+            ) : (
+              <div className="pt-2 mt-1 border-t border-border">
+                <Link
+                  href={`/login?next=${encodeURIComponent(pathname || '/dashboard')}`}
+                  onClick={() => setIsMenuOpen(false)}
+                  className="w-full flex items-center justify-center gap-2 rounded-xl px-3.5 py-3 text-sm font-semibold min-h-[44px] bg-accent text-accent-foreground hover:bg-accent-hover transition-colors"
+                >
+                  <LogIn size={18} />
+                  Masuk
+                </Link>
               </div>
             )}
           </div>

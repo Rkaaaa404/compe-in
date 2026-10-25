@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { requirePageUser } from '@/lib/supabase/auth';
 import { getAllCompetitionCards, getUpcomingDeadlines } from '@/lib/services/competitions';
 import { DashboardClient } from '@/components/dashboard/DashboardClient';
 import DashboardLoading from './loading';
@@ -13,6 +14,8 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 async function DashboardData() {
+  await requirePageUser('/dashboard');
+
   const [competitions, upcomingDeadlines] = await Promise.all([
     getAllCompetitionCards(),
     getUpcomingDeadlines(5),

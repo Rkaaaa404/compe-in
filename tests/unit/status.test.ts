@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeStatus, isDataStale } from '@/lib/utils/status';
+import { computeStatus, isDataStale, getNearestDeadline } from '@/lib/utils/status';
 import type { Stage } from '@/types';
 
 function createStage(overrides: Partial<Stage>): Stage {
@@ -124,5 +124,59 @@ describe('Competition Status & Staleness Computation', () => {
       frozenNow.getTime() - (30 * 24 * 60 * 60 * 1000 + 60000)
     ).toISOString();
     expect(isDataStale(thirtyOneDaysAgo, frozenNow)).toBe(true);
+  });
+
+  describe('getNearestDeadline', () => {
+    it('chooses earliest-ending active registration over earlier future registration', () => {
+      const activeStage = createStage({
+        id: 'active-stage',
+        name: 'Active Registration',
+        type: 'registration',
+        start_date: '2026-11-01T00:00:00.000Z',
+        end_date: '2026-11-20T00:00:00.000Z',
+      });
+      const futureStage = createStage({
+        id: 'future-stage',
+        name: 'Future Registration Wave',
+        type: 'registration',
+        start_date: '2026-11-06T00:00:00.000Z',
+        end_date: '2026-11-07T00:00:00.000Z',
+      });
+
+      const nearest = getNearestDeadline([futureStage, activeStage], frozenNow);
+      expect(nearest?.id).toBe('active-stage');
+      expect(nearest?.end_date).toBe('2026-11-20T00:00:00.000Z');
+    });
+
+    it('chooses earliest-ending future registration when no registration is active', () => {
+      const future1 = createStage({
+        id: 'future-1',
+        name: 'Wave 2',
+        type: 'registration',
+        start_date: '2026-11-10T00:00:00.000Z',
+        end_date: '2026-11-25T00:00:00.000Z',
+      });
+      const future2 = createStage({
+        id: 'future-2',
+        name: 'Wave 1',
+        type: 'registration',
+        start_date: '2026-11-07T00:00:00.000Z',
+        end_date: '2026-11-15T00:00:00.000Z',
+      });
+
+      const nearest = getNearestDeadline([future1, future2], frozenNow);
+      expect(nearest?.id).toBe('future-2');
+    });
+
+    it('treats stage at exact end instant as no longer active', () => {
+      const exactEndStage = createStage({
+        id: 'exact-end',
+        type: 'registration',
+        start_date: '2026-11-01T00:00:00.000Z',
+        end_date: frozenNow.toISOString(),
+      });
+      const nearest = getNearestDeadline([exactEndStage], frozenNow);
+      expect(nearest).toBeNull();
+    });
   });
 });

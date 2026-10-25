@@ -31,12 +31,7 @@ export async function POST(request: NextRequest) {
     const timeoutSignal = AbortSignal.timeout(50000);
 
     // 4. Get language model
-    let model;
-    try {
-      model = getLanguageModel('gemini-3.8-flash');
-    } catch {
-      model = getLanguageModel('gemini-2.5-flash');
-    }
+    const model = getLanguageModel('gemini-3.8-flash');
 
     const prompt = `Anda adalah asisten perapi deskripsi lomba untuk platform Compe-In.
 Tugas Anda merapikan teks caption promosi media sosial yang berantakan menjadi deskripsi kompetisi yang bersih, profesional, terstruktur, dan enak dibaca dalam Bahasa Indonesia.

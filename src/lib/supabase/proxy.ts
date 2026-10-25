@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-
+import { safeReturnPath } from '@/lib/utils/navigation';
+import type { User } from '@supabase/supabase-js';
 /**
  * Check if Supabase is properly configured (not placeholder values).
  */
@@ -15,15 +16,35 @@ function isSupabaseConfigured(): boolean {
   );
 }
 
+function copyCookies(source: NextResponse, target: NextResponse): NextResponse {
+  source.cookies.getAll().forEach((cookie) => {
+    target.cookies.set(cookie);
+  });
+  return target;
+}
+
 /**
  * Proxy helper: refreshes the Supabase auth session on every request.
  * This ensures server-side components always have a valid session token.
  * Propagates session cookies on both request and response.
  */
 export async function updateSession(request: NextRequest) {
-  // Skip if Supabase isn't configured yet (dev without credentials)
+  const pathname = request.nextUrl.pathname;
+  const search = request.nextUrl.search;
+  const isApi = pathname === '/api' || pathname.startsWith('/api/');
+  const isAuthExempt = pathname === '/login' || pathname === '/auth/callback';
+
+  // Missing Supabase configuration
   if (!isSupabaseConfigured()) {
-    return NextResponse.next({ request });
+    if (isAuthExempt || isApi) {
+      return NextResponse.next({ request });
+    }
+    const safeNext = safeReturnPath(pathname + search);
+    const redirectUrl = new URL(
+      `/login?error=auth_unavailable&next=${encodeURIComponent(safeNext)}`,
+      request.url
+    );
+    return NextResponse.redirect(redirectUrl);
   }
 
   let supabaseResponse = NextResponse.next({ request });
@@ -49,8 +70,60 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  // Refresh session — important for Server Components
-  await supabase.auth.getUser();
+  let user: User | null = null;
+  let isBackendOutage = false;
 
-  return supabaseResponse;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (error) {
+      if (error.status && error.status >= 500) {
+        isBackendOutage = true;
+      }
+    } else {
+      user = data?.user ?? null;
+    }
+  } catch {
+    isBackendOutage = true;
+  }
+
+  // Auth backend 5xx / network outage: return 503 on protected pages without serving content
+  if (isBackendOutage) {
+    if (isApi || pathname === '/auth/callback') {
+      return supabaseResponse;
+    }
+    const response503 = new NextResponse('Layanan autentikasi tidak dapat dihubungi saat ini', {
+      status: 503,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    });
+    return copyCookies(supabaseResponse, response503);
+  }
+
+  // APIs proceed to their own handlers/guards, never HTML redirects
+  if (isApi) {
+    return supabaseResponse;
+  }
+
+  // Authenticated user
+  if (user) {
+    if (pathname === '/login') {
+      const rawNext =
+        request.nextUrl.searchParams.get('next') ||
+        request.nextUrl.searchParams.get('redirectTo');
+      const safeNext = safeReturnPath(rawNext);
+      const redirectResponse = NextResponse.redirect(new URL(safeNext, request.url));
+      return copyCookies(supabaseResponse, redirectResponse);
+    }
+    return supabaseResponse;
+  }
+
+  // Anonymous user
+  if (isAuthExempt) {
+    return supabaseResponse;
+  }
+
+  const safeNext = safeReturnPath(pathname + search);
+  const redirectResponse = NextResponse.redirect(
+    new URL(`/login?next=${encodeURIComponent(safeNext)}`, request.url)
+  );
+  return copyCookies(supabaseResponse, redirectResponse);
 }

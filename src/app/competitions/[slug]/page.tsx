@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { getCompetitionBySlug } from '@/lib/services/competitions';
-import { createClient } from '@/lib/supabase/server';
+import { requirePageUser } from '@/lib/supabase/auth';
 import {
   CATEGORY_LABELS,
   LEVEL_LABELS,
@@ -44,35 +44,28 @@ interface PageProps {
 
 export default async function CompetitionDetailPage({ params }: PageProps) {
   const { slug } = await params;
+  const { user, supabase } = await requirePageUser(`/competitions/${slug}`);
   const competition = await getCompetitionBySlug(slug);
 
   if (!competition) {
     notFound();
   }
 
-  // Get current auth user to determine edit permissions & join status
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   let isAdmin = false;
   let userJoinData: UserCompetition | null = null;
 
-  if (user) {
-    const [{ data: profile }, { data: joinRow }] = await Promise.all([
-      supabase.from('users').select('role').eq('id', user.id).single(),
-      supabase
-        .from('user_competitions')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('competition_id', competition.id)
-        .maybeSingle(),
-    ]);
+  const [{ data: profile }, { data: joinRow }] = await Promise.all([
+    supabase.from('users').select('role').eq('id', user.id).single(),
+    supabase
+      .from('user_competitions')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('competition_id', competition.id)
+      .maybeSingle(),
+  ]);
 
-    isAdmin = profile?.role === 'admin';
-    userJoinData = joinRow;
-  }
+  isAdmin = profile?.role === 'admin';
+  userJoinData = joinRow;
 
   const nearestStage = getNearestDeadline(competition.stages);
   const daysRemaining = nearestStage ? daysUntil(nearestStage.end_date) : null;

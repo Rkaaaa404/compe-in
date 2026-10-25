@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { requireUser } from '@/lib/supabase/auth';
 import { searchCompetitions, createCompetition } from '@/lib/services/competitions';
 import { competitionWithStagesSchema } from '@/lib/validators/competition';
 import type { CompetitionCategory, CompetitionLevel, CompetitionStatus } from '@/types';
@@ -7,6 +8,7 @@ import { ServiceError, handleRouteError } from '@/lib/services/errors';
 
 export async function GET(request: NextRequest) {
   try {
+    await requireUser();
     const { searchParams } = new URL(request.url);
 
     const rawQ = searchParams.get('q');

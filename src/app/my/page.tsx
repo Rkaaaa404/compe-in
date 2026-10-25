@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { createClient } from '@/lib/supabase/server';
+import { requirePageUser } from '@/lib/supabase/auth';
 import { getUserCompetitions } from '@/lib/services/user-competitions';
 import { checkTimeConflicts } from '@/lib/services/conflicts';
 import { MyCompetitionsClient } from '@/components/my/MyCompetitionsClient';
-import { MyLoginPrompt } from '@/components/my/MyLoginPrompt';
 import MyCompetitionsLoading from './loading';
 
 export const metadata: Metadata = {
@@ -30,18 +29,7 @@ async function MyCompetitionsData({ userId }: { userId: string }) {
 }
 
 export default async function MyPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <MyLoginPrompt />
-      </div>
-    );
-  }
+  const { user } = await requirePageUser('/my');
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">

@@ -12,6 +12,7 @@ function LoginContent() {
   const rawNext = searchParams.get('next') || searchParams.get('redirectTo');
   const safeNext = safeReturnPath(rawNext);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const supabase = createClient();
 
   const handleLogin = async () => {
@@ -20,18 +21,35 @@ function LoginContent() {
       return;
     }
 
-    setLoginError(null);
-    const { error: signInError } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
-      },
-    });
+    try {
+      setIsSubmitting(true);
+      setLoginError(null);
+      const { error: signInError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+        },
+      });
 
-    if (signInError) {
-      setLoginError(signInError.message);
+      if (signInError) {
+        setLoginError(signInError.message || 'Gagal masuk. Silakan coba lagi.');
+        setIsSubmitting(false);
+      }
+    } catch {
+      setLoginError('Terjadi kesalahan saat memproses masuk. Silakan coba lagi.');
+      setIsSubmitting(false);
     }
   };
+
+  const errorMessage =
+    loginError ||
+    (urlError === 'auth_unavailable'
+      ? 'Layanan autentikasi belum dikonfigurasi atau tidak dapat diakses.'
+      : urlError === 'auth_callback_failed'
+      ? 'Gagal memproses masuk dari Google. Silakan coba lagi.'
+      : urlError
+      ? 'Gagal masuk. Silakan coba lagi.'
+      : null);
   return (
     <div className="flex min-h-[80vh] items-center justify-center px-4">
       <div className="w-full max-w-sm space-y-8 text-center">
@@ -50,9 +68,13 @@ function LoginContent() {
         </div>
 
         {/* Error message */}
-        {(urlError || loginError) && (
-          <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-500">
-            {loginError || 'Gagal masuk. Silakan coba lagi.'}
+        {errorMessage && (
+          <div
+            role="alert"
+            aria-live="polite"
+            className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-500"
+          >
+            {errorMessage}
           </div>
         )}
 
@@ -65,8 +87,8 @@ function LoginContent() {
         {/* Login button */}
         <button
           onClick={handleLogin}
-          disabled={!supabase}
-          className="w-full flex items-center justify-center gap-3 rounded-xl bg-surface border border-border px-6 py-3.5 text-sm font-semibold text-foreground hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow-md"
+          disabled={!supabase || isSubmitting}
+          className="w-full flex items-center justify-center gap-3 rounded-xl bg-surface border border-border px-6 py-3.5 text-sm font-semibold text-foreground hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow-md min-h-[44px]"
         >
           {/* Google icon */}
           <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
@@ -87,11 +109,11 @@ function LoginContent() {
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
             />
           </svg>
-          Masuk dengan Google
+          {isSubmitting ? 'Memproses masuk...' : 'Masuk dengan Google'}
         </button>
 
         <p className="text-xs text-muted">
-          Dengan masuk, kamu bisa menambah kompetisi dan melacak jadwalmu.
+          Masuk dengan Google diperlukan untuk mengakses Compe-In, melihat kalender, detail kompetisi, serta mengelola jadwal.
         </p>
       </div>
     </div>

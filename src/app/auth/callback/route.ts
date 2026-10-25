@@ -10,17 +10,27 @@ import { safeReturnPath } from '@/lib/utils/navigation';
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
+  const providerError = searchParams.get('error') || searchParams.get('error_description');
   const next = safeReturnPath(searchParams.get('next'));
 
-  if (code) {
+  if (!code || providerError) {
+    return NextResponse.redirect(
+      `${origin}/login?error=auth_callback_failed&next=${encodeURIComponent(next)}`
+    );
+  }
+
+  try {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
       return NextResponse.redirect(`${origin}${next}`);
     }
+  } catch {
+    // Catch configuration or exchange network failures without leaking secrets
   }
 
-  // Auth error — redirect to login with error
-  return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
+  return NextResponse.redirect(
+    `${origin}/login?error=auth_callback_failed&next=${encodeURIComponent(next)}`
+  );
 }

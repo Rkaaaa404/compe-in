@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { createClient } from '@/lib/supabase/server';
+import { requirePageUser } from '@/lib/supabase/auth';
 import { getAllCompetitionsWithStages } from '@/lib/services/competitions';
 import { CalendarClient } from '@/components/calendar/CalendarClient';
 import CalendarLoading from './loading';
@@ -14,27 +14,20 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 async function CalendarData() {
-  const [competitions, supabase] = await Promise.all([
-    getAllCompetitionsWithStages(),
-    createClient(),
-  ]);
+  const { user, supabase } = await requirePageUser('/calendar');
+
+  const competitions = await getAllCompetitionsWithStages();
 
   let userJoinedIds: string[] = [];
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: joined, error } = await supabase
+    .from('user_competitions')
+    .select('competition_id')
+    .eq('user_id', user.id);
 
-  if (user) {
-    const { data: joined, error } = await supabase
-      .from('user_competitions')
-      .select('competition_id')
-      .eq('user_id', user.id);
-
-    if (error) {
-      console.warn('Could not fetch user joined competitions for calendar:', error);
-    } else if (joined) {
-      userJoinedIds = joined.map((j) => j.competition_id);
-    }
+  if (error) {
+    console.warn('Could not fetch user joined competitions for calendar:', error);
+  } else if (joined) {
+    userJoinedIds = joined.map((j) => j.competition_id);
   }
 
   return (

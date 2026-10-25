@@ -1,5 +1,7 @@
+import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { ServiceError } from '@/lib/services/errors';
+import { safeReturnPath } from '@/lib/utils/navigation';
 import type { User, SupabaseClient } from '@supabase/supabase-js';
 
 export interface VerifiedUserSession {
@@ -45,5 +47,20 @@ export async function requireUser(): Promise<VerifiedUserSession> {
   } catch (err: unknown) {
     if (err instanceof ServiceError) throw err;
     throw new ServiceError(503, 'Layanan autentikasi tidak dapat dihubungi');
+  }
+}
+
+/**
+ * Server-page specific auth gate.
+ * Calls requireUser(), redirects 401 to /login?next=..., and rethrows other failures.
+ */
+export async function requirePageUser(returnPath: string): Promise<VerifiedUserSession> {
+  try {
+    return await requireUser();
+  } catch (err: unknown) {
+    if (err instanceof ServiceError && err.status === 401) {
+      redirect(`/login?next=${encodeURIComponent(safeReturnPath(returnPath))}`);
+    }
+    throw err;
   }
 }

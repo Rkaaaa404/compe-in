@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { ShieldAlert, ArrowLeft, LogIn } from 'lucide-react';
-import { createClient } from '@/lib/supabase/server';
+import { ShieldAlert, ArrowLeft } from 'lucide-react';
+import { requirePageUser } from '@/lib/supabase/auth';
 import { getAllCompetitionsWithStages } from '@/lib/services/competitions';
 import { AdminClient } from '@/components/admin/AdminClient';
 import AdminLoading from './loading';
@@ -16,56 +16,15 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function AdminPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user, supabase } = await requirePageUser('/admin');
 
-  // If no user is logged in
-  if (!user) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-20 text-center">
-        <div className="inline-flex p-4 rounded-2xl bg-amber-500/10 text-amber-500 mb-6 border border-amber-500/20">
-          <ShieldAlert size={48} />
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          Autentikasi Diperlukan
-        </h1>
-        <p className="mt-3 text-muted text-sm sm:text-base max-w-md mx-auto">
-          Halaman Admin Panel dibatasi khusus untuk tim pengelola Compe-In. Silakan login terlebih dahulu menggunakan akun administrator.
-        </p>
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <Link
-            href="/login?next=/admin"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-2.5 text-sm font-semibold text-accent-foreground shadow-lg shadow-accent/25 hover:bg-accent/90 transition-all"
-          >
-            <LogIn size={16} />
-            Masuk dengan Akun Admin
-          </Link>
-          <Link
-            href="/dashboard"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-6 py-2.5 text-sm font-semibold text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
-          >
-            <ArrowLeft size={16} />
-            Kembali ke Dashboard
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const { data: profile } = await supabase
+    .from('users')
+    .select('role')
+    .eq('id', user.id)
+    .single();
 
-  // Check admin privileges in DB
-  let isAdmin = false;
-  if (user) {
-    const { data: profile } = await supabase
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
-    isAdmin = profile?.role === 'admin';
-  }
-
+  const isAdmin = profile?.role === 'admin';
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center">

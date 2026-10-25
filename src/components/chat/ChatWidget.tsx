@@ -2,19 +2,23 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   X,
   Send,
-  Sparkles,
   RotateCcw,
   Bot,
   User,
   Loader2,
   LogIn,
+  Expand,
+  Shrink,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
-import { safeLinkHref } from '@/lib/utils/links';
+import { ChatMessageContent } from '@/components/chat/ChatMessageContent';
 
 interface ChatMessage {
   id: string;
@@ -23,6 +27,13 @@ interface ChatMessage {
   isError?: boolean;
 }
 
+const WELCOME_MESSAGE: ChatMessage = {
+  id: 'welcome',
+  role: 'assistant',
+  content:
+    'Halo! Saya **Compe-In Assistant** 🤖. Saya bisa membantu merekomendasikan lomba, membandingkan deadline dan biaya, atau memeriksa bentrok jadwal antar kompetisi Anda.\n\nAda yang ingin Anda tanyakan?',
+};
+
 const QUICK_PROMPTS = [
   '🔍 Rekomendasikan lomba hackathon yang dibuka',
   '⏰ Batas pendaftaran terdekat yang masih bisa daftar',
@@ -30,78 +41,189 @@ const QUICK_PROMPTS = [
   '🎯 Ada lomba CTF atau UI/UX yang gratis?',
 ];
 
+type ViewMode = 'compact' | 'expanded' | 'fullscreen';
+
 export function ChatWidget() {
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>('compact');
   const [user, setUser] = useState<SupabaseUser | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content:
-        'Halo! Saya **Compe-In Assistant** 🤖. Saya bisa membantu merekomendasikan lomba, membandingkan deadline dan biaya, atau memeriksa bentrok jadwal antar kompetisi Anda.\n\nAda yang ingin Anda tanyakan?',
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const prevNonFullscreenModeRef = useRef<'compact' | 'expanded'>('compact');
+  const currentUserIdRef = useRef<string | null | undefined>(undefined);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const messageContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
   const activeAbortCtrlRef = useRef<AbortController | null>(null);
 
-  // Watch auth session
+  // Watch auth session and isolate chat state across users
   useEffect(() => {
     const supabase = createClient();
     if (!supabase) return;
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setUser(user);
+
+    supabase.auth.getUser().then(({ data: { user: initialUser } }) => {
+      setUser(initialUser);
+      currentUserIdRef.current = initialUser?.id ?? null;
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      const newUserId = session?.user?.id ?? null;
       setUser(session?.user ?? null);
-      if (!session?.user && activeAbortCtrlRef.current) {
-        activeAbortCtrlRef.current.abort();
+
+      // Initial session resolution: record user ID without clearing conversation
+      if (currentUserIdRef.current === undefined) {
+        currentUserIdRef.current = newUserId;
+        return;
+      }
+
+      // Actual user change or logout
+      if (currentUserIdRef.current !== newUserId) {
+        currentUserIdRef.current = newUserId;
+
+        // Abort in-flight request
+        if (activeAbortCtrlRef.current) {
+          const ctrl = activeAbortCtrlRef.current;
+          activeAbortCtrlRef.current = null;
+          ctrl.abort();
+        }
+
+        // Clear state back to initial welcome
+        setMessages([WELCOME_MESSAGE]);
+        setInputValue('');
+        setIsLoading(false);
+        setErrorMessage(null);
+        setIsOpen(false);
+        document.body.style.overflow = '';
       }
     });
 
     return () => {
       subscription.unsubscribe();
-      if (activeAbortCtrlRef.current) {
-        activeAbortCtrlRef.current.abort();
-      }
     };
   }, []);
 
-  // Auto-scroll to bottom on message update
+  // Sync native dialog state & modal/nonmodal behavior
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (!isOpen) {
+      if (dialog.open) {
+        dialog.close();
+      }
+      document.body.style.overflow = '';
+      return;
+    }
+
+    if (viewMode === 'fullscreen') {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+
+    const isModal = viewMode === 'fullscreen';
+
+    if (dialog.open) {
+      dialog.close();
+    }
+
+    if (isModal) {
+      dialog.showModal();
+    } else {
+      dialog.show();
+    }
+  }, [isOpen, viewMode]);
+
+  // Clean up body scroll lock on unmount
+  useEffect(() => {
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, []);
+
+  // Auto-scroll message container on message updates (when open)
   useEffect(() => {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isOpen]);
 
-  // Focus input when opened
+  // Close and cleanup when navigating to /login
   useEffect(() => {
-    if (isOpen && user) {
-      setTimeout(() => inputRef.current?.focus(), 150);
+    if (pathname === '/login') {
+      if (isOpen) {
+        setIsOpen(false);
+      }
+      document.body.style.overflow = '';
     }
-  }, [isOpen, user]);
+  }, [pathname, isOpen]);
 
-  const handleLogin = async () => {
-    const supabase = createClient();
-    if (!supabase) return;
-    const currentPath =
-      window.location.pathname + window.location.search + window.location.hash;
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(currentPath)}`,
-      },
+  const openChat = () => {
+    setIsOpen(true);
+    requestAnimationFrame(() => {
+      if (user) {
+        inputRef.current?.focus();
+      }
     });
-    if (error) {
-      alert(`Gagal masuk dengan Google: ${error.message}`);
+  };
+
+  const closeChat = () => {
+    setIsOpen(false);
+    document.body.style.overflow = '';
+    if (viewMode === 'fullscreen') {
+      setViewMode(prevNonFullscreenModeRef.current);
     }
+    requestAnimationFrame(() => {
+      fabRef.current?.focus();
+    });
+  };
+
+  const changeViewMode = (newMode: ViewMode) => {
+    if (newMode === viewMode) return;
+
+    const currentActiveElement = document.activeElement as HTMLElement | null;
+    const currentScrollTop = messageContainerRef.current?.scrollTop;
+
+    if (viewMode !== 'fullscreen') {
+      prevNonFullscreenModeRef.current = viewMode;
+    }
+
+    setViewMode(newMode);
+
+    requestAnimationFrame(() => {
+      if (messageContainerRef.current && currentScrollTop !== undefined) {
+        messageContainerRef.current.scrollTop = currentScrollTop;
+      }
+      if (currentActiveElement && currentActiveElement.focus) {
+        currentActiveElement.focus();
+      }
+    });
+  };
+
+  const handleResetChat = () => {
+    if (activeAbortCtrlRef.current) {
+      const ctrl = activeAbortCtrlRef.current;
+      activeAbortCtrlRef.current = null;
+      ctrl.abort();
+    }
+    setIsLoading(false);
+    setErrorMessage(null);
+    setMessages([
+      {
+        id: 'welcome',
+        role: 'assistant',
+        content:
+          'Riwayat obrolan telah dibersihkan. Apa yang ingin Anda tanyakan seputar kompetisi?',
+      },
+    ]);
   };
 
   const handleSendMessage = async (textToSend?: string) => {
@@ -132,7 +254,6 @@ export function ChatWidget() {
       { id: assistantMsgId, role: 'assistant', content: '' },
     ]);
 
-    // Build history for API: omit welcome, empty, and failed messages
     const validHistory = messages.filter(
       (m) =>
         m.id !== 'welcome' &&
@@ -152,6 +273,7 @@ export function ChatWidget() {
       startIndex++;
     }
     const selectedHistory = historyCandidates.slice(startIndex);
+
     const abortCtrl = new AbortController();
     activeAbortCtrlRef.current = abortCtrl;
 
@@ -167,6 +289,9 @@ export function ChatWidget() {
         }),
         signal: abortCtrl.signal,
       });
+
+      // Request guard
+      if (activeAbortCtrlRef.current !== abortCtrl) return;
 
       if (!response.ok) {
         let errText = 'Gagal menghubungi asisten';
@@ -189,6 +314,10 @@ export function ChatWidget() {
 
       while (true) {
         const { done, value } = await reader.read();
+
+        // Request guard
+        if (activeAbortCtrlRef.current !== abortCtrl) return;
+
         if (done) {
           const finalChunk = decoder.decode();
           if (finalChunk) {
@@ -212,6 +341,8 @@ export function ChatWidget() {
         );
       }
     } catch (err: unknown) {
+      if (activeAbortCtrlRef.current !== abortCtrl) return;
+
       if (err instanceof Error && err.name === 'AbortError') {
         return;
       }
@@ -229,178 +360,183 @@ export function ChatWidget() {
         )
       );
     } finally {
-      setIsLoading(false);
-      activeAbortCtrlRef.current = null;
-    }
-  };
-
-  const handleResetChat = () => {
-    if (activeAbortCtrlRef.current) {
-      activeAbortCtrlRef.current.abort();
-      activeAbortCtrlRef.current = null;
-    }
-    setIsLoading(false);
-    setErrorMessage(null);
-    setMessages([
-      {
-        id: 'welcome',
-        role: 'assistant',
-        content:
-          'Riwayat obrolan telah dibersihkan. Apa yang ingin Anda tanyakan seputar kompetisi?',
-      },
-    ]);
-  };
-
-  /**
-   * Helper to render markdown formatting and validate links against XSS/insecure protocols
-   */
-  const renderFormattedContent = (content: string) => {
-    return content.split('\n').map((line, lineIdx) => {
-      if (!line.trim()) {
-        return <div key={lineIdx} className="h-2" />;
+      if (activeAbortCtrlRef.current === abortCtrl) {
+        activeAbortCtrlRef.current = null;
+        setIsLoading(false);
       }
-
-      const isBullet =
-        line.trim().startsWith('- ') || line.trim().startsWith('* ');
-      const cleanLine = isBullet ? line.trim().slice(2) : line;
-
-      const parts: React.ReactNode[] = [];
-      const subParts = cleanLine.split(/(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*)/g);
-
-      subParts.forEach((part, partIdx) => {
-        if (part.startsWith('[') && part.includes('](')) {
-          const m = /\[([^\]]+)\]\(([^)]+)\)/.exec(part);
-          if (m) {
-            const label = m[1];
-            const rawHref = m[2];
-            const safeHref = safeLinkHref(rawHref);
-
-            if (safeHref) {
-              parts.push(
-                <Link
-                  key={partIdx}
-                  href={safeHref}
-                  className="font-bold text-accent underline underline-offset-2 hover:opacity-80 inline-flex items-center gap-0.5"
-                >
-                  {label}
-                </Link>
-              );
-            } else {
-              parts.push(<span key={partIdx}>{label}</span>);
-            }
-            return;
-          }
-        }
-
-        if (part.startsWith('**') && part.endsWith('**')) {
-          parts.push(
-            <strong key={partIdx} className="font-bold text-foreground">
-              {part.slice(2, -2)}
-            </strong>
-          );
-          return;
-        }
-
-        parts.push(part);
-      });
-
-      return (
-        <p
-          key={lineIdx}
-          className={`leading-relaxed ${
-            isBullet ? 'flex items-start gap-1.5 pl-2' : ''
-          }`}
-        >
-          {isBullet && <span className="text-accent mt-0.5">•</span>}
-          <span>{parts}</span>
-        </p>
-      );
-    });
+    }
   };
+
+  if (pathname === '/login') {
+    return null;
+  }
+
+  const dialogModeClasses =
+    viewMode === 'fullscreen'
+      ? 'fixed inset-0 m-0 p-0 w-full h-[100dvh] max-w-none max-h-none rounded-none border-0 z-50 bg-surface text-foreground shadow-2xl backdrop:bg-background/80 backdrop:backdrop-blur-sm'
+      : viewMode === 'expanded'
+      ? 'fixed inset-x-0 bottom-0 sm:inset-auto sm:right-6 sm:bottom-6 z-50 m-0 p-0 w-full sm:w-[min(760px,calc(100vw-48px))] h-[88dvh] sm:h-[min(800px,90dvh)] max-h-[92dvh] sm:max-h-none rounded-t-2xl sm:rounded-2xl border border-border bg-surface text-foreground shadow-2xl overflow-hidden'
+      : 'fixed inset-x-0 bottom-0 sm:inset-auto sm:right-6 sm:bottom-6 z-50 m-0 p-0 w-full sm:w-[min(420px,calc(100vw-48px))] h-[88dvh] sm:h-[min(560px,85dvh)] max-h-[92dvh] sm:max-h-none rounded-t-2xl sm:rounded-2xl border border-border bg-surface text-foreground shadow-2xl overflow-hidden';
 
   return (
     <>
-      {/* Floating Action Button (FAB) */}
+      {/* Floating Action Button */}
       {!isOpen && (
         <button
+          ref={fabRef}
           type="button"
-          onClick={() => setIsOpen(true)}
-          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex h-12 w-12 sm:h-auto sm:w-auto items-center justify-center gap-2.5 rounded-full bg-accent p-0 sm:px-4 sm:py-3 text-sm font-bold text-accent-foreground shadow-xl transition-all duration-200 hover:scale-105 hover:bg-accent-hover hover:shadow-2xl ring-4 ring-accent/20 animate-in zoom-in-95"
+          onClick={openChat}
+          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex h-12 w-12 sm:h-auto sm:w-auto items-center justify-center gap-2.5 rounded-full bg-accent p-0 sm:px-4 sm:py-3 text-sm font-bold text-accent-foreground shadow-xl transition-all duration-200 hover:scale-105 hover:bg-accent-hover hover:shadow-2xl ring-4 ring-accent/20 animate-in zoom-in-95 min-h-[44px] min-w-[44px]"
           aria-label="Buka Asisten AI"
         >
           <div className="relative">
             <Bot size={20} />
             <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
             </span>
           </div>
-          <span className="hidden sm:inline font-bold">Tanya Asisten AI</span>
+          <span className="hidden sm:inline">Tanya AI</span>
         </button>
       )}
 
-      {/* Floating Chat Drawer */}
-      {isOpen && (
-        <div className="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:right-6 sm:bottom-6 z-50 flex flex-col w-full sm:w-[420px] h-[88dvh] max-h-[92dvh] sm:h-[560px] sm:max-h-[85vh] rounded-t-3xl sm:rounded-3xl border-t border-x sm:border border-border bg-surface shadow-2xl overflow-hidden transition-all animate-in slide-in-from-bottom sm:zoom-in-95 duration-200">
-          {/* Mobile Drag Indicator */}
-          <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-border sm:hidden shrink-0" />
-
-          {/* Chat Header */}
-          <div className="flex items-center justify-between border-b border-border bg-surface-hover/80 px-4 py-3 sm:py-3.5 backdrop-blur-md">
-            <div className="flex items-center gap-3">
-              <div className="relative flex h-9 w-9 items-center justify-center rounded-2xl bg-accent text-accent-foreground shadow-sm">
-                <Bot size={20} />
-                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-surface" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                  Compe-In Assistant
-                  <Sparkles size={12} className="text-accent" />
-                </h3>
-                <p className="text-[11px] text-muted">Didukung Gemini AI & Live Database</p>
-              </div>
+      {/* Persistent Native Dialog */}
+      <dialog
+        ref={dialogRef}
+        id="chat-widget-dialog"
+        aria-labelledby="chat-widget-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          if (viewMode === 'fullscreen') {
+            changeViewMode(prevNonFullscreenModeRef.current);
+          } else {
+            closeChat();
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            if (viewMode === 'fullscreen') {
+              changeViewMode(prevNonFullscreenModeRef.current);
+            } else {
+              closeChat();
+            }
+          }
+        }}
+        className={`open:flex [&:not([open])]:hidden flex-col ${dialogModeClasses}`}
+      >
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-4 py-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground shadow-xs">
+              <Bot size={18} />
             </div>
-
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={handleResetChat}
-                className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-foreground transition-colors"
-                title="Bersihkan Percakapan"
+            <div className="min-w-0">
+              <h2
+                id="chat-widget-title"
+                className="text-sm font-bold text-foreground truncate"
               >
-                <RotateCcw size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-foreground transition-colors"
-                title="Tutup Percakapan"
-              >
-                <X size={20} />
-              </button>
+                Compe-In Assistant
+              </h2>
+              <p className="text-[11px] text-muted flex items-center gap-1.5 truncate">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+                AI Rekomendasi &amp; Jadwal
+              </p>
             </div>
           </div>
 
-          {/* Messages Scroll Area */}
-          <div className="flex-1 overflow-y-auto touch-momentum p-4 space-y-4 text-xs">
+          <div className="flex items-center gap-1">
+            {/* Reset button */}
+            <button
+              type="button"
+              onClick={handleResetChat}
+              disabled={isLoading}
+              aria-label="Bersihkan obrolan"
+              title="Bersihkan obrolan"
+              className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-muted hover:bg-surface-hover hover:text-foreground transition-colors disabled:opacity-40 min-h-[44px] min-w-[44px]"
+            >
+              <RotateCcw size={16} />
+            </button>
+
+            {/* Resize compact/expanded toggle (hidden on mobile, disabled in fullscreen) */}
+            <button
+              type="button"
+              onClick={() =>
+                changeViewMode(viewMode === 'expanded' ? 'compact' : 'expanded')
+              }
+              disabled={viewMode === 'fullscreen'}
+              aria-label={
+                viewMode === 'expanded' ? 'Perkecil chat' : 'Perbesar chat'
+              }
+              title={
+                viewMode === 'expanded' ? 'Perkecil chat' : 'Perbesar chat'
+              }
+              className="hidden sm:flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-muted hover:bg-surface-hover hover:text-foreground transition-colors disabled:opacity-30 disabled:cursor-not-allowed min-h-[44px] min-w-[44px]"
+            >
+              {viewMode === 'expanded' ? <Shrink size={16} /> : <Expand size={16} />}
+            </button>
+
+            {/* Fullscreen toggle */}
+            <button
+              type="button"
+              onClick={() =>
+                changeViewMode(
+                  viewMode === 'fullscreen'
+                    ? prevNonFullscreenModeRef.current
+                    : 'fullscreen'
+                )
+              }
+              aria-label={
+                viewMode === 'fullscreen' ? 'Keluar layar penuh' : 'Layar penuh'
+              }
+              title={
+                viewMode === 'fullscreen' ? 'Keluar layar penuh' : 'Layar penuh'
+              }
+              className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-muted hover:bg-surface-hover hover:text-foreground transition-colors min-h-[44px] min-w-[44px]"
+            >
+              {viewMode === 'fullscreen' ? (
+                <Minimize2 size={16} />
+              ) : (
+                <Maximize2 size={16} />
+              )}
+            </button>
+
+            {/* Close button */}
+            <button
+              type="button"
+              onClick={closeChat}
+              aria-label="Tutup chat"
+              title="Tutup chat"
+              className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-muted hover:bg-surface-hover hover:text-foreground transition-colors min-h-[44px] min-w-[44px]"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </div>
+
+        {/* Message area with centering bound for wide screens */}
+        <div
+          ref={messageContainerRef}
+          className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5"
+        >
+          <div className="mx-auto w-full max-w-[960px] space-y-4">
             {messages.map((message) => {
               const isAssistant = message.role === 'assistant';
-
               return (
                 <div
                   key={message.id}
-                  className={`flex gap-2.5 ${
-                    isAssistant ? 'items-start' : 'items-end justify-end'
+                  className={`flex items-start gap-2.5 ${
+                    isAssistant ? 'justify-start' : 'justify-end'
                   }`}
                 >
                   {isAssistant && (
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent text-xs">
-                      <Bot size={14} />
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground text-xs mt-0.5">
+                      <Bot size={13} />
                     </div>
                   )}
 
                   <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-3 shadow-xs space-y-1 ${
+                    className={`max-w-[85%] sm:max-w-[80%] rounded-2xl px-4 py-3 shadow-xs space-y-1 ${
                       isAssistant
                         ? message.isError
                           ? 'bg-rose-500/10 border border-rose-500/20 text-rose-500'
@@ -408,18 +544,22 @@ export function ChatWidget() {
                         : 'bg-accent text-accent-foreground font-medium rounded-br-xs'
                     }`}
                   >
-                    {isAssistant && !message.content && isLoading ? (
-                      <div className="flex items-center gap-2 text-muted py-1">
-                        <Loader2 size={13} className="animate-spin text-accent" />
-                        <span>Sedang mencari data & memproses...</span>
-                      </div>
+                    {isAssistant ? (
+                      !message.content && isLoading ? (
+                        <div className="flex items-center gap-2 text-muted py-1">
+                          <Loader2 size={13} className="animate-spin text-accent" />
+                          <span>Sedang mencari data &amp; memproses...</span>
+                        </div>
+                      ) : (
+                        <ChatMessageContent content={message.content} />
+                      )
                     ) : (
-                      renderFormattedContent(message.content)
+                      <div className="whitespace-pre-wrap break-words">{message.content}</div>
                     )}
                   </div>
 
                   {!isAssistant && (
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground text-background text-xs">
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground text-background text-xs mt-0.5">
                       <User size={13} />
                     </div>
                   )}
@@ -427,7 +567,7 @@ export function ChatWidget() {
               );
             })}
 
-            {/* Quick Suggestions (if few messages & authenticated) */}
+            {/* Quick Suggestions */}
             {user && messages.length <= 2 && (
               <div className="pt-2 space-y-1.5">
                 <p className="text-[11px] font-semibold text-muted">Contoh pertanyaan cepat:</p>
@@ -438,7 +578,7 @@ export function ChatWidget() {
                       key={idx}
                       onClick={() => handleSendMessage(prompt)}
                       disabled={isLoading}
-                      className="w-full text-left rounded-xl border border-border bg-surface px-3.5 py-2.5 min-h-[42px] flex items-center text-xs sm:text-[11px] text-muted hover:border-accent hover:text-foreground hover:bg-accent/5 transition-all text-ellipsis overflow-hidden"
+                      className="w-full text-left rounded-xl border border-border bg-surface px-3.5 py-2.5 min-h-[44px] flex items-center text-xs text-muted hover:border-accent hover:text-foreground hover:bg-accent/5 transition-all text-ellipsis overflow-hidden"
                     >
                       {prompt}
                     </button>
@@ -449,30 +589,31 @@ export function ChatWidget() {
 
             <div ref={messagesEndRef} />
           </div>
+        </div>
 
-          {/* Error Banner */}
-          {errorMessage && (
-            <div className="px-4 py-2 bg-rose-500/10 border-t border-rose-500/20 text-rose-500 text-[11px]">
-              {errorMessage}
-            </div>
-          )}
+        {/* Error Banner */}
+        {errorMessage && (
+          <div className="px-4 py-2 bg-rose-500/10 border-t border-rose-500/20 text-rose-500 text-[11px] shrink-0">
+            {errorMessage}
+          </div>
+        )}
 
-          {/* Bottom Area: Sign-in CTA for Guests OR Input Bar for Users */}
-          {!user ? (
-            <div className="border-t border-border bg-surface p-4 pb-safe sm:pb-4 text-center space-y-2.5">
-              <p className="text-xs text-muted">
-                Masuk dengan akun Google untuk berinteraksi dengan Asisten AI Compe-In.
-              </p>
-              <button
-                type="button"
-                onClick={handleLogin}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-accent-foreground text-sm sm:text-xs font-semibold hover:bg-accent-hover transition-colors shadow-sm"
-              >
-                <LogIn size={16} /> Masuk dengan Google
-              </button>
-            </div>
-          ) : (
-            <div className="border-t border-border bg-surface p-3 pb-safe sm:pb-3">
+        {/* Bottom Area: Sign-in CTA for Guests OR Input Bar for Users */}
+        {!user ? (
+          <div className="border-t border-border bg-surface p-4 pb-safe sm:pb-4 text-center space-y-2.5 shrink-0">
+            <p className="text-xs text-muted">
+              Masuk dengan akun Google untuk berinteraksi dengan Asisten AI Compe-In.
+            </p>
+            <Link
+              href={`/login?next=${encodeURIComponent(pathname || '/dashboard')}`}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-accent-foreground text-sm sm:text-xs font-semibold hover:bg-accent-hover transition-colors shadow-sm"
+            >
+              <LogIn size={16} /> Masuk dengan Google
+            </Link>
+          </div>
+        ) : (
+          <div className="border-t border-border bg-surface p-3 pb-safe sm:p-4 sm:pb-4 shrink-0">
+            <div className="mx-auto w-full max-w-[960px]">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -488,13 +629,14 @@ export function ChatWidget() {
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   disabled={isLoading}
-                  className="flex-1 rounded-xl border border-border bg-surface-hover/60 px-3.5 py-2.5 min-h-[44px] text-sm sm:text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
+                  className="flex-1 rounded-xl border border-border bg-surface-hover/60 px-3.5 py-2.5 min-h-[44px] text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
                 />
 
                 <button
                   type="submit"
                   disabled={!inputValue.trim() || isLoading}
-                  className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground hover:bg-accent-hover transition-colors disabled:opacity-40"
+                  aria-label="Kirim pesan"
+                  className="flex h-11 w-11 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground hover:bg-accent-hover transition-colors disabled:opacity-40 min-h-[44px] min-w-[44px]"
                 >
                   {isLoading ? (
                     <Loader2 size={16} className="animate-spin" />
@@ -504,9 +646,9 @@ export function ChatWidget() {
                 </button>
               </form>
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </dialog>
     </>
   );
 }

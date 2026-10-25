@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { requireUser } from '@/lib/supabase/auth';
 import {
   getCompetitionById,
   getCompetitionBySlug,
@@ -15,6 +16,7 @@ interface RouteContext {
 
 export async function GET(request: NextRequest, context: RouteContext) {
   try {
+    await requireUser();
     const { id } = await context.params;
 
     // Check if UUID or slug
