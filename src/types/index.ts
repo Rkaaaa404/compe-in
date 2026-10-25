@@ -17,7 +17,12 @@ export type CompetitionCategory =
 
 export type CompetitionLevel = 'national' | 'international';
 
-export type CompetitionStatus = 'open' | 'closing_soon' | 'ongoing' | 'ended';
+export type CompetitionStatus =
+  | 'upcoming'
+  | 'open'
+  | 'closing_soon'
+  | 'ongoing'
+  | 'ended';
 
 export type StageType =
   | 'registration'
@@ -171,6 +176,7 @@ export const STAGE_TYPE_LABELS: Record<StageType, string> = {
 };
 
 export const STATUS_LABELS: Record<CompetitionStatus, string> = {
+  upcoming: 'Belum Dibuka',
   open: 'Dibuka',
   closing_soon: 'Segera Ditutup',
   ongoing: 'Berlangsung',
@@ -195,6 +201,7 @@ export interface CalendarEvent {
   competitionLevel: CompetitionLevel | null;
   organizer: string | null;
   imagePath: string | null;
+  guidebookUrl?: string | null;
   stageName: string;
   stageType: StageType;
   isAttendanceRequired: boolean;
