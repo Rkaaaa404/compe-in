@@ -36,7 +36,83 @@ import {
   Building,
   Sparkles,
   BookOpen,
+  ChevronDown,
 } from 'lucide-react';
+
+const QISKIT_WORKSHOP_SESSIONS = [
+  {
+    session: 1,
+    title: 'QFF Opening & Intro to Quantum Information',
+    dateStr: '7 Okt 2026',
+    timeStr: '16:00 WIB',
+    format: 'Online (Zoom / YT Live)',
+    speaker: 'Riza Alaudin Syah, M.Sc. & Dr. Muhammad Taufiqi, M.Si',
+    topic: 'Pengenalan komputasi kuantum, qubit, superposisi, dan ekosistem riset IBM Quantum.',
+  },
+  {
+    session: 2,
+    title: 'Foundation of Quantum Circuit',
+    dateStr: '12 Okt 2026',
+    timeStr: '16:00 WIB',
+    format: 'Online',
+    speaker: 'ITS Quantum Academic Team',
+    topic: 'Prinsip sirkuit kuantum, quantum logic gates (Pauli-X, Hadamard, CNOT), dan visualisasi Bloch sphere.',
+  },
+  {
+    session: 3,
+    title: 'Opening Ceremony & Launching ITS Quantum Hub',
+    dateStr: '14 Okt 2026',
+    timeStr: '10:00 WIB',
+    format: 'Hybrid (ITS Surabaya & Zoom)',
+    speaker: 'Pimpinan ITS & IBM Quantum Executive',
+    topic: 'Peresmian ITS Quantum Hub, sosialisasi roadmap kuantum Indonesia, dan sesi networking komunitas.',
+  },
+  {
+    session: 4,
+    title: 'Quantum Algorithm',
+    dateStr: '26 Okt 2026',
+    timeStr: '16:00 WIB',
+    format: 'Online',
+    speaker: 'Quantum Research Fellow',
+    topic: 'Algoritma fundamental kuantum: Deutsch-Jozsa, Grover search, Shor factorization, & quantum speedup.',
+  },
+  {
+    session: 5,
+    title: 'Introduction to Qiskit',
+    dateStr: '28 Okt 2026',
+    timeStr: '20:00 WIB',
+    format: 'Online',
+    speaker: 'IBM Quantum Specialist',
+    topic: 'Hands-on masterclass SDK Qiskit 1.x, Quantum Circuit Composer, dan deployment ke cloud real QPU IBM.',
+  },
+  {
+    session: 6,
+    title: 'Quantum Mechanics',
+    dateStr: '4 Nov 2026',
+    timeStr: '16:00 WIB',
+    format: 'Online',
+    speaker: 'Fisika Kuantum ITS',
+    topic: 'Fondasi mekanika kuantum, operator linear, matriks densitas, dan decoherence untuk komputasi.',
+  },
+  {
+    session: 7,
+    title: 'Quantum Teleportation & Entanglement',
+    dateStr: '11 Nov 2026',
+    timeStr: '16:00 WIB',
+    format: 'Online',
+    speaker: 'Quantum Network Specialist',
+    topic: 'Prinsip teleportasi kuantum, superdense coding, EPR pairs, dan protokol komunikasi kuantum.',
+  },
+  {
+    session: 8,
+    title: 'Quantum AI & Machine Learning',
+    dateStr: '18 Nov 2026',
+    timeStr: '16:00 WIB',
+    format: 'Online',
+    speaker: 'QML Practitioner & Researcher',
+    topic: 'Quantum Machine Learning (QML), Quantum Neural Networks (QNN), Variational Quantum Eigensolver (VQE), & frontiers.',
+  },
+];
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -405,6 +481,59 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
                           </span>
                         </div>
                       </div>
+
+                      {/* Workshop Session Breakdown (e.g. Qiskit Training Series) */}
+                      {competition.slug === 'qiskit-fall-fest-its-2026' && stage.type === 'workshop' && (
+                        <div className="mt-4 pt-3.5 border-t border-border/60">
+                          <details open className="group rounded-xl border border-border bg-surface/60 overflow-hidden text-xs">
+                            <summary className="flex items-center justify-between p-3.5 cursor-pointer font-bold text-foreground bg-surface-hover/40 hover:bg-surface-hover/70 transition-colors select-none list-none">
+                              <span className="flex items-center gap-2">
+                                <BookOpen size={14} className="text-accent" />
+                                <span>Agenda Sesi Training Series (8 Sesi Terjadwal)</span>
+                              </span>
+                              <ChevronDown size={14} className="text-muted transition-transform duration-200 group-open:rotate-180" />
+                            </summary>
+                            <div className="p-3.5 pt-2 border-t border-border/40 space-y-2.5">
+                              <p className="text-[11px] text-muted leading-relaxed">
+                                Pelatihan ini merupakan <strong>rangkaian 8 sesi berkala daring/hybrid</strong> pada tanggal tertentu (bukan kelas harian nonstop). Peserta bebas mengatur kehadiran pada sesi berikut:
+                              </p>
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
+                                {QISKIT_WORKSHOP_SESSIONS.map((sess) => (
+                                  <div
+                                    key={sess.session}
+                                    className="p-2.5 rounded-lg border border-border/70 bg-background/80 flex flex-col justify-between gap-1.5"
+                                  >
+                                    <div>
+                                      <div className="flex items-center justify-between gap-2 mb-1">
+                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-accent/15 text-accent">
+                                          Sesi {sess.session}
+                                        </span>
+                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface border border-border text-muted">
+                                          {sess.format}
+                                        </span>
+                                      </div>
+                                      <h4 className="font-bold text-foreground text-xs leading-snug">
+                                        {sess.title}
+                                      </h4>
+                                      <p className="text-[11px] text-muted/90 mt-1 line-clamp-2">
+                                        {sess.topic}
+                                      </p>
+                                    </div>
+                                    <div className="pt-1.5 border-t border-border/30 flex items-center justify-between text-[10px] text-muted">
+                                      <span className="font-semibold text-accent">
+                                        {sess.dateStr} • {sess.timeStr}
+                                      </span>
+                                      <span className="truncate max-w-[130px] text-right" title={sess.speaker}>
+                                        {sess.speaker}
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </details>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

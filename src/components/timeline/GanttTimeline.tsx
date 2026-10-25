@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
-import { APP_TIME_ZONE } from '@/lib/utils/dates';
+import { APP_TIME_ZONE, formatDate, formatDateTime, formatIDR, daysUntil } from '@/lib/utils/dates';
 import {
   format,
   differenceInDays,
@@ -20,6 +20,11 @@ import {
   ChevronRight,
   Info,
   DollarSign,
+  ListOrdered,
+  Filter,
+  CheckCircle2,
+  Clock,
+  ArrowUpRight,
 } from 'lucide-react';
 import {
   CATEGORY_LABELS,
@@ -29,7 +34,11 @@ import {
   type Stage,
   type TimeConflict,
 } from '@/types';
-import { formatDate, formatIDR } from '@/lib/utils/dates';
+import {
+  computeGanttLanes,
+  isMilestoneStage,
+  getChronologicalAgenda,
+} from '@/lib/utils/gantt';
 import { JoinCompetitionModal } from '@/components/competitions/JoinCompetitionModal';
 
 interface GanttTimelineProps {
@@ -39,6 +48,8 @@ interface GanttTimelineProps {
 
 export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
   const [selectedCompForEdit, setSelectedCompForEdit] = useState<JoinedCompetition | null>(null);
+  const [viewMode, setViewMode] = useState<'gantt' | 'agenda'>('gantt');
+  const [filterActiveOnly, setFilterActiveOnly] = useState<boolean>(false);
   const [hoveredStage, setHoveredStage] = useState<{
     stage: Stage;
     compName: string;
@@ -59,9 +70,13 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
   const { timelineStart, timelineEnd, totalDays } = useMemo(() => {
     let minTime = Infinity;
     let maxTime = -Infinity;
+    const now = new Date();
 
     for (const j of competitions) {
       for (const s of j.stages) {
+        if (filterActiveOnly && new Date(s.end_date) < now) {
+          continue;
+        }
         const sTime = new Date(s.start_date).getTime();
         const eTime = new Date(s.end_date).getTime();
         if (sTime < minTime) minTime = sTime;
@@ -69,7 +84,7 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
       }
     }
 
-    const nowWibStr = formatInTimeZone(new Date(), APP_TIME_ZONE, 'yyyy-MM-dd');
+    const nowWibStr = formatInTimeZone(now, APP_TIME_ZONE, 'yyyy-MM-dd');
     const nowWib = fromZonedTime(`${nowWibStr}T00:00:00`, APP_TIME_ZONE);
 
     const startWib =
@@ -103,7 +118,7 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
       timelineEnd: endWib,
       totalDays: days,
     };
-  }, [competitions]);
+  }, [competitions, filterActiveOnly]);
 
   // Generate month headers along the timeline
   const months = useMemo(() => {
@@ -135,6 +150,14 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
     const pct = (diff / totalDays) * 100;
     return Math.max(0, Math.min(100, pct));
   }, [timelineStart, totalDays]);
+
+  // Agenda view items
+  const agendaItems = useMemo(() => {
+    const all = getChronologicalAgenda(competitions, conflictStageIds);
+    if (!filterActiveOnly) return all;
+    return all.filter((item) => item.status !== 'past');
+  }, [competitions, conflictStageIds, filterActiveOnly]);
+
   if (competitions.length === 0) {
     return null;
   }
@@ -144,197 +167,444 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
       {/* Timeline Card */}
       <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden [--gantt-label-w:10rem] sm:[--gantt-label-w:18rem]">
         {/* Top header bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border bg-surface-hover/40 px-6 py-4 gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-border bg-surface-hover/40 px-6 py-4 gap-4">
           <div>
-            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-              <Calendar size={18} className="text-accent" />
-              Gantt Timeline Tahapan
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                <Calendar size={18} className="text-accent" />
+                Linimasa & Agenda Tahapan
+              </h3>
+              {conflicts.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                  <AlertTriangle size={12} />
+                  {conflicts.length} Bentrok Jadwal
+                </span>
+              )}
+            </div>
             <p className="text-xs text-muted mt-0.5">
-              Visualisasi linier tahapan seluruh kompetisi yang Anda ikuti dengan batas waktu pengerjaan.
+              Visualisasi jadwal bebas tabrakan (zero-overlap lanes) dan urutan agenda seluruh kompetisi yang Anda ikuti.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 text-xs">
-            <span className="text-[11px] text-accent font-semibold sm:hidden flex items-center gap-1">
-              <span>👉 Geser horizontal untuk linimasa</span>
-            </span>
-            <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1.5 font-medium text-foreground">
-                <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse" />
-                Garis Merah: Hari Ini
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
+            {/* View Mode Toggle */}
+            <div className="flex items-center bg-background border border-border rounded-xl p-1 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setViewMode('gantt')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                  viewMode === 'gantt'
+                    ? 'bg-accent text-accent-foreground shadow-xs'
+                    : 'text-muted hover:text-foreground'
+                }`}
+              >
+                <Calendar size={13} />
+                <span>Linimasa Gantt</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('agenda')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                  viewMode === 'agenda'
+                    ? 'bg-accent text-accent-foreground shadow-xs'
+                    : 'text-muted hover:text-foreground'
+                }`}
+              >
+                <ListOrdered size={13} />
+                <span>Agenda Milestones</span>
+              </button>
+            </div>
+
+            {/* Filter Toggle */}
+            <button
+              type="button"
+              onClick={() => setFilterActiveOnly(!filterActiveOnly)}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border font-semibold transition-all ${
+                filterActiveOnly
+                  ? 'bg-accent/15 border-accent text-accent'
+                  : 'bg-background border-border text-muted hover:text-foreground'
+              }`}
+              title="Sembunyikan tahapan masa lalu yang sudah selesai"
+            >
+              <Filter size={13} />
+              <span>{filterActiveOnly ? 'Aktif & Mendatang' : 'Semua Tahap'}</span>
+            </button>
+
+            {/* Legend */}
+            <div className="hidden sm:flex items-center gap-3 pl-2 border-l border-border/70 text-[11px]">
+              <span className="flex items-center gap-1 font-medium text-foreground">
+                <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
+                Hari Ini
               </span>
-              <span className="flex items-center gap-1.5 font-medium text-amber-600 dark:text-amber-400">
-                <AlertTriangle size={13} />
-                Bentrok Jadwal
+              <span className="flex items-center gap-1 font-medium text-muted">
+                <span className="h-2 w-2 rotate-45 bg-accent rounded-[1px]" />
+                Milestone
               </span>
             </div>
           </div>
         </div>
 
-        {/* Scrollable Gantt Chart Container */}
-        <div className="overflow-x-auto touch-momentum">
-          <div className="min-w-[850px]">
-            {/* Header: Months Axis */}
-            <div className="flex border-b border-border bg-surface text-xs font-semibold text-muted">
-              {/* Left sticky column spacer */}
-              <div className="sticky left-0 z-20 w-[var(--gantt-label-w)] shrink-0 px-3 sm:px-4 py-3 border-r border-border bg-surface text-xs font-semibold text-muted shadow-sm">
-                Kompetisi & Batch
+        {/* View Mode 1: Gantt Chart */}
+        {viewMode === 'gantt' && (
+          <div className="overflow-x-auto touch-momentum">
+            <div className="min-w-[850px]">
+              {/* Header: Months Axis */}
+              <div className="flex border-b border-border bg-surface text-xs font-semibold text-muted">
+                {/* Left sticky column spacer */}
+                <div className="sticky left-0 z-20 w-[var(--gantt-label-w)] shrink-0 px-3 sm:px-4 py-3 border-r border-border bg-surface text-xs font-semibold text-muted shadow-sm">
+                  Kompetisi & Batch
+                </div>
+
+                {/* Time axis header */}
+                <div className="flex-1 relative flex">
+                  {months.map((m) => {
+                    const mStart = startOfMonth(m);
+                    const mEnd = endOfMonth(m);
+                    const left = getPositionPercent(mStart.toISOString());
+                    const right = getPositionPercent(mEnd.toISOString());
+                    const width = Math.max(right - left, 5);
+
+                    return (
+                      <div
+                        key={m.toISOString()}
+                        style={{ width: `${width}%` }}
+                        className="px-2 py-3 border-r border-border/40 text-center uppercase tracking-wider text-[11px] truncate text-foreground font-bold"
+                      >
+                        {format(m, 'MMM yyyy', { locale: idLocale })}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Time axis header */}
-              <div className="flex-1 relative flex">
-                {months.map((m) => {
-                  const mStart = startOfMonth(m);
-                  const mEnd = endOfMonth(m);
-                  const left = getPositionPercent(mStart.toISOString());
-                  const right = getPositionPercent(mEnd.toISOString());
-                  const width = Math.max(right - left, 5);
+              {/* Rows: Each Joined Competition */}
+              <div className="divide-y divide-border/60 relative">
+                {/* Vertical line for "Hari Ini" across all rows */}
+                {todayPercent >= 0 && todayPercent <= 100 && (
+                  <div
+                    style={{
+                      left: `calc(var(--gantt-label-w) + (${todayPercent}% * (100% - var(--gantt-label-w)) / 100))`,
+                    }}
+                    className="absolute top-0 bottom-0 w-0.5 bg-rose-500 z-10 pointer-events-none"
+                    title="Hari Ini (WIB)"
+                  >
+                    <span className="absolute -top-1 -left-1.5 h-3 w-3 rounded-full bg-rose-500 ring-2 ring-background" />
+                  </div>
+                )}
+
+                {competitions.map((item) => {
+                  const comp = item.competition;
+                  const regStage = item.registered_stage;
+                  const now = new Date();
+
+                  // Filter stages if active-only filter is on
+                  const displayStages = filterActiveOnly
+                    ? item.stages.filter((s) => new Date(s.end_date) >= now)
+                    : item.stages;
+
+                  // Greedy lane packing for zero collision with 12h visual proximity buffer
+                  const { stagedItems, laneCount } = computeGanttLanes(displayStages, {
+                    bufferMs: 12 * 3600 * 1000,
+                  });
+                  const trackHeight = Math.max(laneCount * 36 + 16, 68);
 
                   return (
-                    <div
-                      key={m.toISOString()}
-                      style={{ width: `${width}%` }}
-                      className="px-2 py-3 border-r border-border/40 text-center uppercase tracking-wider text-[11px] truncate text-foreground font-bold"
-                    >
-                      {format(m, 'MMM yyyy', { locale: idLocale })}
+                    <div key={comp.id} className="flex hover:bg-surface-hover/20 transition-colors group">
+                      {/* Left Info Column */}
+                      <div
+                        style={{ minHeight: `${trackHeight}px` }}
+                        className="sticky left-0 z-20 w-[var(--gantt-label-w)] shrink-0 p-3 sm:p-4 border-r border-border bg-surface flex flex-col justify-between shadow-sm"
+                      >
+                        <div>
+                          <div className="flex items-center gap-1.5 mb-1 flex-wrap">
+                            <span className="rounded-md bg-surface border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted">
+                              {CATEGORY_LABELS[comp.category]}
+                            </span>
+                            {regStage && (
+                              <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-[10px] font-bold text-accent truncate max-w-[140px]">
+                                {regStage.name}
+                              </span>
+                            )}
+                          </div>
+
+                          <Link
+                            href={`/competitions/${comp.slug}`}
+                            className="font-bold text-xs text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug"
+                          >
+                            {comp.name}
+                          </Link>
+
+                          {item.user_competition.fee_paid_idr !== null && (
+                            <p className="text-[11px] text-muted mt-1 flex items-center gap-1">
+                              <DollarSign size={11} className="text-accent" />
+                              Biaya: {formatIDR(item.user_competition.fee_paid_idr)}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="mt-2 pt-2 border-t border-border/40 flex items-center justify-between text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCompForEdit(item)}
+                            className="text-accent hover:underline font-semibold"
+                          >
+                            Kelola
+                          </button>
+                          <Link
+                            href={`/competitions/${comp.slug}`}
+                            className="text-muted hover:text-foreground flex items-center gap-0.5 font-medium"
+                          >
+                            Detail <ChevronRight size={11} />
+                          </Link>
+                        </div>
+                      </div>
+
+                      {/* Right Timeline Track */}
+                      <div
+                        style={{ minHeight: `${trackHeight}px`, height: `${trackHeight}px` }}
+                        className="flex-1 relative p-2"
+                      >
+                        {/* Grid background markers */}
+                        <div className="absolute inset-0 grid grid-cols-6 divide-x divide-border/20 pointer-events-none" />
+
+                        {/* Stage Bars / Milestones */}
+                        <div className="relative w-full h-full">
+                          {stagedItems.length === 0 ? (
+                            <div className="h-full flex items-center justify-center text-xs text-muted/70 italic">
+                              Semua tahapan kompetisi ini telah selesai
+                            </div>
+                          ) : (
+                            stagedItems.map((stage) => {
+                              const startPct = getPositionPercent(stage.start_date);
+                              const endPct = getPositionPercent(stage.end_date);
+                              const widthPct = Math.max(endPct - startPct, 2.5);
+                              const colors =
+                                STAGE_TYPE_COLORS[stage.type] || STAGE_TYPE_COLORS.registration;
+                              const hasConflict = conflictStageIds.has(stage.id);
+                              const isMilestone = isMilestoneStage(stage);
+                              const topPos = stage.laneIndex * 36 + 8;
+
+                              return (
+                                <div
+                                  key={stage.id}
+                                  style={{
+                                    left: `${startPct}%`,
+                                    width: isMilestone ? `${Math.max(widthPct, 3.5)}%` : `${widthPct}%`,
+                                    minWidth: isMilestone ? '90px' : '50px',
+                                    top: `${topPos}px`,
+                                  }}
+                                  onMouseEnter={() =>
+                                    setHoveredStage({
+                                      stage,
+                                      compName: comp.name,
+                                      hasConflict,
+                                    })
+                                  }
+                                  onMouseLeave={() => setHoveredStage(null)}
+                                  className={`group/bar absolute h-7 rounded-lg px-2 flex items-center gap-1.5 cursor-pointer transition-all hover:scale-[1.02] hover:z-30 shadow-xs border select-none ${
+                                    hasConflict
+                                      ? 'bg-amber-500/25 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/40 animate-pulse'
+                                      : isMilestone
+                                      ? 'bg-surface border-border text-foreground font-semibold hover:border-accent hover:shadow-sm'
+                                      : stage.is_attendance_required
+                                      ? `${colors.bg} ${colors.border} ${colors.text} font-bold ring-1 ring-rose-500/30`
+                                      : `${colors.bg} ${colors.border} ${colors.text}`
+                                  }`}
+                                >
+                                  {/* Marker icon */}
+                                  {isMilestone ? (
+                                    <span className="h-2 w-2 rotate-45 bg-accent rounded-[1px] shrink-0" />
+                                  ) : (
+                                    <span
+                                      className={`h-2 w-2 rounded-full shrink-0 ${
+                                        hasConflict ? 'bg-amber-500' : colors.dot
+                                      }`}
+                                    />
+                                  )}
+
+                                  <span className="text-[11px] truncate font-medium">
+                                    {stage.name}
+                                  </span>
+
+                                  {hasConflict && (
+                                    <AlertTriangle
+                                      size={12}
+                                      className="text-amber-600 dark:text-amber-400 shrink-0 ml-auto"
+                                    />
+                                  )}
+
+                                  {/* Floating Tooltip Anchor on Bar */}
+                                  <div className="hidden group-hover/bar:flex absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex-col rounded-xl border border-border bg-popover text-popover-foreground p-3 shadow-xl text-xs w-64 text-left">
+                                    <div className="flex items-center justify-between gap-1 mb-1">
+                                      <span className="font-bold text-foreground text-xs truncate">
+                                        {stage.name}
+                                      </span>
+                                      <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-surface border border-border text-muted shrink-0">
+                                        {STAGE_TYPE_LABELS[stage.type]}
+                                      </span>
+                                    </div>
+                                    <p className="text-[11px] text-muted mb-1.5 truncate">
+                                      {comp.name}
+                                    </p>
+                                    <div className="space-y-0.5 text-[11px] text-muted border-t border-border/50 pt-1.5">
+                                      <div>
+                                        <span className="text-foreground font-medium">Mulai:</span> {formatDateTime(stage.start_date)}
+                                      </div>
+                                      <div>
+                                        <span className="text-foreground font-medium">Batas:</span> {formatDateTime(stage.end_date)}
+                                      </div>
+                                      {stage.is_attendance_required && (
+                                        <div className="text-rose-500 font-semibold mt-1">⚠️ Wajib Hadir</div>
+                                      )}
+                                      {stage.price_note && (
+                                        <div className="text-[10px] text-accent mt-1 italic leading-tight">{stage.price_note}</div>
+                                      )}
+                                      {hasConflict && (
+                                        <div className="text-amber-500 font-bold mt-1">⚠️ Bentrok dengan jadwal kompetisi lain!</div>
+                                      )}
+                                    </div>
+                                    <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-px border-4 border-transparent border-t-border" />
+                                  </div>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
                     </div>
                   );
                 })}
               </div>
             </div>
+          </div>
+        )}
 
-            {/* Rows: Each Joined Competition */}
-            <div className="divide-y divide-border/60 relative">
-              {/* Vertical line for "Hari Ini" across all rows */}
-              {todayPercent >= 0 && todayPercent <= 100 && (
-                <div
-                  style={{
-                    left: `calc(var(--gantt-label-w) + (${todayPercent}% * (100% - var(--gantt-label-w)) / 100))`,
-                  }}
-                  className="absolute top-0 bottom-0 w-0.5 bg-rose-500 z-10 pointer-events-none"
-                  title="Hari Ini (WIB)"
-                >
-                  <span className="absolute -top-1 -left-1.5 h-3 w-3 rounded-full bg-rose-500 ring-2 ring-background" />
-                </div>
-              )}
-
-              {competitions.map((item) => {
-                const comp = item.competition;
-                const regStage = item.registered_stage;
+        {/* View Mode 2: Agenda Milestones (Chronological Feed) */}
+        {viewMode === 'agenda' && (
+          <div className="p-4 sm:p-6 divide-y divide-border/60">
+            {agendaItems.length === 0 ? (
+              <div className="text-center py-10 text-muted text-xs">
+                Tidak ada agenda yang sesuai dengan filter yang dipilih.
+              </div>
+            ) : (
+              agendaItems.map((item) => {
+                const colors = STAGE_TYPE_COLORS[item.stage.type] || STAGE_TYPE_COLORS.registration;
+                const days = daysUntil(item.stage.end_date);
+                const isMilestone = isMilestoneStage(item.stage);
 
                 return (
-                  <div key={comp.id} className="flex hover:bg-surface-hover/20 transition-colors group">
-                    {/* Left Info Column */}
-                    <div className="sticky left-0 z-20 w-[var(--gantt-label-w)] shrink-0 p-3 sm:p-4 border-r border-border bg-surface flex flex-col justify-between shadow-sm">
-                      <div>
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className="rounded-md bg-surface border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted">
-                            {CATEGORY_LABELS[comp.category]}
+                  <div
+                    key={`${item.competition.id}-${item.stage.id}`}
+                    className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-3 group hover:bg-surface-hover/20 px-3 rounded-xl transition-colors"
+                  >
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      {/* Status / Countdown Indicator */}
+                      <div className="shrink-0 w-24 pt-0.5">
+                        {item.status === 'active' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            Aktif Sekarang
                           </span>
-                          {regStage && (
-                            <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-[10px] font-bold text-accent truncate">
-                              {regStage.name}
+                        ) : item.status === 'upcoming' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold bg-accent/15 text-accent border border-accent/25">
+                            <Clock size={11} />
+                            {days === 0 ? 'Hari Ini' : days === 1 ? 'Besok' : `${days} hari lagi`}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium bg-surface border border-border text-muted">
+                            <CheckCircle2 size={11} />
+                            Selesai
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Stage & Competition Details */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <h4 className="font-bold text-sm text-foreground group-hover:text-accent transition-colors">
+                            {item.stage.name}
+                          </h4>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-surface border border-border text-muted">
+                            {STAGE_TYPE_LABELS[item.stage.type]}
+                          </span>
+                          {isMilestone && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent/10 text-accent border border-accent/20">
+                              Milestone
+                            </span>
+                          )}
+                          {item.stage.is_attendance_required && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-500 border border-rose-500/25">
+                              Wajib Hadir
+                            </span>
+                          )}
+                          {item.hasConflict && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                              <AlertTriangle size={11} />
+                              Bentrok
                             </span>
                           )}
                         </div>
 
-                        <Link
-                          href={`/competitions/${comp.slug}`}
-                          className="font-bold text-xs text-foreground group-hover:text-accent transition-colors line-clamp-1"
-                        >
-                          {comp.name}
-                        </Link>
+                        {/* Competition origin */}
+                        <div className="flex items-center gap-2 text-xs text-muted mb-2">
+                          <Link
+                            href={`/competitions/${item.competition.slug}`}
+                            className="font-medium text-muted hover:text-foreground hover:underline flex items-center gap-1"
+                          >
+                            <span>{item.competition.name}</span>
+                            <ArrowUpRight size={11} />
+                          </Link>
+                          <span>•</span>
+                          <span>{CATEGORY_LABELS[item.competition.category]}</span>
+                        </div>
 
-                        {item.user_competition.fee_paid_idr !== null && (
-                          <p className="text-[11px] text-muted mt-0.5 flex items-center gap-1">
-                            <DollarSign size={11} className="text-accent" />
-                            Biaya: {formatIDR(item.user_competition.fee_paid_idr)}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="mt-2 pt-2 border-t border-border/40 flex items-center justify-between text-[11px]">
-                        <button
-                          onClick={() => setSelectedCompForEdit(item)}
-                          className="text-accent hover:underline font-medium"
-                        >
-                          Kelola / Edit
-                        </button>
-                        <Link
-                          href={`/competitions/${comp.slug}`}
-                          className="text-muted hover:text-foreground flex items-center gap-0.5"
-                        >
-                          Detail <ChevronRight size={11} />
-                        </Link>
+                        {/* Schedule & Notes */}
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+                          <div className="flex items-center gap-1">
+                            <span className="text-muted/70">Mulai:</span>
+                            <span className="font-medium text-foreground">{formatDateTime(item.stage.start_date)}</span>
+                          </div>
+                          <span>—</span>
+                          <div className="flex items-center gap-1">
+                            <span className="text-muted/70">Deadline:</span>
+                            <span className="font-medium text-foreground">{formatDateTime(item.stage.end_date)}</span>
+                          </div>
+                          {item.stage.price_note && (
+                            <p className="text-[11px] text-accent/90 italic basis-full mt-0.5">
+                              Catatan: {item.stage.price_note}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </div>
 
-                    {/* Right Timeline Track */}
-                    <div className="flex-1 relative p-3 flex flex-col justify-center min-h-[80px]">
-                      {/* Grid background markers */}
-                      <div className="absolute inset-0 grid grid-cols-6 divide-x divide-border/20 pointer-events-none" />
-
-                      {/* Stage Bars */}
-                      <div className="relative h-10 w-full flex items-center">
-                        {item.stages.map((stage) => {
-                          const startPct = getPositionPercent(stage.start_date);
-                          const endPct = getPositionPercent(stage.end_date);
-                          const widthPct = Math.max(endPct - startPct, 2.5);
-                          const colors =
-                            STAGE_TYPE_COLORS[stage.type] || STAGE_TYPE_COLORS.registration;
-                          const hasConflict = conflictStageIds.has(stage.id);
-
-                          return (
-                            <div
-                              key={stage.id}
-                              style={{
-                                left: `${startPct}%`,
-                                width: `${widthPct}%`,
-                              }}
-                              onMouseEnter={() =>
-                                setHoveredStage({
-                                  stage,
-                                  compName: comp.name,
-                                  hasConflict,
-                                })
-                              }
-                              onMouseLeave={() => setHoveredStage(null)}
-                              className={`absolute h-7 rounded-lg px-2 flex items-center gap-1.5 cursor-pointer transition-all hover:scale-[1.03] hover:z-20 shadow-xs border ${
-                                hasConflict
-                                  ? 'bg-amber-500/25 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/40 animate-pulse'
-                                  : stage.is_attendance_required
-                                  ? `${colors.bg} ${colors.border} ${colors.text} font-bold`
-                                  : `${colors.bg} ${colors.border} ${colors.text} opacity-85`
-                              }`}
-                            >
-                              <span
-                                className={`h-2 w-2 rounded-full shrink-0 ${
-                                  hasConflict ? 'bg-amber-500' : colors.dot
-                                }`}
-                              />
-                              <span className="text-[11px] truncate font-medium">
-                                {stage.name}
-                              </span>
-                              {hasConflict && (
-                                <AlertTriangle
-                                  size={13}
-                                  className="text-amber-600 dark:text-amber-400 shrink-0 ml-auto"
-                                />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
+                    {/* Action buttons */}
+                    <div className="flex items-center gap-2 self-end md:self-center shrink-0">
+                      <Link
+                        href={`/competitions/${item.competition.slug}`}
+                        className="px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-muted hover:text-foreground hover:bg-surface transition-colors"
+                      >
+                        Buka Lomba
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const full = competitions.find((c) => c.competition.id === item.competition.id);
+                          if (full) setSelectedCompForEdit(full);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-surface-hover hover:bg-surface-hover/80 text-xs font-semibold text-accent transition-colors"
+                      >
+                        Kelola
+                      </button>
                     </div>
                   </div>
                 );
-              })}
-            </div>
+              })
+            )}
           </div>
-        </div>
+        )}
 
-        {/* Hovered Stage Tooltip / Inspector */}
+        {/* Hovered Stage Inspector Footer */}
         <div className="border-t border-border bg-surface-hover/60 px-6 py-2.5 text-xs flex items-center justify-between text-muted">
           {hoveredStage ? (
             <div className="flex items-center gap-4 flex-wrap">
@@ -359,7 +629,7 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
           ) : (
             <div className="flex items-center gap-1.5 italic text-muted/80">
               <Info size={13} />
-              Arahkan kursor pada baris tahapan untuk melihat rincian tanggal dan status.
+              Arahkan kursor pada balok tahapan untuk melihat rincian tanggal, status kehadiran, dan bentrok.
             </div>
           )}
         </div>
