@@ -44,6 +44,7 @@ import {
 import { CalendarEventModal } from './CalendarEventModal';
 import { CalendarLegend } from './CalendarLegend';
 import { formatDateRange, daysUntil } from '@/lib/utils/dates';
+import { computeWeekTracks } from '@/lib/utils/calendar';
 
 interface CalendarClientProps {
   initialCompetitions: CompetitionWithStages[];
@@ -186,12 +187,62 @@ export function CalendarClient({
     return formatInTimeZone(day, APP_TIME_ZONE, 'yyyy-MM-dd') === todayWibStr;
   };
 
-  const getEventsForDay = (day: Date) => {
+  // Group monthDays into 7-day week chunks
+  const monthWeeks = useMemo(() => {
+    const weeks: Date[][] = [];
+    for (let i = 0; i < monthDays.length; i += 7) {
+      weeks.push(monthDays.slice(i, i + 7));
+    }
+    return weeks;
+  }, [monthDays]);
+
+  // Compute collision-free tracks for each week row in Month view
+  const monthWeekTracks = useMemo(() => {
+    return monthWeeks.map((week) => computeWeekTracks(week, filteredEvents));
+  }, [monthWeeks, filteredEvents]);
+
+  // Split events for Week view: multi-day vs single-day
+  const { weekMultiDayEvents, weekSingleDayEvents } = useMemo(() => {
+    if (weekDays.length === 0) {
+      return { weekMultiDayEvents: [], weekSingleDayEvents: [] };
+    }
+    const dStart0Str = formatInTimeZone(weekDays[0], APP_TIME_ZONE, 'yyyy-MM-dd');
+    const dEnd6Str = formatInTimeZone(weekDays[weekDays.length - 1], APP_TIME_ZONE, 'yyyy-MM-dd');
+    const weekStartTime = fromZonedTime(`${dStart0Str}T00:00:00.000`, APP_TIME_ZONE).getTime();
+    const weekEndTime = fromZonedTime(`${dEnd6Str}T23:59:59.999`, APP_TIME_ZONE).getTime();
+
+    const multi: CalendarEvent[] = [];
+    const single: CalendarEvent[] = [];
+
+    for (const event of filteredEvents) {
+      const eStart = new Date(event.startDate).getTime();
+      const eEnd = new Date(event.endDate).getTime();
+      if (isNaN(eStart) || isNaN(eEnd)) continue;
+      if (eStart > weekEndTime || eEnd < weekStartTime) continue;
+
+      const startDayStr = formatInTimeZone(new Date(eStart), APP_TIME_ZONE, 'yyyy-MM-dd');
+      const endDayStr = formatInTimeZone(new Date(eEnd), APP_TIME_ZONE, 'yyyy-MM-dd');
+
+      if (eStart < weekStartTime || eEnd > weekEndTime || startDayStr !== endDayStr) {
+        multi.push(event);
+      } else {
+        single.push(event);
+      }
+    }
+
+    return { weekMultiDayEvents: multi, weekSingleDayEvents: single };
+  }, [weekDays, filteredEvents]);
+
+  const weekMultiDayTracks = useMemo(() => {
+    return computeWeekTracks(weekDays, weekMultiDayEvents);
+  }, [weekDays, weekMultiDayEvents]);
+
+  const getSingleDayEventsForDay = (day: Date) => {
     const dayStr = formatInTimeZone(day, APP_TIME_ZONE, 'yyyy-MM-dd');
     const dayStart = fromZonedTime(`${dayStr}T00:00:00.000`, APP_TIME_ZONE).getTime();
     const dayEnd = fromZonedTime(`${dayStr}T23:59:59.999`, APP_TIME_ZONE).getTime();
 
-    return filteredEvents.filter((event) => {
+    return weekSingleDayEvents.filter((event) => {
       const eStart = new Date(event.startDate).getTime();
       const eEnd = new Date(event.endDate).getTime();
       return eStart <= dayEnd && eEnd >= dayStart;
@@ -405,100 +456,158 @@ export function CalendarClient({
       {/* ========================================================================= */}
       {/* VIEW: MONTH GRID (CTFtime style) */}
       {/* ========================================================================= */}
+      {/* VIEW: MONTH GRID (Continuous Spanning Multi-Day Bars) */}
+      {/* ========================================================================= */}
       {viewMode === 'month' && (
         <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
-          {/* Weekday headers */}
-          <div className="grid grid-cols-7 border-b border-border bg-surface-hover/60 text-center text-xs font-semibold text-muted">
-            {weekDayNames.map((name, i) => (
-              <div
-                key={name}
-                className={`py-2.5 ${i >= 5 ? 'text-accent dark:text-accent font-bold' : ''}`}
-              >
-                {name}
+          <div className="overflow-x-auto">
+            <div className="min-w-[640px] sm:min-w-0">
+              {/* Weekday headers */}
+              <div className="grid grid-cols-7 border-b border-border bg-surface-hover/60 text-center text-xs font-semibold text-muted">
+                {weekDayNames.map((name, i) => (
+                  <div
+                    key={name}
+                    className={`py-2.5 ${i >= 5 ? 'text-accent dark:text-accent font-bold' : ''}`}
+                  >
+                    {name}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
 
-          {/* Calendar Day Cells */}
-          <div className="grid grid-cols-7 divide-x divide-y divide-border/60">
-            {monthDays.map((day) => {
-              const dayEvents = getEventsForDay(day);
-              const inCurrentMonth = isSameMonth(day, currentDate);
-              const isCurrentDay = isTodayWib(day);
+              {/* Week rows */}
+              <div className="divide-y divide-border/60">
+                {monthWeeks.map((week, weekIdx) => {
+                  const { assigned, trackCount } = monthWeekTracks[weekIdx];
 
-              return (
-                <div
-                  key={day.toISOString()}
-                  className={`min-h-[105px] sm:min-h-[125px] p-1.5 transition-colors flex flex-col justify-between ${
-                    !inCurrentMonth
-                      ? 'bg-surface-hover/20 text-muted/40'
-                      : isCurrentDay
-                      ? 'bg-accent/5 dark:bg-accent/10'
-                      : 'bg-surface text-foreground'
-                  }`}
-                >
-                  {/* Day header: Number + Today indicator */}
-                  <div className="flex items-center justify-between mb-1">
-                    <span
-                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                        isCurrentDay
-                          ? 'bg-accent text-accent-foreground font-bold shadow-xs'
-                          : inCurrentMonth
-                          ? 'text-foreground'
-                          : 'text-muted/50'
-                      }`}
+                  return (
+                    <div
+                      key={`week-row-${week[0].toISOString()}`}
+                      className="relative border-b border-border/60 last:border-b-0 min-h-[96px] sm:min-h-[110px]"
                     >
-                      {format(day, 'd')}
-                    </span>
-
-                    {dayEvents.length > 0 && (
-                      <span className="text-[10px] font-bold text-muted/70 sm:hidden">
-                        {dayEvents.length}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Day events stack */}
-                  <div className="flex-1 space-y-1 overflow-hidden">
-                    {dayEvents.slice(0, 3).map((event) => {
-                      const colors =
-                        STAGE_TYPE_COLORS[event.stageType] || STAGE_TYPE_COLORS.registration;
-
-                      return (
-                        <button
-                          key={event.id}
-                          onClick={() => setSelectedEvent(event)}
-                          title={`${event.competitionName} — ${event.stageName}`}
-                          className={`w-full text-left rounded-md px-1.5 py-1 text-[11px] leading-tight truncate flex items-center gap-1.5 transition-transform hover:scale-[1.02] border ${colors.bg} ${colors.text} ${colors.border}`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${colors.dot}`}
-                          />
-                          <span className="truncate font-medium">
-                            {event.competitionName}
-                          </span>
-                          {event.isAttendanceRequired && (
-                            <AlertCircle
-                              size={11}
-                              className="text-amber-500 shrink-0 ml-auto"
+                      {/* Background column cells and borders */}
+                      <div className="absolute inset-0 grid grid-cols-7 divide-x divide-border/60 pointer-events-none">
+                        {week.map((day) => {
+                          const inCurrentMonth = isSameMonth(day, currentDate);
+                          const isCurrentDay = isTodayWib(day);
+                          return (
+                            <div
+                              key={day.toISOString()}
+                              className={`h-full ${
+                                !inCurrentMonth
+                                  ? 'bg-surface-hover/20'
+                                  : isCurrentDay
+                                  ? 'bg-accent/5 dark:bg-accent/10'
+                                  : 'bg-surface'
+                              }`}
                             />
-                          )}
-                        </button>
-                      );
-                    })}
+                          );
+                        })}
+                      </div>
 
-                    {dayEvents.length > 3 && (
-                      <button
-                        onClick={() => setSelectedEvent(dayEvents[3])}
-                        className="w-full text-left px-1.5 py-0.5 text-[10px] font-semibold text-accent hover:underline"
+                      {/* Day numbers row */}
+                      <div className="relative grid grid-cols-7 pointer-events-none px-1 pt-1.5 pb-1">
+                        {week.map((day) => {
+                          const inCurrentMonth = isSameMonth(day, currentDate);
+                          const isCurrentDay = isTodayWib(day);
+
+                          return (
+                            <div
+                              key={day.toISOString()}
+                              className="flex items-center justify-between px-1"
+                            >
+                              <span
+                                className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                                  isCurrentDay
+                                    ? 'bg-accent text-accent-foreground font-bold shadow-xs'
+                                    : inCurrentMonth
+                                    ? 'text-foreground'
+                                    : 'text-muted/40'
+                                }`}
+                              >
+                                {format(day, 'd')}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Multi-day and single-day event bars grid */}
+                      <div
+                        className="relative grid grid-cols-7 gap-y-1 px-0.5 pb-2"
+                        style={{
+                          gridTemplateRows: `repeat(${Math.max(1, trackCount)}, minmax(24px, auto))`,
+                        }}
                       >
-                        +{dayEvents.length - 3} lainnya...
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                        {assigned.map((item) => {
+                          const colors =
+                            STAGE_TYPE_COLORS[item.event.stageType] ||
+                            STAGE_TYPE_COLORS.registration;
+
+                          return (
+                            <button
+                              key={`${item.event.id}-${weekIdx}-${item.trackIdx}`}
+                              type="button"
+                              onClick={() => setSelectedEvent(item.event)}
+                              title={`${item.event.competitionName} — ${item.event.stageName} (${formatDateRange(item.event.startDate, item.event.endDate)})`}
+                              style={{
+                                gridColumn: `${item.startCol + 1} / ${item.endCol + 2}`,
+                                 gridRow: item.trackIdx + 1,
+                              }}
+                              className={`group flex items-center gap-1.5 h-6 text-xs text-left transition-all hover:brightness-95 dark:hover:brightness-110 border shadow-2xs z-10 select-none overflow-hidden ${colors.bg} ${colors.text} ${colors.border} ${
+                                item.continuesPrior
+                                  ? 'rounded-l-none border-l-0 ml-0 pl-1'
+                                  : 'rounded-l-md ml-1 pl-2'
+                              } ${
+                                item.continuesNext
+                                  ? 'rounded-r-none border-r-0 mr-0 pr-1'
+                                  : 'rounded-r-md mr-1 pr-2'
+                              }`}
+                            >
+                              {item.continuesPrior ? (
+                                <ChevronLeft
+                                  size={10}
+                                  className="shrink-0 -ml-0.5 opacity-70 group-hover:opacity-100"
+                                />
+                              ) : (
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full shrink-0 ${colors.dot}`}
+                                />
+                              )}
+
+                              <span className="truncate font-semibold leading-tight text-[11px] sm:text-xs">
+                                {item.event.competitionName}
+                              </span>
+
+                              {item.span >= 2 && (
+                                <span className="truncate opacity-80 text-[10px] sm:text-[11px] font-normal hidden sm:inline">
+                                  — {item.event.stageName}
+                                </span>
+                              )}
+
+                              {item.event.isAttendanceRequired && (
+                                <AlertCircle
+                                  size={11}
+                                  className="text-amber-500 shrink-0 ml-auto"
+                                />
+                              )}
+
+                              {item.continuesNext && (
+                                <ChevronRight
+                                  size={10}
+                                  className={`shrink-0 -mr-0.5 opacity-70 group-hover:opacity-100 ${
+                                    item.event.isAttendanceRequired ? '' : 'ml-auto'
+                                  }`}
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -508,86 +617,173 @@ export function CalendarClient({
       {/* ========================================================================= */}
       {viewMode === 'week' && (
         <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
-          {/* Header */}
-          <div className="grid grid-cols-7 border-b border-border bg-surface-hover/60 text-center divide-x divide-border">
-            {weekDays.map((day) => {
-              const isCurrent = isTodayWib(day);
-              return (
-                <div
-                  key={day.toISOString()}
-                  className={`py-3 px-1 ${
-                    isCurrent ? 'bg-accent/10 text-accent font-bold' : 'text-foreground'
-                  }`}
-                >
-                  <p className="text-xs uppercase text-muted font-semibold">
-                    {format(day, 'EEE', { locale: idLocale })}
-                  </p>
-                  <p
-                    className={`mt-1 text-base font-bold inline-flex h-7 w-7 items-center justify-center rounded-full ${
-                      isCurrent ? 'bg-accent text-accent-foreground' : ''
-                    }`}
-                  >
-                    {format(day, 'd')}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Week Content Columns */}
-          <div className="grid grid-cols-7 divide-x divide-border min-h-[420px]">
-            {weekDays.map((day) => {
-              const dayEvents = getEventsForDay(day);
-              const isCurrent = isTodayWib(day);
-
-              return (
-                <div
-                  key={day.toISOString()}
-                  className={`p-2 space-y-2 ${
-                    isCurrent ? 'bg-accent/5 dark:bg-accent/10' : 'bg-surface'
-                  }`}
-                >
-                  {dayEvents.length === 0 ? (
-                    <div className="h-full flex items-center justify-center text-muted/30 text-[11px] italic">
-                      Kosong
+          <div className="overflow-x-auto">
+            <div className="min-w-[640px] sm:min-w-0">
+              {/* Header */}
+              <div className="grid grid-cols-7 border-b border-border bg-surface-hover/60 text-center divide-x divide-border/60">
+                {weekDays.map((day) => {
+                  const isCurrent = isTodayWib(day);
+                  return (
+                    <div
+                      key={day.toISOString()}
+                      className={`py-3 px-1 ${
+                        isCurrent ? 'bg-accent/10 text-accent font-bold' : 'text-foreground'
+                      }`}
+                    >
+                      <p className="text-xs uppercase text-muted font-semibold">
+                        {format(day, 'EEE', { locale: idLocale })}
+                      </p>
+                      <p
+                        className={`mt-1 text-base font-bold inline-flex h-7 w-7 items-center justify-center rounded-full ${
+                          isCurrent ? 'bg-accent text-accent-foreground' : ''
+                        }`}
+                      >
+                        {format(day, 'd')}
+                      </p>
                     </div>
-                  ) : (
-                    dayEvents.map((event) => {
+                  );
+                })}
+              </div>
+
+              {/* Top Multi-Day Banner Section */}
+              {weekMultiDayTracks.assigned.length > 0 && (
+                <div className="border-b border-border/60 bg-surface-hover/10 p-2">
+                  <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5 px-1 flex items-center justify-between">
+                    <span>Tahap Berlangsung (Multi-Hari)</span>
+                    <span className="font-medium lowercase">
+                      {weekMultiDayTracks.assigned.length} tahap
+                    </span>
+                  </div>
+                  <div
+                    className="grid grid-cols-7 gap-y-1 relative"
+                    style={{
+                      gridTemplateRows: `repeat(${Math.max(1, weekMultiDayTracks.trackCount)}, minmax(24px, auto))`,
+                    }}
+                  >
+                    {weekMultiDayTracks.assigned.map((item) => {
                       const colors =
-                        STAGE_TYPE_COLORS[event.stageType] || STAGE_TYPE_COLORS.registration;
+                        STAGE_TYPE_COLORS[item.event.stageType] ||
+                        STAGE_TYPE_COLORS.registration;
 
                       return (
                         <button
-                          key={event.id}
-                          onClick={() => setSelectedEvent(event)}
-                          className={`w-full text-left rounded-xl p-2.5 text-xs transition-all hover:shadow-md border ${colors.bg} ${colors.border}`}
+                          key={`week-bar-${item.event.id}-${item.trackIdx}`}
+                          type="button"
+                          onClick={() => setSelectedEvent(item.event)}
+                          title={`${item.event.competitionName} — ${item.event.stageName} (${formatDateRange(item.event.startDate, item.event.endDate)})`}
+                          style={{
+                            gridColumn: `${item.startCol + 1} / ${item.endCol + 2}`,
+                            gridRow: item.trackIdx + 1,
+                          }}
+                          className={`group flex items-center gap-1.5 h-6 text-xs text-left transition-all hover:brightness-95 dark:hover:brightness-110 border shadow-2xs z-10 select-none overflow-hidden ${colors.bg} ${colors.text} ${colors.border} ${
+                            item.continuesPrior
+                              ? 'rounded-l-none border-l-0 ml-0 pl-1'
+                              : 'rounded-l-md ml-1 pl-2'
+                          } ${
+                            item.continuesNext
+                              ? 'rounded-r-none border-r-0 mr-0 pr-1'
+                              : 'rounded-r-md mr-1 pr-2'
+                          }`}
                         >
-                          <div className="flex items-center justify-between gap-1 mb-1">
+                          {item.continuesPrior ? (
+                            <ChevronLeft
+                              size={10}
+                              className="shrink-0 -ml-0.5 opacity-70 group-hover:opacity-100"
+                            />
+                          ) : (
                             <span
-                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${colors.pill}`}
-                            >
-                              {STAGE_TYPE_LABELS[event.stageType]}
-                            </span>
-                            {event.isAttendanceRequired && (
-                              <span title="Wajib hadir">
-                                <AlertCircle size={12} className="text-amber-500" />
-                              </span>
-                            )}
-                          </div>
+                              className={`h-1.5 w-1.5 rounded-full shrink-0 ${colors.dot}`}
+                            />
+                          )}
 
-                          <h4 className="font-bold text-foreground text-xs leading-snug line-clamp-2">
-                            {event.competitionName}
-                          </h4>
-                          <p className="text-muted text-[11px] mt-1 line-clamp-1">
-                            {event.stageName}
-                          </p>
+                          <span className="truncate font-semibold leading-tight text-[11px] sm:text-xs">
+                            {item.event.competitionName}
+                          </span>
+
+                          <span className="truncate opacity-80 text-[10px] sm:text-[11px] font-normal hidden sm:inline">
+                            — {item.event.stageName}
+                          </span>
+
+                          {item.event.isAttendanceRequired && (
+                            <AlertCircle
+                              size={11}
+                              className="text-amber-500 shrink-0 ml-auto"
+                            />
+                          )}
+
+                          {item.continuesNext && (
+                            <ChevronRight
+                              size={10}
+                              className={`shrink-0 -mr-0.5 opacity-70 group-hover:opacity-100 ${
+                                item.event.isAttendanceRequired ? '' : 'ml-auto'
+                              }`}
+                            />
+                          )}
                         </button>
                       );
-                    })
-                  )}
+                    })}
+                  </div>
                 </div>
-              );
-            })}
+              )}
+
+              {/* Bottom Daily Schedule Columns */}
+              <div className="grid grid-cols-7 divide-x divide-border/60 min-h-[360px]">
+                {weekDays.map((day) => {
+                  const singleEvents = getSingleDayEventsForDay(day);
+                  const isCurrent = isTodayWib(day);
+
+                  return (
+                    <div
+                      key={day.toISOString()}
+                      className={`p-2 space-y-2 ${
+                        isCurrent ? 'bg-accent/5 dark:bg-accent/10' : 'bg-surface'
+                      }`}
+                    >
+                      {singleEvents.length === 0 ? (
+                        <div className="h-full min-h-[100px] flex items-center justify-center text-muted/30 text-[11px] italic text-center p-1">
+                          Tidak ada agenda harian
+                        </div>
+                      ) : (
+                        singleEvents.map((event) => {
+                          const colors =
+                            STAGE_TYPE_COLORS[event.stageType] ||
+                            STAGE_TYPE_COLORS.registration;
+
+                          return (
+                            <button
+                              key={event.id}
+                              type="button"
+                              onClick={() => setSelectedEvent(event)}
+                              className={`w-full text-left rounded-xl p-2.5 text-xs transition-all hover:shadow-md border ${colors.bg} ${colors.border}`}
+                            >
+                              <div className="flex items-center justify-between gap-1 mb-1">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${colors.pill}`}
+                                >
+                                  {STAGE_TYPE_LABELS[event.stageType]}
+                                </span>
+                                {event.isAttendanceRequired && (
+                                  <span title="Wajib hadir">
+                                    <AlertCircle size={12} className="text-amber-500" />
+                                  </span>
+                                )}
+                              </div>
+
+                              <h4 className="font-bold text-foreground text-xs leading-snug line-clamp-2">
+                                {event.competitionName}
+                              </h4>
+                              <p className="text-muted text-[11px] mt-1 line-clamp-1">
+                                {event.stageName}
+                              </p>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       )}
