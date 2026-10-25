@@ -233,8 +233,8 @@ describe('Gantt Utilities & Lane Packing', () => {
           slug: 'fintechathon-2026',
           category: 'hackathon',
           level: 'international',
-          organizer: 'Shenzhen University',
-          description: 'Fintech competition',
+          organizer: 'Tsinghua University PBCSF & WeBank',
+          description: 'Shenzhen FinTechathon International Track',
           website_url: null,
           guidebook_url: null,
           source_url: null,
@@ -262,10 +262,10 @@ describe('Gantt Utilities & Lane Packing', () => {
           {
             id: 's2',
             competition_id: 'c1',
-            name: 'Final Presentation',
+            name: 'Grand Final & Awards Ceremony',
             type: 'event',
-            start_date: '2026-10-24T01:00:00Z',
-            end_date: '2026-10-24T09:00:00Z',
+            start_date: '2026-11-21T01:00:00Z',
+            end_date: '2026-11-23T10:00:00Z',
             is_attendance_required: true,
             is_free: true,
             price_idr: 0,
@@ -276,10 +276,10 @@ describe('Gantt Utilities & Lane Packing', () => {
           {
             id: 's1',
             competition_id: 'c1',
-            name: 'Pendaftaran & Karya Preliminary',
+            name: 'Pendaftaran & Pengumpulan Berkas Karya',
             type: 'registration',
-            start_date: '2026-08-09T16:00:00Z',
-            end_date: '2026-10-09T15:59:00Z',
+            start_date: '2026-08-30T16:00:00Z',
+            end_date: '2026-10-20T15:59:00Z',
             is_attendance_required: false,
             is_free: true,
             price_idr: 0,
@@ -290,8 +290,8 @@ describe('Gantt Utilities & Lane Packing', () => {
         ],
       };
 
-      // Simulated reference date: 2026-10-15 (between s1 and s2)
-      const now = new Date('2026-10-15T00:00:00Z');
+      // Simulated reference date: 2026-10-25 (Today: between s1 deadline Oct 20 and Grand Final Nov 21)
+      const now = new Date('2026-10-25T00:00:00Z');
       const conflictSet = new Set<string>();
 
       const agenda = getChronologicalAgenda([mockComp], conflictSet, now);

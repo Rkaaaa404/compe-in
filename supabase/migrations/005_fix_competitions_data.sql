@@ -4,10 +4,10 @@
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------
--- 1. FinTechathon 2026 - International Track (AI & Blockchain)
--- Timezone: Shenzhen China Standard Time (CST / UTC+8 = WIB+1)
--- 23:59 CST = 22:59 WIB = 15:59:00Z
--- Merge registration and preliminary submission into a single non-overlapping stage.
+-- 1. FinTechathon 2026 - International Track (AI as a Financial Participant)
+-- Official Host: Tsinghua University PBC School of Finance (PBCSF) & WeBank
+-- Official Guidebook: PBCSF Appendix 2 - Problem Description and Competition Rules
+-- Timezone: Beijing Time / Shenzhen CST (UTC+8 = WIB+1). 23:59 CST = 22:59 WIB = 15:59:00Z.
 -- ---------------------------------------------------------------------------
 
 do $$
@@ -16,7 +16,25 @@ declare
 begin
   select id into v_fin_id from public.competitions where slug = 'fintechathon-2026-international';
   if v_fin_id is not null then
-    -- Delete existing stages to replace with accurate schedule
+    -- Update competition metadata to reflect official Tsinghua PBCSF & WeBank hosts and guidebook
+    update public.competitions
+    set
+      organizer = 'Tsinghua University PBCSF & WeBank',
+      guidebook_url = 'https://www.its.ac.id/international/wp-content/uploads/sites/66/2026/10/PBCSF-Appendix-2-Problem-Description-and-Competition-Rules-for-International-Track.pdf',
+      description = 'The 2026 Shenzhen International FinTech Competition (FinTechathon) — International Track diselenggarakan oleh Tsinghua University PBC School of Finance (PBCSF) bekerja sama dengan WeBank.
+
+Terbuka untuk mahasiswa internasional dari universitas di luar Tiongkok (tim 2–5 orang, minimal 60% non-Tiongkok). Mengusung tema "AI as a Financial Participant", peserta merancang dan membangun AI Agent pada 6 topik finansial:
+1. Personal Finance Assistant (Smart budgeting, bill analysis, spending insights)
+2. Wealth Advisory Agent (Product comparison, client risk profiling, asset allocation)
+3. Cross-border & Student Finance Assistant (Remittances, tuition payments, credit building)
+4. Insurance Assistant (Policy Q&A, coverage analysis, claims guidance)
+5. SME Finance Copilot (Financing-option matching, cash-flow management)
+6. Autonomous On-chain Wallet Agent (On-chain asset management, transaction execution, risk control)
+
+Total prize pool RMB 250.000 (Juara 1: RMB 100.000). Finalis mendapatkan akomodasi dan tiket penerbangan pulang-pergi (fully funded) ke Shenzhen untuk berlaga di Grand Final serta fasilitas fast-track interview di WeBank.'
+    where id = v_fin_id;
+
+    -- Delete existing stages to replace with authentic official schedule
     delete from public.stages where competition_id = v_fin_id;
 
     insert into public.stages (
@@ -25,43 +43,43 @@ begin
     ) values
       (
         v_fin_id,
-        'Pendaftaran & Pengumpulan Karya Preliminary (AI & Blockchain)',
+        'Pendaftaran & Pengumpulan Berkas Karya (Registration & Submission)',
         'registration',
-        '2026-08-09T16:00:00Z', -- 2026-08-10 00:00 CST / 23:00 WIB
-        '2026-10-09T15:59:00Z', -- 2026-10-09 23:59 CST / 22:59 WIB
-        true, 0, 'Gratis via portal resmi WeBank & Shenzhen University', false, 0
+        '2026-08-30T16:00:00Z', -- 31 Agt 2026 00:00 CST / 30 Agt 23:00 WIB
+        '2026-10-20T15:59:00Z', -- 20 Okt 2026 23:59 CST / 22:59 WIB
+        true, 0, 'Gratis via fintechathon@ican-x.com / portal resmi Tsinghua PBCSF & WeBank', false, 0
       ),
       (
         v_fin_id,
-        'Pengumuman Finalis (Shortlisted for Finals)',
+        'Penilaian Tahap Awal oleh Dewan Juri (Online Review)',
+        'evaluation',
+        '2026-10-20T16:00:00Z', -- 21 Okt 2026 00:00 CST / 20 Okt 23:00 WIB
+        '2026-10-30T16:00:00Z', -- 31 Okt 2026 00:00 CST / 30 Okt 23:00 WIB
+        true, 0, 'Penilaian berkas teknis, demo, dan kode oleh panel pakar WeBank & akademisi universitas', false, 1
+      ),
+      (
+        v_fin_id,
+        'Pengumuman Finalis & Undangan Visa (Finalists Announced)',
         'announcement',
-        '2026-10-12T02:00:00Z', -- 2026-10-12 10:00 CST / 09:00 WIB
-        '2026-10-12T10:00:00Z', -- 2026-10-12 18:00 CST / 17:00 WIB
-        true, 0, null, false, 1
+        '2026-10-31T02:00:00Z', -- 31 Okt 2026 10:00 CST / 09:00 WIB
+        '2026-10-31T10:00:00Z', -- 31 Okt 2026 18:00 CST / 17:00 WIB
+        true, 0, 'Pengumuman tim finalis sekaligus penerbitan surat undangan resmi visa & perjalanan ke Shenzhen', false, 2
       ),
       (
         v_fin_id,
-        'Pengumpulan Berkas Final (Submission of Works for the Finals)',
-        'submission',
-        '2026-10-12T10:00:00Z', -- 2026-10-12 18:00 CST / 17:00 WIB
-        '2026-10-23T15:59:00Z', -- 2026-10-23 23:59 CST / 22:59 WIB
-        true, 0, 'Dokumen arsitektur sistem, source code, dan video demo final', false, 2
-      ),
-      (
-        v_fin_id,
-        'Presentasi & Roadshow Babak Final (Final Works Presentation)',
+        'Check-in & Kunjungan Markas WeBank di Shenzhen',
         'event',
-        '2026-10-24T01:00:00Z', -- 2026-10-24 09:00 CST / 08:00 WIB
-        '2026-10-24T09:00:00Z', -- 2026-10-24 17:00 CST / 16:00 WIB
-        true, 0, 'Roadshow pitching daring interaktif dengan dewan juri internasional WeBank', true, 3
+        '2026-11-20T01:00:00Z', -- 20 Nov 2026 09:00 CST / 08:00 WIB
+        '2026-11-20T09:00:00Z', -- 20 Nov 2026 17:00 CST / 16:00 WIB
+        true, 0, 'Akomodasi hotel & penerbangan PP ditanggung penuh oleh penyelenggara (fully funded)', true, 3
       ),
       (
         v_fin_id,
-        'Pengumuman Pemenang & Award Ceremony',
-        'announcement',
-        '2026-10-29T07:00:00Z', -- 2026-10-29 15:00 CST / 14:00 WIB
-        '2026-10-29T09:00:00Z', -- 2026-10-29 17:00 CST / 16:00 WIB
-        true, 0, null, false, 4
+        'Grand Final & Awards Ceremony di Shenzhen',
+        'event',
+        '2026-11-21T01:00:00Z', -- 21 Nov 2026 09:00 CST / 08:00 WIB
+        '2026-11-23T10:00:00Z', -- 23 Nov 2026 18:00 CST / 17:00 WIB
+        true, 0, 'Presentasi langsung, pitching dewan juri, demo AI agent, & penganugerahan hadiah total RMB 250.000', true, 4
       );
   end if;
 end $$;
