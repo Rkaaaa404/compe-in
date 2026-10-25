@@ -197,7 +197,7 @@ export function DashboardClient({
         </div>
 
         {/* Category Pills (Horizontal Scroll on Mobile) */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none justify-start sm:justify-center">
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none touch-momentum -mx-4 px-4 sm:mx-0 sm:px-0 justify-start sm:justify-center">
           {categoriesList.map((cat) => {
             const count = categoryCounts[cat.id] || 0;
             const isSelected = selectedCategory === cat.id;
@@ -207,7 +207,7 @@ export function DashboardClient({
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-full text-xs font-semibold transition-all ${
                   isSelected
                     ? 'bg-accent text-accent-foreground shadow-sm'
                     : 'bg-surface border border-border text-muted hover:text-foreground hover:bg-surface-hover'
@@ -231,78 +231,95 @@ export function DashboardClient({
         </div>
 
         {/* Sub-Filters: Status, Price, Level, Sort */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/70 text-xs">
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Status Selector */}
-            <select
-              value={selectedStatus}
-              onChange={(e) =>
-                setSelectedStatus(e.target.value as CompetitionStatus | 'all')
-              }
-              className="px-3 py-1.5 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
-            >
-              <option value="all">Semua Status</option>
-              {Object.entries(STATUS_LABELS).map(([val, label]) => (
-                <option key={val} value={val}>
-                  {label}
-                </option>
-              ))}
-            </select>
-
-            {/* Price Filter */}
-            <select
-              value={priceFilter}
-              onChange={(e) =>
-                setPriceFilter(e.target.value as 'all' | 'free' | 'paid')
-              }
-              className="px-3 py-1.5 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
-            >
-              <option value="all">Semua Biaya</option>
-              <option value="free">Gratis (Free)</option>
-              <option value="paid">Berbayar</option>
-            </select>
-
-            {/* Level Filter */}
-            <select
-              value={selectedLevel}
-              onChange={(e) =>
-                setSelectedLevel(e.target.value as CompetitionLevel | 'all')
-              }
-              className="px-3 py-1.5 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
-            >
-              <option value="all">Semua Tingkat</option>
-              {Object.entries(LEVEL_LABELS).map(([val, label]) => (
-                <option key={val} value={val}>
-                  {label}
-                </option>
-              ))}
-            </select>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="flex items-center gap-1 text-accent hover:underline font-semibold ml-1"
+        <div className="space-y-2 pt-2 border-t border-border/70 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+              {/* Status Selector */}
+              <select
+                value={selectedStatus}
+                onChange={(e) =>
+                  setSelectedStatus(e.target.value as CompetitionStatus | 'all')
+                }
+                className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
               >
-                <RotateCcw size={12} /> Reset Filter
-              </button>
-            )}
-          </div>
+                <option value="all">Semua Status</option>
+                {Object.entries(STATUS_LABELS).map(([val, label]) => (
+                  <option key={val} value={val}>
+                    {label}
+                  </option>
+                ))}
+              </select>
 
-          {/* Sort selector */}
-          <div className="flex items-center gap-2">
-            <span className="text-muted hidden sm:inline">Urutkan:</span>
-            <select
-              value={sortBy}
-              onChange={(e) =>
-                setSortBy(e.target.value as 'deadline' | 'newest' | 'name')
-              }
-              className="px-3 py-1.5 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent font-medium"
-            >
-              <option value="deadline">Batas Waktu Terdekat</option>
-              <option value="newest">Terbaru Ditambahkan</option>
-              <option value="name">Nama (A-Z)</option>
-            </select>
+              {/* Price Filter */}
+              <select
+                value={priceFilter}
+                onChange={(e) =>
+                  setPriceFilter(e.target.value as 'all' | 'free' | 'paid')
+                }
+                className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+              >
+                <option value="all">Semua Biaya</option>
+                <option value="free">Gratis (Free)</option>
+                <option value="paid">Berbayar</option>
+              </select>
+
+              {/* Level Filter */}
+              <select
+                value={selectedLevel}
+                onChange={(e) =>
+                  setSelectedLevel(e.target.value as CompetitionLevel | 'all')
+                }
+                className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+              >
+                <option value="all">Semua Tingkat</option>
+                {Object.entries(LEVEL_LABELS).map(([val, label]) => (
+                  <option key={val} value={val}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+
+              {/* Mobile Sort selector */}
+              <select
+                value={sortBy}
+                onChange={(e) =>
+                  setSortBy(e.target.value as 'deadline' | 'newest' | 'name')
+                }
+                className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent font-medium sm:hidden"
+              >
+                <option value="deadline">Batas Waktu</option>
+                <option value="newest">Terbaru</option>
+                <option value="name">Nama (A-Z)</option>
+              </select>
+            </div>
+
+            {/* Desktop Sort Selector & Active Filters Reset */}
+            <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="flex items-center gap-1.5 text-accent hover:underline font-semibold py-1.5 px-2 rounded-lg hover:bg-accent/10 transition-colors"
+                >
+                  <RotateCcw size={12} /> Reset Filter
+                </button>
+              )}
+
+              <div className="hidden sm:flex items-center gap-2">
+                <span className="text-muted">Urutkan:</span>
+                <select
+                  value={sortBy}
+                  onChange={(e) =>
+                    setSortBy(e.target.value as 'deadline' | 'newest' | 'name')
+                  }
+                  className="px-3 py-1.5 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent font-medium"
+                >
+                  <option value="deadline">Batas Waktu Terdekat</option>
+                  <option value="newest">Terbaru Ditambahkan</option>
+                  <option value="name">Nama (A-Z)</option>
+                </select>
+              </div>
+            </div>
           </div>
         </div>
       </div>

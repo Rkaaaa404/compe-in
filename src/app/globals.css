@@ -131,3 +131,27 @@ body {
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+/* --------------------------------------------------------------------------
+   Mobile & Safe Area Utilities
+   -------------------------------------------------------------------------- */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.touch-momentum {
+  -webkit-overflow-scrolling: touch;
+}
+
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem));
+}
+
+.bottom-sheet-safe {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 1.25rem));
+}

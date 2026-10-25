@@ -155,25 +155,30 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 text-xs">
-            <span className="flex items-center gap-1.5 font-medium text-foreground">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse" />
-              Garis Merah: Hari Ini
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 text-xs">
+            <span className="text-[11px] text-accent font-semibold sm:hidden flex items-center gap-1">
+              <span>👉 Geser horizontal untuk linimasa</span>
             </span>
-            <span className="flex items-center gap-1.5 font-medium text-amber-600 dark:text-amber-400">
-              <AlertTriangle size={13} />
-              Bentrok Jadwal
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="flex items-center gap-1.5 font-medium text-foreground">
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse" />
+                Garis Merah: Hari Ini
+              </span>
+              <span className="flex items-center gap-1.5 font-medium text-amber-600 dark:text-amber-400">
+                <AlertTriangle size={13} />
+                Bentrok Jadwal
+              </span>
+            </div>
           </div>
         </div>
 
         {/* Scrollable Gantt Chart Container */}
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto touch-momentum">
           <div className="min-w-[850px]">
             {/* Header: Months Axis */}
             <div className="flex border-b border-border bg-surface text-xs font-semibold text-muted">
               {/* Left sticky column spacer */}
-              <div className="w-[var(--gantt-label-w)] shrink-0 px-3 sm:px-4 py-3 border-r border-border bg-surface text-xs font-semibold text-muted">
+              <div className="sticky left-0 z-20 w-[var(--gantt-label-w)] shrink-0 px-3 sm:px-4 py-3 border-r border-border bg-surface text-xs font-semibold text-muted shadow-sm">
                 Kompetisi & Batch
               </div>
 
@@ -221,7 +226,7 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
                 return (
                   <div key={comp.id} className="flex hover:bg-surface-hover/20 transition-colors group">
                     {/* Left Info Column */}
-                    <div className="w-[var(--gantt-label-w)] shrink-0 p-3 sm:p-4 border-r border-border bg-surface/50 flex flex-col justify-between">
+                    <div className="sticky left-0 z-20 w-[var(--gantt-label-w)] shrink-0 p-3 sm:p-4 border-r border-border bg-surface flex flex-col justify-between shadow-sm">
                       <div>
                         <div className="flex items-center gap-1.5 mb-1">
                           <span className="rounded-md bg-surface border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted">

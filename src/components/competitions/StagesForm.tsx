@@ -104,27 +104,27 @@ export function StagesForm({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="grid grid-cols-3 gap-1.5 sm:flex sm:items-center sm:gap-2">
           <button
             type="button"
             onClick={() => handleAddStage('registration')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface border border-border hover:bg-surface-hover text-foreground transition-colors"
+            className="flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2.5 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-lg text-xs font-medium bg-surface border border-border hover:bg-surface-hover text-foreground transition-colors"
           >
-            <Plus size={14} /> + Batch Daftar
+            <Plus size={14} /> <span className="truncate">+ Batch</span>
           </button>
           <button
             type="button"
             onClick={() => handleAddStage('submission')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface border border-border hover:bg-surface-hover text-foreground transition-colors"
+            className="flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2.5 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-lg text-xs font-medium bg-surface border border-border hover:bg-surface-hover text-foreground transition-colors"
           >
-            <Plus size={14} /> + Submission
+            <Plus size={14} /> <span className="truncate">+ Submit</span>
           </button>
           <button
             type="button"
             onClick={() => handleAddStage('event')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface border border-border hover:bg-surface-hover text-foreground transition-colors"
+            className="flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2.5 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-lg text-xs font-medium bg-surface border border-border hover:bg-surface-hover text-foreground transition-colors"
           >
-            <Plus size={14} /> + Acara
+            <Plus size={14} /> <span className="truncate">+ Acara</span>
           </button>
         </div>
       </div>
@@ -216,26 +216,26 @@ export function StagesForm({
                       disabled={index === 0}
                       onClick={() => handleMove(index, 'up')}
                       title="Pindahkan ke atas"
-                      className="p-1 rounded text-muted hover:text-foreground disabled:opacity-30 disabled:hover:text-muted transition-colors"
+                      className="flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground disabled:opacity-30 disabled:hover:text-muted transition-colors"
                     >
-                      <ArrowUp size={15} />
+                      <ArrowUp size={16} />
                     </button>
                     <button
                       type="button"
                       disabled={index === stages.length - 1}
                       onClick={() => handleMove(index, 'down')}
                       title="Pindahkan ke bawah"
-                      className="p-1 rounded text-muted hover:text-foreground disabled:opacity-30 disabled:hover:text-muted transition-colors"
+                      className="flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground disabled:opacity-30 disabled:hover:text-muted transition-colors"
                     >
-                      <ArrowDown size={15} />
+                      <ArrowDown size={16} />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRemoveStage(index)}
                       title="Hapus tahap"
-                      className="p-1 rounded text-muted hover:text-red-500 transition-colors ml-1"
+                      className="flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-lg text-muted hover:bg-rose-500/10 hover:text-rose-500 transition-colors ml-0.5"
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={16} />
                     </button>
                   </div>
                 </div>
@@ -254,7 +254,7 @@ export function StagesForm({
                         handleUpdateStage(index, { name: e.target.value })
                       }
                       placeholder="Contoh: Pendaftaran Gelombang 1"
-                      className={`w-full px-3 py-2 rounded-lg bg-background border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
+                      className={`w-full px-3.5 py-2.5 min-h-[42px] rounded-lg bg-background border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
                         nameError ? 'border-red-500' : 'border-border'
                       }`}
                       required
@@ -276,7 +276,7 @@ export function StagesForm({
                           type: e.target.value as StageType,
                         })
                       }
-                      className="w-full px-3 py-2 rounded-lg bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+                      className="w-full px-3.5 py-2.5 min-h-[42px] rounded-lg bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
                     >
                       {Object.entries(STAGE_TYPE_LABELS).map(([val, label]) => (
                         <option key={val} value={val}>
@@ -297,7 +297,7 @@ export function StagesForm({
                       onChange={(e) =>
                         handleUpdateStage(index, { start_date: e.target.value })
                       }
-                      className={`w-full px-3 py-2 rounded-lg bg-background border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
+                      className={`w-full px-3.5 py-2.5 min-h-[42px] rounded-lg bg-background border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
                         startError ? 'border-red-500' : 'border-border'
                       }`}
                       required
@@ -318,7 +318,7 @@ export function StagesForm({
                       onChange={(e) =>
                         handleUpdateStage(index, { end_date: e.target.value })
                       }
-                      className={`w-full px-3 py-2 rounded-lg bg-background border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
+                      className={`w-full px-3.5 py-2.5 min-h-[42px] rounded-lg bg-background border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
                         endError || hasDateError ? 'border-red-500' : 'border-border'
                       }`}
                       required
@@ -369,7 +369,7 @@ export function StagesForm({
                               price_idr: 0,
                             })
                           }
-                          className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                          className={`flex items-center justify-center px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-medium border transition-colors ${
                             stage.is_free === true
                               ? 'bg-accent/15 border-accent text-accent font-semibold'
                               : 'bg-background border-border text-muted hover:text-foreground'
@@ -385,7 +385,7 @@ export function StagesForm({
                               price_idr: stage.price_idr && stage.price_idr > 0 ? stage.price_idr : 50000,
                             })
                           }
-                          className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                          className={`flex items-center justify-center px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-medium border transition-colors ${
                             stage.is_free === false
                               ? 'bg-accent/15 border-accent text-accent font-semibold'
                               : 'bg-background border-border text-muted hover:text-foreground'
@@ -417,7 +417,7 @@ export function StagesForm({
                                   price_idr: parseInt(e.target.value, 10) || 0,
                                 })
                               }
-                              className={`w-full pl-9 pr-3 py-1.5 rounded-lg bg-background border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
+                              className={`w-full pl-9 pr-3 py-2.5 min-h-[42px] rounded-lg bg-background border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent ${
                                 priceError ? 'border-red-500' : 'border-border'
                               }`}
                             />

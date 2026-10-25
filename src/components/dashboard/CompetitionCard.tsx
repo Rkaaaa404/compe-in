@@ -32,7 +32,7 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
     >
       {/* Top Banner & Badges */}
       <div>
-        <div className="relative h-40 w-full overflow-hidden bg-background">
+        <div className="relative h-36 sm:h-40 w-full overflow-hidden bg-background">
           {competition.image_path ? (
             <Image
               src={competition.image_path}
@@ -51,7 +51,7 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
           <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/30" />
 
           {/* Category & Level Badges */}
-          <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
+          <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 flex items-center gap-1.5 flex-wrap max-w-[calc(100%-80px)]">
             <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-surface/90 backdrop-blur-md text-foreground border border-border/80 shadow-sm">
               {CATEGORY_LABELS[competition.category]}
             </span>
@@ -63,7 +63,7 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
           </div>
 
           {/* Status Pill */}
-          <div className="absolute top-3 right-3">
+          <div className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3">
             <span
               className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border ${
                 competition.status === 'upcoming'
@@ -83,7 +83,7 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
         </div>
 
         {/* Content Body */}
-        <div className="p-4 sm:p-5 space-y-3">
+        <div className="p-3.5 sm:p-5 space-y-2.5 sm:space-y-3">
           {/* Title */}
           <div>
             <h3 className="font-bold text-base text-foreground line-clamp-2 group-hover:text-accent transition-colors leading-snug">
@@ -108,7 +108,7 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
                     : 'bg-background border-border text-foreground'
               }`}
             >
-              <div className="flex items-center gap-1.5 truncate">
+              <div className="flex items-center gap-1.5 min-w-0 flex-1 truncate">
                 <Clock size={13} className="shrink-0" />
                 <span className="truncate font-medium">
                   {competition.status === 'upcoming'
@@ -116,7 +116,7 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
                     : competition.nearest_stage_name || 'Batas Waktu'}: {formatDate(competition.nearest_deadline)}
                 </span>
               </div>
-              <span className="font-bold text-[11px] shrink-0">
+              <span className="font-bold text-[11px] shrink-0 whitespace-nowrap">
                 {daysRemaining === 0
                   ? 'Hari Ini!'
                   : daysRemaining !== null && daysRemaining > 0
@@ -129,10 +129,10 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
       </div>
 
       {/* Footer Meta */}
-      <div className="p-4 sm:p-5 pt-0">
-        <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-muted">
+      <div className="p-3.5 sm:p-5 pt-0">
+        <div className="pt-3 border-t border-border flex items-center justify-between gap-2 text-xs text-muted">
           {/* Price / Fee */}
-          <div className="flex items-center gap-1.5 font-semibold">
+          <div className="flex items-center gap-1.5 font-semibold shrink-0">
             <Coins size={13} className="text-accent" />
             {competition.is_free ? (
               <span className="text-emerald-500 font-bold">Gratis</span>
@@ -146,7 +146,7 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
           </div>
 
           {/* Stages & Freshness */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {isStale && (
               <span
                 title={

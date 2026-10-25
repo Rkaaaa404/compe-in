@@ -331,7 +331,7 @@ export function CompetitionForm({
               placeholder="Contoh: Hackathon Nasional Gemastik XIX 2026"
               value={formData.competition.name}
               onChange={(e) => handleCompetitionChange('name', e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+              className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
             />
             {validationErrors['competition.name'] && (
               <p className="text-xs text-red-500 mt-1">
@@ -352,7 +352,7 @@ export function CompetitionForm({
               onChange={(e) =>
                 handleCompetitionChange('organizer', e.target.value)
               }
-              className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+              className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
 
@@ -369,7 +369,7 @@ export function CompetitionForm({
                   e.target.value as CompetitionCategory
                 )
               }
-              className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+              className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
             >
               {Object.entries(CATEGORY_LABELS).map(([val, label]) => (
                 <option key={val} value={val}>
@@ -392,7 +392,7 @@ export function CompetitionForm({
                   e.target.value ? (e.target.value as CompetitionLevel) : null
                 )
               }
-              className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+              className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
             >
               <option value="">Pilih Tingkat (Opsional)</option>
               {Object.entries(LEVEL_LABELS).map(([val, label]) => (
@@ -629,7 +629,7 @@ export function CompetitionForm({
               onChange={(e) =>
                 handleCompetitionChange('website_url', e.target.value)
               }
-              className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+              className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
 
@@ -644,7 +644,7 @@ export function CompetitionForm({
               onChange={(e) =>
                 handleCompetitionChange('guidebook_url', e.target.value)
               }
-              className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+              className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
 
@@ -659,7 +659,7 @@ export function CompetitionForm({
               onChange={(e) =>
                 handleCompetitionChange('instagram_url', e.target.value)
               }
-              className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+              className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
 
@@ -674,7 +674,7 @@ export function CompetitionForm({
               onChange={(e) =>
                 handleCompetitionChange('contact_url', e.target.value)
               }
-              className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+              className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </div>
 
@@ -689,7 +689,7 @@ export function CompetitionForm({
               onChange={(e) =>
                 handleCompetitionChange('source_url', e.target.value)
               }
-              className="w-full px-3.5 py-2 rounded-xl bg-background border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+              className="w-full px-3.5 py-2.5 min-h-[42px] rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
             />
             <p className="text-[11px] text-muted mt-1">
               Disimpan untuk keperluan audit kebaruan data (&quot;Terakhir diverifikasi&quot;) agar peserta dapat memeriksa kembali info asli dari panitia.
@@ -707,7 +707,7 @@ export function CompetitionForm({
         <button
           type="submit"
           disabled={isSubmitting || isUploading}
-          className="w-full sm:w-auto flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl bg-accent text-accent-foreground font-semibold text-sm hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
+          className="w-full sm:w-auto min-h-[48px] flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl bg-accent text-accent-foreground font-semibold text-base sm:text-sm hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
         >
           {isSubmitting ? (
             <>

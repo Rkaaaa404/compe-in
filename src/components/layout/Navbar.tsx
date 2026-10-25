@@ -132,8 +132,8 @@ export default function Navbar() {
             href="/dashboard"
             className="flex items-center gap-2 font-bold text-lg tracking-tight"
           >
-            <Trophy size={24} className="text-accent" />
-            <span className="hidden sm:inline">
+            <Trophy size={24} className="text-accent shrink-0" />
+            <span>
               <span className="text-accent">Compe</span>
               <span className="text-foreground">-In</span>
             </span>
@@ -212,7 +212,7 @@ export default function Navbar() {
             {/* Mobile menu toggle */}
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="md:hidden rounded-lg p-2 text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
+              className="md:hidden rounded-lg p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
               aria-label="Toggle menu"
             >
               {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
@@ -223,8 +223,36 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {isMenuOpen && (
-        <div className="md:hidden border-t border-border bg-surface">
-          <div className="space-y-1 px-4 py-3">
+        <div className="md:hidden border-t border-border bg-surface shadow-lg">
+          {user && (
+            <div className="px-4 py-3 border-b border-border flex items-center gap-3 bg-surface-hover/50">
+              {user.user_metadata?.avatar_url ? (
+                <Image
+                  src={user.user_metadata.avatar_url}
+                  alt={user.user_metadata?.full_name ?? 'User'}
+                  width={36}
+                  height={36}
+                  className="h-9 w-9 rounded-full ring-2 ring-border object-cover shrink-0"
+                  unoptimized
+                />
+              ) : (
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-accent-foreground text-sm font-bold shrink-0">
+                  {(user.email?.[0] ?? 'U').toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-foreground truncate">
+                  {user.user_metadata?.full_name ?? user.email?.split('@')[0]}
+                </div>
+                <div className="text-xs text-muted truncate">{user.email}</div>
+              </div>
+              <span className="shrink-0 text-xs font-medium px-2 py-0.5 rounded-full bg-accent/10 text-accent border border-accent/20">
+                {role === 'admin' ? 'Admin' : 'Peserta'}
+              </span>
+            </div>
+          )}
+
+          <div className="space-y-1 px-3 py-3">
             {visibleLinks.map((link) => {
               const isActive =
                 pathname === link.href ||
@@ -235,11 +263,11 @@ export default function Navbar() {
                   href={link.href}
                   onClick={() => setIsMenuOpen(false)}
                   className={`
-                    flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium
+                    flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium min-h-[44px]
                     transition-colors
                     ${
                       isActive
-                        ? 'bg-accent/10 text-accent'
+                        ? 'bg-accent/10 text-accent font-semibold'
                         : 'text-muted hover:bg-surface-hover hover:text-foreground'
                     }
                   `}
@@ -249,6 +277,21 @@ export default function Navbar() {
                 </Link>
               );
             })}
+
+            {user && (
+              <div className="pt-2 mt-1 border-t border-border">
+                <button
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    void handleLogout();
+                  }}
+                  className="w-full flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium min-h-[44px] text-rose-500 hover:bg-rose-500/10 transition-colors"
+                >
+                  <LogOut size={18} />
+                  Keluar
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

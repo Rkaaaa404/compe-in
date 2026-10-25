@@ -39,7 +39,7 @@ export function UpcomingDeadlinesBar({ items }: UpcomingDeadlinesBarProps) {
               href={`/competitions/${competition.slug}`}
               className="flex items-center justify-between p-3 rounded-xl bg-surface border border-border/80 hover:border-accent/40 hover:shadow-sm transition-all group"
             >
-              <div className="min-w-0 pr-2">
+              <div className="min-w-0 flex-1 mr-2">
                 <h4 className="text-xs font-bold text-foreground truncate group-hover:text-accent transition-colors">
                   {competition.name}
                 </h4>
@@ -50,7 +50,7 @@ export function UpcomingDeadlinesBar({ items }: UpcomingDeadlinesBarProps) {
 
               <div className="shrink-0 flex items-center gap-1.5">
                 <span
-                  className={`px-2 py-1 rounded-lg text-[10px] font-bold ${
+                  className={`px-2 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap ${
                     isUrgent
                       ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
                       : isWarning

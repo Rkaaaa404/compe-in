@@ -63,16 +63,19 @@ export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) 
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 m-auto bg-transparent p-4 backdrop:bg-background/80 backdrop:backdrop-blur-sm max-w-lg w-full outline-none"
+      className="fixed inset-0 z-50 m-0 sm:m-auto p-0 sm:p-4 bg-transparent backdrop:bg-background/80 backdrop:backdrop-blur-sm max-w-lg w-full h-full sm:h-auto flex flex-col justify-end sm:justify-center outline-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl transition-all space-y-0 overflow-hidden"
+        className="relative w-full max-h-[88vh] overflow-y-auto touch-momentum rounded-t-3xl sm:rounded-2xl border-t border-x sm:border border-border bg-surface shadow-2xl transition-all space-y-0 overflow-hidden pb-safe sm:pb-0 animate-in slide-in-from-bottom sm:zoom-in-95 duration-200"
       >
-        {/* Color stripe banner indicating stage type */}
-        <div className={`h-2.5 w-full ${stageColors.dot}`} />
+        {/* Mobile Pull Handle */}
+        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border sm:hidden shrink-0" />
 
-        <div className="p-6">
+        {/* Color stripe banner indicating stage type */}
+        <div className={`h-2.5 w-full mt-2 sm:mt-0 ${stageColors.dot}`} />
+
+        <div className="p-5 sm:p-6">
           {/* Top header: Badges & Close button */}
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -104,10 +107,10 @@ export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) 
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1.5 text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
+              className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground transition-colors shrink-0"
               aria-label="Tutup modal"
             >
-              <X size={18} />
+              <X size={20} />
             </button>
           </div>
 

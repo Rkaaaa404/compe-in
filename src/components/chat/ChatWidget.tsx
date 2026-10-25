@@ -325,7 +325,7 @@ export function ChatWidget() {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 rounded-full bg-accent px-4 py-3 text-sm font-bold text-accent-foreground shadow-xl transition-all duration-200 hover:scale-105 hover:bg-accent-hover hover:shadow-2xl ring-4 ring-accent/20 animate-in zoom-in-95"
+          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex h-12 w-12 sm:h-auto sm:w-auto items-center justify-center gap-2.5 rounded-full bg-accent p-0 sm:px-4 sm:py-3 text-sm font-bold text-accent-foreground shadow-xl transition-all duration-200 hover:scale-105 hover:bg-accent-hover hover:shadow-2xl ring-4 ring-accent/20 animate-in zoom-in-95"
           aria-label="Buka Asisten AI"
         >
           <div className="relative">
@@ -335,15 +335,18 @@ export function ChatWidget() {
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
             </span>
           </div>
-          <span className="font-bold">Tanya Asisten AI</span>
+          <span className="hidden sm:inline font-bold">Tanya Asisten AI</span>
         </button>
       )}
 
       {/* Floating Chat Drawer */}
       {isOpen && (
-        <div className="fixed bottom-6 right-4 sm:right-6 z-50 flex flex-col w-[calc(100vw-2rem)] sm:w-[420px] h-[560px] max-h-[85vh] rounded-3xl border border-border bg-surface shadow-2xl overflow-hidden transition-all animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:right-6 sm:bottom-6 z-50 flex flex-col w-full sm:w-[420px] h-[88dvh] max-h-[92dvh] sm:h-[560px] sm:max-h-[85vh] rounded-t-3xl sm:rounded-3xl border-t border-x sm:border border-border bg-surface shadow-2xl overflow-hidden transition-all animate-in slide-in-from-bottom sm:zoom-in-95 duration-200">
+          {/* Mobile Drag Indicator */}
+          <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-border sm:hidden shrink-0" />
+
           {/* Chat Header */}
-          <div className="flex items-center justify-between border-b border-border bg-surface-hover/80 px-4 py-3.5 backdrop-blur-md">
+          <div className="flex items-center justify-between border-b border-border bg-surface-hover/80 px-4 py-3 sm:py-3.5 backdrop-blur-md">
             <div className="flex items-center gap-3">
               <div className="relative flex h-9 w-9 items-center justify-center rounded-2xl bg-accent text-accent-foreground shadow-sm">
                 <Bot size={20} />
@@ -362,24 +365,24 @@ export function ChatWidget() {
               <button
                 type="button"
                 onClick={handleResetChat}
-                className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-foreground transition-colors"
+                className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-foreground transition-colors"
                 title="Bersihkan Percakapan"
               >
-                <RotateCcw size={15} />
+                <RotateCcw size={16} />
               </button>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-foreground transition-colors"
+                className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-foreground transition-colors"
                 title="Tutup Percakapan"
               >
-                <X size={18} />
+                <X size={20} />
               </button>
             </div>
           </div>
 
           {/* Messages Scroll Area */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+          <div className="flex-1 overflow-y-auto touch-momentum p-4 space-y-4 text-xs">
             {messages.map((message) => {
               const isAssistant = message.role === 'assistant';
 
@@ -435,7 +438,7 @@ export function ChatWidget() {
                       key={idx}
                       onClick={() => handleSendMessage(prompt)}
                       disabled={isLoading}
-                      className="w-full text-left rounded-xl border border-border bg-surface px-3 py-2 text-[11px] text-muted hover:border-accent hover:text-foreground hover:bg-accent/5 transition-all text-ellipsis overflow-hidden"
+                      className="w-full text-left rounded-xl border border-border bg-surface px-3.5 py-2.5 min-h-[42px] flex items-center text-xs sm:text-[11px] text-muted hover:border-accent hover:text-foreground hover:bg-accent/5 transition-all text-ellipsis overflow-hidden"
                     >
                       {prompt}
                     </button>
@@ -456,20 +459,20 @@ export function ChatWidget() {
 
           {/* Bottom Area: Sign-in CTA for Guests OR Input Bar for Users */}
           {!user ? (
-            <div className="border-t border-border bg-surface p-4 text-center space-y-2.5">
+            <div className="border-t border-border bg-surface p-4 pb-safe sm:pb-4 text-center space-y-2.5">
               <p className="text-xs text-muted">
                 Masuk dengan akun Google untuk berinteraksi dengan Asisten AI Compe-In.
               </p>
               <button
                 type="button"
                 onClick={handleLogin}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:bg-accent-hover transition-colors shadow-sm"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-accent-foreground text-sm sm:text-xs font-semibold hover:bg-accent-hover transition-colors shadow-sm"
               >
-                <LogIn size={15} /> Masuk dengan Google
+                <LogIn size={16} /> Masuk dengan Google
               </button>
             </div>
           ) : (
-            <div className="border-t border-border bg-surface p-3">
+            <div className="border-t border-border bg-surface p-3 pb-safe sm:pb-3">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -485,18 +488,18 @@ export function ChatWidget() {
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   disabled={isLoading}
-                  className="flex-1 rounded-xl border border-border bg-surface-hover/60 px-3.5 py-2.5 text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
+                  className="flex-1 rounded-xl border border-border bg-surface-hover/60 px-3.5 py-2.5 min-h-[44px] text-sm sm:text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
                 />
 
                 <button
                   type="submit"
                   disabled={!inputValue.trim() || isLoading}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground hover:bg-accent-hover transition-colors disabled:opacity-40"
+                  className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground hover:bg-accent-hover transition-colors disabled:opacity-40"
                 >
                   {isLoading ? (
                     <Loader2 size={16} className="animate-spin" />
                   ) : (
-                    <Send size={15} />
+                    <Send size={16} />
                   )}
                 </button>
               </form>

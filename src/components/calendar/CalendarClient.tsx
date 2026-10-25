@@ -321,32 +321,34 @@ export function CalendarClient({
       {/* Control Bar: Month Navigation & Filter Pills */}
       <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs space-y-4">
         {/* Navigation row */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handlePrev}
-              className="rounded-lg border border-border p-2 text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
-              aria-label="Sebelumnya"
-            >
-              <ChevronLeft size={18} />
-            </button>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={handlePrev}
+                className="rounded-lg border border-border p-2 min-h-[38px] min-w-[38px] flex items-center justify-center text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
+                aria-label="Sebelumnya"
+              >
+                <ChevronLeft size={18} />
+              </button>
 
-            <button
-              onClick={handleToday}
-              className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-surface-hover transition-colors"
-            >
-              Hari Ini
-            </button>
+              <button
+                onClick={handleToday}
+                className="rounded-lg border border-border px-3 py-1.5 min-h-[38px] text-xs font-semibold text-foreground hover:bg-surface-hover transition-colors"
+              >
+                Hari Ini
+              </button>
 
-            <button
-              onClick={handleNext}
-              className="rounded-lg border border-border p-2 text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
-              aria-label="Selanjutnya"
-            >
-              <ChevronRight size={18} />
-            </button>
+              <button
+                onClick={handleNext}
+                className="rounded-lg border border-border p-2 min-h-[38px] min-w-[38px] flex items-center justify-center text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
+                aria-label="Selanjutnya"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
 
-            <span className="text-lg font-bold text-foreground capitalize ml-2">
+            <span className="text-base sm:text-lg font-bold text-foreground capitalize ml-2 truncate">
               {fullMonthTitle}
             </span>
           </div>
@@ -362,18 +364,18 @@ export function CalendarClient({
               placeholder="Cari kompetisi / tahap..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-border bg-surface-hover/50 pl-9 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
+              className="w-full rounded-xl border border-border bg-surface-hover/50 pl-9 pr-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 text-sm sm:text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
             />
           </div>
         </div>
 
-        {/* Filter selection row */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border/60">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Filter selection row (Horizontal scroll on mobile) */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-3 border-t border-border/60">
+          <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 flex items-center gap-2 pb-1.5 sm:pb-0 scrollbar-none touch-momentum">
             {/* Joined Only Toggle */}
             <button
               onClick={() => setShowMyOnly(!showMyOnly)}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors ${
+              className={`shrink-0 flex items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-xs font-medium border transition-colors ${
                 showMyOnly
                   ? 'bg-accent/15 border-accent text-accent font-semibold'
                   : 'bg-surface border-border text-muted hover:text-foreground'
@@ -389,11 +391,11 @@ export function CalendarClient({
             </button>
 
             {/* Category Dropdown */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-foreground font-medium focus:border-accent focus:outline-none cursor-pointer pr-7 appearance-none"
+                className="rounded-lg border border-border bg-surface px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-xs text-foreground font-medium focus:border-accent focus:outline-none cursor-pointer pr-7 appearance-none"
               >
                 <option value="all">Semua Kategori</option>
                 {Object.entries(CATEGORY_LABELS).map(([cat, label]) => (
@@ -407,13 +409,12 @@ export function CalendarClient({
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
               />
             </div>
-
             {/* Stage Type Dropdown */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <select
                 value={selectedStageType}
                 onChange={(e) => setSelectedStageType(e.target.value)}
-                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-foreground font-medium focus:border-accent focus:outline-none cursor-pointer pr-7 appearance-none"
+                className="rounded-lg border border-border bg-surface px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-xs text-foreground font-medium focus:border-accent focus:outline-none cursor-pointer pr-7 appearance-none"
               >
                 <option value="all">Semua Tahap</option>
                 {Object.entries(STAGE_TYPE_LABELS).map(([type, label]) => (
@@ -435,7 +436,7 @@ export function CalendarClient({
               searchQuery) && (
               <button
                 onClick={resetFilters}
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
+                className="shrink-0 flex items-center gap-1 rounded-lg px-2.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-xs text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
                 title="Reset Filter"
               >
                 <RotateCcw size={12} />

@@ -86,7 +86,7 @@ export function MyCompetitionsClient({
         <div className="flex items-center rounded-xl border border-border bg-surface p-1 text-xs font-semibold">
           <button
             onClick={() => setActiveTab('timeline')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 transition-colors ${
+            className={`flex items-center justify-center gap-1.5 rounded-lg px-3 sm:px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 transition-colors ${
               activeTab === 'timeline'
                 ? 'bg-accent text-accent-foreground shadow-xs'
                 : 'text-muted hover:text-foreground'
@@ -97,7 +97,7 @@ export function MyCompetitionsClient({
           </button>
           <button
             onClick={() => setActiveTab('list')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 transition-colors ${
+            className={`flex items-center justify-center gap-1.5 rounded-lg px-3 sm:px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 transition-colors ${
               activeTab === 'list'
                 ? 'bg-accent text-accent-foreground shadow-xs'
                 : 'text-muted hover:text-foreground'
@@ -110,81 +110,77 @@ export function MyCompetitionsClient({
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Total Diikuti */}
-        <div className="rounded-2xl border border-border bg-surface p-4.5 shadow-xs">
+        <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted">Kompetisi Diikuti</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent/10 text-accent">
-              <Trophy size={16} />
+            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-accent/10 text-accent">
+              <Trophy size={15} />
             </span>
           </div>
-          <p className="text-2xl font-bold text-foreground mt-2">{totalCompetitions}</p>
-          <p className="text-[11px] text-muted mt-0.5">Program aktif tersimpan</p>
+          <p className="text-xl sm:text-2xl font-bold text-foreground mt-1.5 sm:mt-2">{totalCompetitions}</p>
+          <p className="text-[10px] sm:text-[11px] text-muted mt-0.5 truncate">Program aktif tersimpan</p>
         </div>
 
         {/* Total Biaya Pendaftaran */}
-        <div className="rounded-2xl border border-border bg-surface p-4.5 shadow-xs">
+        <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted">Total Biaya Masuk</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
-              <DollarSign size={16} />
+            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
+              <DollarSign size={15} />
             </span>
           </div>
-          <p className="text-2xl font-bold text-foreground mt-2">
+          <p className="text-xl sm:text-2xl font-bold text-foreground mt-1.5 sm:mt-2 truncate">
             {totalFees > 0 ? formatIDR(totalFees) : 'Rp 0'}
           </p>
-          <p className="text-[11px] text-muted mt-0.5">Akumulasi pengeluaran registrasi</p>
+          <p className="text-[10px] sm:text-[11px] text-muted mt-0.5 truncate">Akumulasi registrasi</p>
         </div>
 
         {/* Bentrok Jadwal Terdeteksi */}
-        <div className="rounded-2xl border border-border bg-surface p-4.5 shadow-xs">
+        <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted">Bentrok Jadwal</span>
             <span
-              className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+              className={`flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl ${
                 totalConflicts > 0
                   ? 'bg-amber-500/20 text-amber-500 animate-pulse'
                   : 'bg-surface-hover text-muted'
               }`}
             >
-              <AlertTriangle size={16} />
+              <AlertTriangle size={15} />
             </span>
           </div>
           <p
-            className={`text-2xl font-bold mt-2 ${
+            className={`text-xl sm:text-2xl font-bold mt-1.5 sm:mt-2 ${
               totalConflicts > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground'
             }`}
           >
             {totalConflicts}
           </p>
-          <p className="text-[11px] text-muted mt-0.5">
-            {totalConflicts > 0 ? 'Perlu penyesuaian jadwal' : 'Jadwal aman terkendali'}
+          <p className="text-[10px] sm:text-[11px] text-muted mt-0.5 truncate">
+            {totalConflicts > 0 ? 'Perlu penyesuaian' : 'Jadwal aman terkendali'}
           </p>
         </div>
 
         {/* Deadline Terdekat */}
-        <div className="rounded-2xl border border-border bg-surface p-4.5 shadow-xs">
+        <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted">Batas Terdekat</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500">
-              <Clock size={16} />
+            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500">
+              <Clock size={15} />
             </span>
           </div>
-          {nearestDeadline ? (
-            <div>
-              <p className="text-sm font-bold text-foreground mt-2 truncate">
-                {nearestDeadline.daysRemaining === 0
-                  ? 'Hari ini!'
-                  : `${nearestDeadline.daysRemaining} hari lagi`}
-              </p>
-              <p className="text-[11px] text-muted truncate mt-0.5">
-                {nearestDeadline.compName} ({nearestDeadline.stageName})
-              </p>
-            </div>
-          ) : (
-            <p className="text-xs text-muted mt-3 italic">Belum ada deadline</p>
-          )}
+          <p className="text-xl sm:text-2xl font-bold text-foreground mt-1.5 sm:mt-2 truncate">
+            {nearestDeadline
+              ? nearestDeadline.daysRemaining === 0
+                ? 'Hari Ini!'
+                : `${nearestDeadline.daysRemaining} hari lagi`
+              : '-'}
+          </p>
+          <p className="text-[10px] sm:text-[11px] text-muted mt-0.5 truncate">
+            {nearestDeadline ? nearestDeadline.stageName : 'Belum ada jadwal'}
+          </p>
         </div>
       </div>
 

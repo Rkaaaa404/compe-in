@@ -35,6 +35,7 @@ import {
   ExternalLink,
   Building,
   Sparkles,
+  BookOpen,
 } from 'lucide-react';
 
 interface PageProps {
@@ -192,6 +193,75 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
         </div>
       </div>
 
+      {/* Mobile Quick-Action Card (lg:hidden) */}
+      <div className="lg:hidden space-y-4">
+        <div className="rounded-2xl border border-accent/40 bg-accent/5 p-4 sm:p-5 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 font-bold text-foreground text-sm">
+              <Sparkles size={18} className="text-accent" />
+              <span>{userJoinData ? 'Status Pendaftaran' : 'Ikuti Kompetisi'}</span>
+            </div>
+            {nearestStage && daysRemaining !== null && (
+              <span
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                  daysRemaining <= 3
+                    ? 'bg-rose-500/20 text-rose-500 border border-rose-500/30'
+                    : daysRemaining <= 7
+                      ? 'bg-amber-500/20 text-amber-500 border border-amber-500/30'
+                      : 'bg-accent/20 text-accent border border-accent/30'
+                }`}
+              >
+                {daysRemaining === 0
+                  ? 'Hari Ini!'
+                  : daysRemaining > 0
+                    ? `${daysRemaining} Hari Lagi`
+                    : 'Selesai'}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-muted leading-relaxed">
+            {userJoinData
+              ? 'Anda telah mengikuti kompetisi ini. Seluruh jadwal dan batas waktu telah tersimpan di kalender & timeline pribadi Anda.'
+              : 'Ikuti kompetisi ini untuk memasukkannya ke Gantt timeline pribadi dan mengaktifkan deteksi bentrok jadwal otomatis.'}
+          </p>
+          <JoinButton
+            competition={competition}
+            isJoined={!!userJoinData}
+            registeredStageId={userJoinData?.registered_stage_id}
+            feePaidIdr={userJoinData?.fee_paid_idr}
+            notes={userJoinData?.notes}
+            className="w-full justify-center min-h-[44px]"
+            size="lg"
+          />
+
+          {/* Quick External Links on Mobile */}
+          {(competition.website_url || competition.guidebook_url) && (
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-accent/20">
+              {competition.website_url && (
+                <a
+                  href={competition.website_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-center gap-1.5 p-2 rounded-xl bg-surface border border-border text-xs font-semibold text-foreground hover:bg-surface-hover transition-colors min-h-[40px]"
+                >
+                  <Globe size={13} className="text-accent" /> Website
+                </a>
+              )}
+              {competition.guidebook_url && (
+                <a
+                  href={competition.guidebook_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-center gap-1.5 p-2 rounded-xl bg-surface border border-border text-xs font-semibold text-foreground hover:bg-surface-hover transition-colors min-h-[40px]"
+                >
+                  <BookOpen size={13} className="text-accent" /> Panduan
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Main Grid: Content (8 cols) + Sidebar (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Left Column: Details & Timeline */}
@@ -327,12 +397,18 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
                       </div>
 
                       {/* Dates */}
-                      <div className="flex items-center gap-4 text-xs text-muted mt-2">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-xs text-muted mt-2.5">
                         <div className="flex items-center gap-1.5">
-                          <Clock size={13} className="text-accent" />
+                          <Clock size={13} className="text-accent shrink-0" />
                           <span>
-                            {formatDateTime(stage.start_date)} —{' '}
-                            {formatDateTime(stage.end_date)}
+                            <span className="text-muted/80">Mulai:</span> {formatDateTime(stage.start_date)}
+                          </span>
+                        </div>
+                        <span className="hidden sm:inline text-border">•</span>
+                        <div className="flex items-center gap-1.5">
+                          <Clock size={13} className="text-accent shrink-0 sm:hidden" />
+                          <span>
+                            <span className="text-muted/80">Deadline:</span> {formatDateTime(stage.end_date)}
                           </span>
                         </div>
                       </div>
@@ -351,8 +427,8 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
                 Perbandingan Biaya & Batch Pendaftaran
               </h2>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-none touch-momentum">
+                <table className="w-full min-w-[500px] text-left text-xs">
                   <thead className="border-b border-border bg-background text-muted">
                     <tr>
                       <th className="py-2.5 px-3 font-semibold">Gelombang</th>
