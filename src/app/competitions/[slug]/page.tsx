@@ -20,7 +20,7 @@ import {
 } from '@/lib/utils/dates';
 import { getNearestDeadline } from '@/lib/utils/status';
 import { getPosterUrl } from '@/lib/utils/posters';
-import { formatTeamSize } from '@/lib/utils/competitions';
+import { formatTeamSize, formatPreLineText } from '@/lib/utils/competitions';
 import { CompetitionActions } from '@/components/competitions/CompetitionActions';
 import { JoinButton } from '@/components/competitions/JoinButton';
 import { InstagramIcon } from '@/components/ui/Icons';
@@ -208,7 +208,9 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
                       ? 'bg-amber-500/15 text-amber-500 border border-amber-500/25'
                       : competition.status === 'ongoing'
                         ? 'bg-blue-500/15 text-blue-500 border border-blue-500/25'
-                        : 'bg-slate-500/15 text-slate-500 border border-slate-500/25'
+                        : competition.status === 'unscheduled'
+                          ? 'bg-zinc-500/15 text-muted border border-border'
+                          : 'bg-slate-500/15 text-slate-500 border border-slate-500/25'
               }`}
             >
               ● {STATUS_LABELS[competition.status]}
@@ -301,8 +303,12 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
           </div>
           <p className="text-xs text-muted leading-relaxed">
             {userJoinData
-              ? 'Anda telah mengikuti kompetisi ini. Seluruh jadwal dan batas waktu telah tersimpan di kalender & timeline pribadi Anda.'
-              : 'Ikuti kompetisi ini untuk memasukkannya ke Gantt timeline pribadi dan mengaktifkan deteksi bentrok jadwal otomatis.'}
+              ? competition.stages.length === 0
+                ? 'Keikutsertaan tercatat pada daftar kompetisi Anda. Belum ada jadwal untuk kalender atau deteksi bentrok.'
+                : 'Anda telah mengikuti kompetisi ini. Seluruh jadwal dan batas waktu telah tersimpan di kalender & timeline pribadi Anda.'
+              : competition.stages.length === 0
+                ? 'Keikutsertaan dapat dicatat, tetapi belum ada jadwal untuk kalender atau deteksi bentrok.'
+                : 'Ikuti kompetisi ini untuk memasukkannya ke Gantt timeline pribadi dan mengaktifkan deteksi bentrok jadwal otomatis.'}
           </p>
           <JoinButton
             competition={competition}
@@ -405,8 +411,8 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
             {competition.prize_details && (
               <div className="pt-2 border-t border-border/60">
                 <h3 className="text-xs font-semibold text-muted mb-1.5">Rincian Hadiah</h3>
-                <div className="text-sm text-foreground/90 whitespace-pre-line leading-relaxed">
-                  {competition.prize_details}
+                <div className="text-sm text-foreground/90 whitespace-pre-line leading-relaxed break-words [overflow-wrap:anywhere]">
+                  {formatPreLineText(competition.prize_details)}
                 </div>
               </div>
             )}
@@ -419,8 +425,8 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
               <h2 className="text-lg font-bold text-foreground">
                 Tentang Kompetisi
               </h2>
-              <div className="text-sm text-foreground/90 whitespace-pre-line leading-relaxed">
-                {competition.description}
+              <div className="text-sm text-foreground/90 whitespace-pre-line leading-relaxed break-words [overflow-wrap:anywhere]">
+                {formatPreLineText(competition.description)}
               </div>
             </div>
           )}
@@ -442,7 +448,14 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
               </span>
             </div>
 
-            <div className="relative pl-6 space-y-8 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-border">
+            {competition.stages.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-6 text-center">
+                <p className="text-xs sm:text-sm text-muted">
+                  Jadwal lengkap belum tersedia. Tanggal atau tahapan yang sudah diumumkan tercantum pada deskripsi; tidak ada deadline kalender yang diasumsikan.
+                </p>
+              </div>
+            ) : (
+              <div className="relative pl-6 space-y-8 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-border">
               {competition.stages.map((stage: Stage) => {
                 const isPast = new Date(stage.end_date) < new Date();
                 const isNow =
@@ -580,6 +593,7 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
                 );
               })}
             </div>
+            )}
           </div>
 
           {/* Registration Batch Comparison Table */}
@@ -638,8 +652,12 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
             </div>
             <p className="text-xs text-muted leading-relaxed">
               {userJoinData
-                ? 'Anda telah mengikuti kompetisi ini. Seluruh jadwal dan batas waktu telah tersimpan di kalender & timeline pribadi Anda.'
-                : 'Ikuti kompetisi ini untuk memasukkannya ke Gantt timeline pribadi dan mengaktifkan deteksi bentrok jadwal otomatis.'}
+                ? competition.stages.length === 0
+                  ? 'Keikutsertaan tercatat pada daftar kompetisi Anda. Belum ada jadwal untuk kalender atau deteksi bentrok.'
+                  : 'Anda telah mengikuti kompetisi ini. Seluruh jadwal dan batas waktu telah tersimpan di kalender & timeline pribadi Anda.'
+                : competition.stages.length === 0
+                  ? 'Keikutsertaan dapat dicatat, tetapi belum ada jadwal untuk kalender atau deteksi bentrok.'
+                  : 'Ikuti kompetisi ini untuk memasukkannya ke Gantt timeline pribadi dan mengaktifkan deteksi bentrok jadwal otomatis.'}
             </p>
             <JoinButton
               competition={competition}

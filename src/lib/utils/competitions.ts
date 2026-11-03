@@ -14,3 +14,8 @@ export function formatTeamSize(
   if (maxVal !== null) return `Maksimal ${maxVal} orang/tim`;
   return null;
 }
+
+export function formatPreLineText(text: string | null | undefined): string {
+  if (!text) return '';
+  return text.replace(/\\r/g, '').replace(/\r/g, '').replace(/\\n/g, '\n');
+}

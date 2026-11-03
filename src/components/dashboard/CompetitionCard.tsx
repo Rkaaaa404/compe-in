@@ -55,40 +55,45 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
           {/* Gradient Overlay */}
           <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/30" />
 
-          {/* Category & Level Badges */}
-          <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 flex items-center gap-1.5 flex-wrap max-w-[calc(100%-80px)]">
-            <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-surface/90 backdrop-blur-md text-foreground border border-border/80 shadow-sm">
-              {CATEGORY_LABELS[competition.category]}
-            </span>
-            {competition.level && (
-              <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-black/40 backdrop-blur-md text-white border border-white/20">
-                {LEVEL_LABELS[competition.level]}
+          {/* Top Badges Overlay */}
+          <div className="absolute top-2.5 inset-x-2.5 sm:top-3 sm:inset-x-3 flex items-start justify-between gap-1.5 pointer-events-none">
+            {/* Category, Level, & Team Badges */}
+            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+              <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-surface/90 backdrop-blur-md text-foreground border border-border/80 shadow-sm shrink-0">
+                {CATEGORY_LABELS[competition.category]}
               </span>
-            )}
-            {competition.visibility === 'teams' && (
-              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-surface/95 text-accent border border-accent/30 shadow-sm">
-                Khusus tim
-              </span>
-            )}
-          </div>
+              {competition.level && (
+                <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-black/40 backdrop-blur-md text-white border border-white/20 shrink-0">
+                  {LEVEL_LABELS[competition.level]}
+                </span>
+              )}
+              {competition.visibility === 'teams' && (
+                <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-surface/95 text-accent border border-accent/30 shadow-sm shrink-0">
+                  Khusus tim
+                </span>
+              )}
+            </div>
 
-          {/* Status Pill */}
-          <div className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3">
-            <span
-              className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border ${
-                competition.status === 'upcoming'
-                  ? 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30'
-                  : competition.status === 'open'
-                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
-                    : competition.status === 'closing_soon'
-                      ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
-                      : competition.status === 'ongoing'
-                        ? 'bg-blue-500/20 text-blue-400 border-blue-500/30'
-                        : 'bg-slate-500/20 text-slate-400 border-slate-500/30'
-              }`}
-            >
-              ● {STATUS_LABELS[competition.status]}
-            </span>
+            {/* Status Pill */}
+            <div className="shrink-0">
+              <span
+                className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border inline-block whitespace-nowrap ${
+                  competition.status === 'upcoming'
+                    ? 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30'
+                    : competition.status === 'open'
+                      ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                      : competition.status === 'closing_soon'
+                        ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                        : competition.status === 'ongoing'
+                          ? 'bg-blue-500/20 text-blue-400 border-blue-500/30'
+                          : competition.status === 'unscheduled'
+                            ? 'bg-zinc-500/20 text-zinc-300 border-zinc-500/30'
+                            : 'bg-slate-500/20 text-slate-400 border-slate-500/30'
+                }`}
+              >
+                ● {STATUS_LABELS[competition.status]}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -156,14 +161,18 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
           {/* Price / Fee */}
           <div className="flex items-center gap-1.5 font-semibold shrink-0">
             <Coins size={13} className="text-accent" />
-            {competition.is_free ? (
+            {competition.is_free === true ? (
               <span className="text-emerald-500 font-bold">Gratis</span>
-            ) : competition.min_price_idr ? (
-              <span className="text-foreground">
-                Mulai {formatIDR(competition.min_price_idr)}
-              </span>
+            ) : competition.is_free === false ? (
+              competition.min_price_idr ? (
+                <span className="text-foreground">
+                  Mulai {formatIDR(competition.min_price_idr)}
+                </span>
+              ) : (
+                <span className="text-foreground">Berbayar</span>
+              )
             ) : (
-              <span className="text-foreground">Berbayar</span>
+              <span className="text-muted">Biaya belum diketahui</span>
             )}
           </div>
 
