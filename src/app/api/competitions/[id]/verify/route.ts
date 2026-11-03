@@ -21,9 +21,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
     }
 
     const verifiedAt = await verifyCompetition(id, user.id);
-    return NextResponse.json({ success: true, verifiedAt });
+    return NextResponse.json({ success: true, verifiedAt }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: unknown) {
     const errorResponse = handleRouteError(err);
-    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }

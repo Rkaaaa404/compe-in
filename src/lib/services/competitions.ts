@@ -33,6 +33,57 @@ export interface SearchParams {
 // searchCompetitions — used by Dashboard and Chatbot
 // ---------------------------------------------------------------------------
 
+function extractAudienceWorkspaceIds(row: Record<string, unknown>): string[] {
+  if (Array.isArray(row.audience_workspace_ids)) {
+    return (row.audience_workspace_ids as unknown[])
+      .filter((id): id is string => typeof id === 'string');
+  }
+  if (Array.isArray(row.competition_audiences)) {
+    return (row.competition_audiences as Array<{ workspace_id?: unknown }>)
+      .map((entry) => entry?.workspace_id)
+      .filter((id): id is string => typeof id === 'string');
+  }
+  return [];
+}
+
+function normalizeCompetition(row: Record<string, unknown>): Competition {
+  const rawPrize = row.prize_pool_idr;
+  const prizePoolIdr =
+    typeof rawPrize === 'number'
+      ? rawPrize
+      : typeof rawPrize === 'string' && rawPrize.trim() !== ''
+      ? Number(rawPrize)
+      : null;
+
+  return {
+    id: row.id as string,
+    created_by: row.created_by as string,
+    name: row.name as string,
+    slug: row.slug as string,
+    description: (row.description as string) || null,
+    category: row.category as CompetitionCategory,
+    level: (row.level as CompetitionLevel) || null,
+    organizer: (row.organizer as string) || null,
+    website_url: (row.website_url as string) || null,
+    guidebook_url: (row.guidebook_url as string) || null,
+    source_url: (row.source_url as string) || null,
+    instagram_url: (row.instagram_url as string) || null,
+    linkedin_url: (row.linkedin_url as string) || null,
+    contact_url: (row.contact_url as string) || null,
+    image_path: (row.image_path as string) || null,
+    prize_pool_idr: prizePoolIdr,
+    prize_details: (row.prize_details as string) || null,
+    team_size_min: typeof row.team_size_min === 'number' ? row.team_size_min : null,
+    team_size_max: typeof row.team_size_max === 'number' ? row.team_size_max : null,
+    visibility: (row.visibility as 'public' | 'teams') || 'public',
+    audience_workspace_ids: extractAudienceWorkspaceIds(row),
+    status: (row.status as CompetitionStatus) || 'upcoming',
+    created_at: row.created_at as string,
+    updated_at: row.updated_at as string,
+    last_verified_at: (row.last_verified_at as string) || null,
+  };
+}
+
 export async function getAllCompetitionCards(): Promise<CompetitionCard[]> {
   const supabase = await createClient();
   const allRows: Record<string, unknown>[] = [];
@@ -42,7 +93,7 @@ export async function getAllCompetitionCards(): Promise<CompetitionCard[]> {
   while (true) {
     const { data, error } = await supabase
       .from('competitions')
-      .select('*, stages(*)')
+      .select('*, stages(*), competition_audiences(workspace_id)')
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, from + pageSize - 1);
@@ -79,22 +130,9 @@ function rowToCompetitionCard(row: Record<string, unknown>): CompetitionCard {
       ? Math.min(...paidRegStages.map((s) => s.price_idr || 0))
       : null;
 
+  const base = normalizeCompetition(row);
   return {
-    id: row.id as string,
-    created_by: row.created_by as string,
-    name: row.name as string,
-    slug: row.slug as string,
-    description: (row.description as string) || null,
-    category: row.category as CompetitionCategory,
-    level: (row.level as CompetitionLevel) || null,
-    organizer: (row.organizer as string) || null,
-    website_url: (row.website_url as string) || null,
-    guidebook_url: (row.guidebook_url as string) || null,
-    source_url: (row.source_url as string) || null,
-    instagram_url: (row.instagram_url as string) || null,
-    linkedin_url: (row.linkedin_url as string) || null,
-    contact_url: (row.contact_url as string) || null,
-    image_path: (row.image_path as string) || null,
+    ...base,
     status,
     nearest_deadline: nearestStage?.end_date ?? null,
     nearest_stage_name: nearestStage?.name ?? null,
@@ -103,9 +141,6 @@ function rowToCompetitionCard(row: Record<string, unknown>): CompetitionCard {
     is_free: isFreeComp,
     min_price_idr: minPrice,
     stages_count: stages.length,
-    created_at: row.created_at as string,
-    updated_at: row.updated_at as string,
-    last_verified_at: (row.last_verified_at as string) || null,
   };
 }
 
@@ -191,7 +226,7 @@ export async function getAllCompetitionsWithStages(): Promise<CompetitionWithSta
   while (true) {
     const { data, error } = await supabase
       .from('competitions')
-      .select('*, stages(*)')
+      .select('*, stages(*), competition_audiences(workspace_id)')
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, from + pageSize - 1);
@@ -214,11 +249,12 @@ export async function getAllCompetitionsWithStages(): Promise<CompetitionWithSta
         a.sort_order - b.sort_order
     );
 
+    const base = normalizeCompetition(row);
     return {
-      ...row,
+      ...base,
       stages,
       status: computeStatus(stages),
-    } as unknown as CompetitionWithStages;
+    } as CompetitionWithStages;
   });
 }
 
@@ -233,7 +269,7 @@ export async function getCompetitionBySlug(
 
   const { data, error } = await supabase
     .from('competitions')
-    .select('*, stages(*)')
+    .select('*, stages(*), competition_audiences(workspace_id)')
     .eq('slug', slug)
     .maybeSingle();
 
@@ -248,11 +284,12 @@ export async function getCompetitionBySlug(
     (a, b) => a.sort_order - b.sort_order
   );
 
+  const base = normalizeCompetition(data as Record<string, unknown>);
   return {
-    ...data,
+    ...base,
     stages,
     status: computeStatus(stages),
-  } as unknown as CompetitionWithStages;
+  } as CompetitionWithStages;
 }
 
 export async function getCompetitionById(
@@ -262,7 +299,7 @@ export async function getCompetitionById(
 
   const { data, error } = await supabase
     .from('competitions')
-    .select('*, stages(*)')
+    .select('*, stages(*), competition_audiences(workspace_id)')
     .eq('id', id)
     .maybeSingle();
 
@@ -277,11 +314,12 @@ export async function getCompetitionById(
     (a, b) => a.sort_order - b.sort_order
   );
 
+  const base = normalizeCompetition(data as Record<string, unknown>);
   return {
-    ...data,
+    ...base,
     stages,
     status: computeStatus(stages),
-  } as unknown as CompetitionWithStages;
+  } as CompetitionWithStages;
 }
 
 // ---------------------------------------------------------------------------
@@ -297,7 +335,7 @@ export async function getUpcomingDeadlines(
 
   const { data, error } = await supabase
     .from('stages')
-    .select('*, competition:competitions(*)')
+    .select('*, competition:competitions(*, competition_audiences(workspace_id))')
     .eq('type', 'registration')
     .lte('start_date', nowIso)
     .gt('end_date', nowIso)
@@ -310,11 +348,13 @@ export async function getUpcomingDeadlines(
 
   if (!data) return [];
 
-  return data.map((row) => ({
-    competition: row.competition as unknown as Competition,
-    stage: row as unknown as Stage,
-    days_remaining: daysUntil(row.end_date, now),
-  }));
+  return data
+    .filter((row) => row.competition != null && typeof row.competition === 'object')
+    .map((row) => ({
+      competition: normalizeCompetition(row.competition as Record<string, unknown>),
+      stage: row as unknown as Stage,
+      days_remaining: daysUntil(row.end_date, now),
+    }));
 }
 
 // ---------------------------------------------------------------------------
@@ -331,7 +371,7 @@ export async function createCompetition(
   let slug = generateSlug(data.competition.name);
   if (!slug) slug = 'kompetisi';
 
-  const compPayload = {
+  const compPayload: Record<string, unknown> = {
     name: data.competition.name,
     slug,
     description: data.competition.description || null,
@@ -345,6 +385,12 @@ export async function createCompetition(
     linkedin_url: data.competition.linkedin_url || null,
     contact_url: data.competition.contact_url || null,
     image_path: data.competition.image_path || null,
+    prize_pool_idr: data.competition.prize_pool_idr ?? null,
+    prize_details: data.competition.prize_details || null,
+    team_size_min: data.competition.team_size_min ?? null,
+    team_size_max: data.competition.team_size_max ?? null,
+    visibility: data.competition.visibility ?? 'public',
+    audience_workspace_ids: data.competition.audience_workspace_ids ?? [],
   };
 
   const stagesPayload = data.stages.map((s, idx) => ({
@@ -371,15 +417,14 @@ export async function createCompetition(
     throw new ServiceError(400, error.message || 'Gagal menyimpan kompetisi');
   }
 
-  const resultObj = rpcResult as { competition: Competition; stages: Stage[] };
-  const compRow = resultObj.competition;
+  const resultObj = rpcResult as { competition: Record<string, unknown>; stages: Stage[] };
   const stages = resultObj.stages || [];
-
+  const base = normalizeCompetition(resultObj.competition);
   return {
-    ...compRow,
+    ...base,
     stages,
     status: computeStatus(stages),
-  } as CompetitionWithStages;
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -394,7 +439,7 @@ export async function updateCompetition(
   void _userId;
   const supabase = await createClient();
 
-  const compPayload = {
+  const compPayload: Record<string, unknown> = {
     name: data.competition.name,
     description: data.competition.description || null,
     category: data.competition.category,
@@ -407,7 +452,16 @@ export async function updateCompetition(
     linkedin_url: data.competition.linkedin_url || null,
     contact_url: data.competition.contact_url || null,
     image_path: data.competition.image_path || null,
+    prize_pool_idr: data.competition.prize_pool_idr,
+    prize_details: data.competition.prize_details,
+    team_size_min: data.competition.team_size_min,
+    team_size_max: data.competition.team_size_max,
   };
+
+  if (data.competition.visibility !== undefined) {
+    compPayload.visibility = data.competition.visibility;
+    compPayload.audience_workspace_ids = data.competition.audience_workspace_ids ?? [];
+  }
 
   const stagesPayload = data.stages.map((s, idx) => ({
     id: s.id,
@@ -432,7 +486,7 @@ export async function updateCompetition(
   );
 
   if (error) {
-    if (error.message.includes('tidak ditemukan')) {
+    if (error.message === 'Kompetisi tidak ditemukan') {
       throw new ServiceError(404, error.message);
     }
     if (error.message.includes('izin')) {
@@ -441,15 +495,14 @@ export async function updateCompetition(
     throw new ServiceError(400, error.message || 'Gagal memperbarui kompetisi');
   }
 
-  const resultObj = rpcResult as { competition: Competition; stages: Stage[] };
-  const compRow = resultObj.competition;
+  const resultObj = rpcResult as { competition: Record<string, unknown>; stages: Stage[] };
   const stages = resultObj.stages || [];
-
+  const base = normalizeCompetition(resultObj.competition);
   return {
-    ...compRow,
+    ...base,
     stages,
     status: computeStatus(stages),
-  } as CompetitionWithStages;
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -466,11 +519,12 @@ export async function deleteCompetition(
     .from('competitions')
     .select('id, created_by')
     .eq('id', id)
-    .single();
+    .maybeSingle();
 
-  if (findErr || !existing) {
-    throw new Error('Kompetisi tidak ditemukan');
+  if (findErr) {
+    throw new ServiceError(500, findErr.message || 'Gagal memuat kompetisi');
   }
+  if (!existing) throw new ServiceError(404, 'Kompetisi tidak ditemukan');
 
   const { data: userProfile } = await supabase
     .from('users')
@@ -481,12 +535,21 @@ export async function deleteCompetition(
   const isAdmin = userProfile?.role === 'admin';
 
   if (existing.created_by !== userId && !isAdmin) {
-    throw new Error('Anda tidak memiliki izin untuk menghapus kompetisi ini');
+    throw new ServiceError(403, 'Anda tidak memiliki izin untuk menghapus kompetisi ini');
   }
 
-  const { error } = await supabase.from('competitions').delete().eq('id', id);
+  const { data: deleted, error } = await supabase
+    .from('competitions')
+    .delete()
+    .eq('id', id)
+    .select('id');
+
   if (error) {
-    throw new Error(error.message || 'Gagal menghapus kompetisi');
+    throw new ServiceError(500, error.message || 'Gagal menghapus kompetisi');
+  }
+
+  if (!deleted || deleted.length === 0) {
+    throw new ServiceError(404, 'Kompetisi tidak ditemukan');
   }
 
   return true;

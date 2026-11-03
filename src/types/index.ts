@@ -77,6 +77,12 @@ export interface Competition {
   linkedin_url: string | null;
   contact_url: string | null;
   image_path: string | null;
+  prize_pool_idr: number | null;
+  prize_details: string | null;
+  team_size_min: number | null;
+  team_size_max: number | null;
+  visibility: 'public' | 'teams';
+  audience_workspace_ids: string[];
   status: CompetitionStatus;
   created_at: string;
   updated_at: string;

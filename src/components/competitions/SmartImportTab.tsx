@@ -29,6 +29,7 @@ Diselenggarakan oleh BEM Fakultas Ilmu Komputer Universitas Indonesia & PT Tech 
 
 Kategori: Software Engineering & AI Hackathon
 Tingkat: Nasional (Mahasiswa D3/D4/S1 seluruh Indonesia)
+Total hadiah Rp25.000.000; juara 1 Rp15.000.000, juara 2 Rp10.000.000 dan sertifikat; tim 2–4 orang.
 
 Jadwal & Tahapan Kegiatan:
 1. Pendaftaran Early Bird: 10 Oktober 2026 s.d. 25 Oktober 2026. Biaya: Rp 50.000 per tim.
@@ -142,6 +143,12 @@ Narahubung WhatsApp: 081298765432 (Kak Sarah)`;
           linkedin_url: '',
           contact_url: typeof extracted.contact_url === 'string' ? extracted.contact_url : '',
           image_path: '',
+          prize_pool_idr: typeof extracted.prize_pool_idr === 'number' ? extracted.prize_pool_idr : null,
+          prize_details: typeof extracted.prize_details === 'string' ? extracted.prize_details : '',
+          team_size_min: typeof extracted.team_size_min === 'number' ? extracted.team_size_min : null,
+          team_size_max: typeof extracted.team_size_max === 'number' ? extracted.team_size_max : null,
+          visibility: 'public',
+          audience_workspace_ids: [],
         },
         stages: formattedStages,
       };

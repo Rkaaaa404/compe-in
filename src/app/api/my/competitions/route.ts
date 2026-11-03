@@ -24,10 +24,10 @@ export async function GET() {
     }
 
     const competitions = await getUserCompetitions(user.id);
-    return NextResponse.json({ success: true, competitions });
+    return NextResponse.json({ success: true, competitions }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: unknown) {
     const errorResponse = handleRouteError(err);
-    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }
 
@@ -60,10 +60,10 @@ export async function POST(request: Request) {
       notes,
     });
 
-    return NextResponse.json({ success: true, joined });
+    return NextResponse.json({ success: true, joined }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: unknown) {
     const errorResponse = handleRouteError(err);
-    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }
 
@@ -90,9 +90,9 @@ export async function DELETE(request: Request) {
     return NextResponse.json({
       success: true,
       message: 'Berhasil berhenti mengikuti kompetisi',
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: unknown) {
     const errorResponse = handleRouteError(err);
-    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }

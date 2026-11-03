@@ -19,6 +19,8 @@ import {
   formatIDR,
 } from '@/lib/utils/dates';
 import { getNearestDeadline } from '@/lib/utils/status';
+import { getPosterUrl } from '@/lib/utils/posters';
+import { formatTeamSize } from '@/lib/utils/competitions';
 import { CompetitionActions } from '@/components/competitions/CompetitionActions';
 import { JoinButton } from '@/components/competitions/JoinButton';
 import { InstagramIcon } from '@/components/ui/Icons';
@@ -37,6 +39,8 @@ import {
   Sparkles,
   BookOpen,
   ChevronDown,
+  Trophy,
+  Users,
 } from 'lucide-react';
 
 const QISKIT_WORKSHOP_SESSIONS = [
@@ -153,13 +157,15 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
     (s) => s.type === 'registration'
   );
 
+  const posterUrl = getPosterUrl(competition.image_path);
+  const teamSizeText = formatTeamSize(competition.team_size_min, competition.team_size_max);
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       {/* Top back navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors"
+          className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-accent"
         >
           <ArrowLeft size={15} /> Kembali ke Dashboard
         </Link>
@@ -173,10 +179,10 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
 
       {/* Hero Banner Header */}
       <div className="relative rounded-3xl overflow-hidden border border-border bg-surface shadow-sm">
-        {competition.image_path ? (
+        {posterUrl ? (
           <div className="relative h-48 sm:h-72 w-full overflow-hidden bg-background">
             <Image
-              src={competition.image_path}
+              src={posterUrl}
               alt={competition.name}
               fill
               className="object-cover"
@@ -215,6 +221,11 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
             {competition.level && (
               <span className="px-3 py-1 rounded-full text-xs font-medium bg-surface border border-border text-muted">
                 {LEVEL_LABELS[competition.level]}
+              </span>
+            )}
+            {competition.visibility === 'teams' && (
+              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary/20 text-accent border border-accent/30">
+                Khusus tim
               </span>
             )}
           </div>
@@ -371,6 +382,36 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
               </div>
             </div>
           )}
+          {/* Prize & Team Size */}
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-4">
+            <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+              <Trophy size={20} className="text-amber-500" />
+              Hadiah & Ketentuan Tim
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div className="p-4 rounded-xl bg-background border border-border space-y-1">
+                <span className="text-xs text-muted">Total Hadiah</span>
+                <p className="text-base font-bold text-foreground">
+                  {competition.prize_pool_idr !== null ? formatIDR(competition.prize_pool_idr) : 'Belum diinformasikan'}
+                </p>
+              </div>
+              <div className="p-4 rounded-xl bg-background border border-border space-y-1">
+                <span className="text-xs text-muted">Ukuran Tim</span>
+                <p className="text-base font-bold text-foreground">
+                  {teamSizeText ?? 'Belum diinformasikan'}
+                </p>
+              </div>
+            </div>
+            {competition.prize_details && (
+              <div className="pt-2 border-t border-border/60">
+                <h3 className="text-xs font-semibold text-muted mb-1.5">Rincian Hadiah</h3>
+                <div className="text-sm text-foreground/90 whitespace-pre-line leading-relaxed">
+                  {competition.prize_details}
+                </div>
+              </div>
+            )}
+          </div>
+
 
           {/* Description */}
           {competition.description && (

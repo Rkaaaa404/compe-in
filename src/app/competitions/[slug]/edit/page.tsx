@@ -1,4 +1,4 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { getCompetitionBySlug } from '@/lib/services/competitions';
 import { requirePageUser } from '@/lib/supabase/auth';
 import { EditCompetitionClient } from './EditCompetitionClient';
@@ -24,9 +24,12 @@ export default async function EditCompetitionPage({ params }: PageProps) {
     .single();
 
   const isAdmin = profile?.role === 'admin';
-  if (competition.created_by !== user.id && !isAdmin) {
-    redirect(`/competitions/${slug}`);
-  }
+  const canManageAudience = isAdmin || competition.created_by === user.id;
 
-  return <EditCompetitionClient competition={competition} />;
+  return (
+    <EditCompetitionClient
+      competition={competition}
+      canManageAudience={canManageAudience}
+    />
+  );
 }

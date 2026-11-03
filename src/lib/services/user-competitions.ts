@@ -22,7 +22,7 @@ export async function getUserCompetitions(
     .select(
       `
       *,
-      competition:competitions(*, stages(*)),
+      competition:competitions(*, stages(*), competition_audiences(workspace_id)),
       registered_stage:stages(*)
     `
     )
@@ -35,31 +35,36 @@ export async function getUserCompetitions(
 
   if (!data) return [];
 
-  return data.map((row) => {
-    const comp = row.competition as unknown as Competition & { stages: Stage[] };
-    const stages = (comp?.stages ?? []).sort(
-      (a, b) => a.sort_order - b.sort_order
-    );
+  return data
+    .filter((row) => row.competition != null && typeof row.competition === 'object')
+    .map((row) => {
+      const comp = row.competition as unknown as Competition & {
+        stages: Stage[];
+        competition_audiences: { workspace_id: string }[];
+      };
+      const stages = (comp.stages ?? []).sort(
+        (a, b) => a.sort_order - b.sort_order
+      );
 
-    return {
-      user_competition: {
-        id: row.id,
-        user_id: row.user_id,
-        competition_id: row.competition_id,
-        registered_stage_id: row.registered_stage_id,
-        fee_paid_idr: row.fee_paid_idr,
-        notes: row.notes,
-        joined_at: row.joined_at,
-      } as UserCompetition,
-      competition: {
-        ...comp,
-        stages: undefined,
-        status: computeStatus(stages),
-      } as Competition,
-      stages,
-      registered_stage: (row.registered_stage as unknown as Stage) ?? null,
-    };
-  });
+      return {
+        user_competition: {
+          id: row.id,
+          user_id: row.user_id,
+          competition_id: row.competition_id,
+          registered_stage_id: row.registered_stage_id,
+          fee_paid_idr: row.fee_paid_idr,
+          notes: row.notes,
+          joined_at: row.joined_at,
+        } as UserCompetition,
+        competition: {
+          ...comp,
+          audience_workspace_ids: comp.competition_audiences.map((audience) => audience.workspace_id),
+          status: computeStatus(stages),
+        },
+        stages,
+        registered_stage: (row.registered_stage as unknown as Stage) ?? null,
+      };
+    });
 }
 
 // ---------------------------------------------------------------------------

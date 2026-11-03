@@ -23,7 +23,10 @@ export function NewCompetitionClient() {
   const [isAiExtracted, setIsAiExtracted] = useState(false);
 
   const handleExtracted = (data: CompetitionDraft) => {
-    setExtractedData(data);
+    setExtractedData({
+      ...data,
+      competition: { ...data.competition, visibility: 'public', audience_workspace_ids: [] },
+    });
     setIsAiExtracted(true);
   };
 
@@ -55,7 +58,7 @@ export function NewCompetitionClient() {
       <div className="flex items-center justify-between">
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors"
+          className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-accent"
         >
           <ArrowLeft size={15} /> Kembali ke Dashboard
         </Link>
@@ -75,10 +78,12 @@ export function NewCompetitionClient() {
       <div className="flex rounded-2xl bg-surface border border-border p-1.5 shadow-sm max-w-md">
         <button
           type="button"
+          aria-pressed={activeTab === 'smart'}
+          aria-controls="smart-import-panel"
           onClick={() => {
             setActiveTab('smart');
           }}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold transition-all ${
+          className={`min-h-11 flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold transition-all focus-visible:outline-2 focus-visible:outline-accent ${
             activeTab === 'smart'
               ? 'bg-accent text-accent-foreground shadow-sm'
               : 'text-muted hover:text-foreground'
@@ -88,10 +93,12 @@ export function NewCompetitionClient() {
         </button>
         <button
           type="button"
+          aria-pressed={activeTab === 'manual'}
+          aria-controls="manual-entry-panel"
           onClick={() => {
             setActiveTab('manual');
           }}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold transition-all ${
+          className={`min-h-11 flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold transition-all focus-visible:outline-2 focus-visible:outline-accent ${
             activeTab === 'manual'
               ? 'bg-accent text-accent-foreground shadow-sm'
               : 'text-muted hover:text-foreground'
@@ -102,17 +109,17 @@ export function NewCompetitionClient() {
       </div>
 
       {/* Main Tab Content */}
-      {activeTab === 'smart' ? (
-        extractedData ? (
+      <div id="smart-import-panel" hidden={activeTab !== 'smart'}>
+        {extractedData ? (
           <div className="space-y-6">
-            <div className="flex items-center justify-between bg-surface border border-border rounded-xl p-3 px-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-surface border border-border rounded-xl p-3 px-4">
               <span className="text-xs text-muted">
                 Menampilkan hasil analisis AI. Silakan koreksi formulir di bawah ini.
               </span>
               <button
                 type="button"
                 onClick={handleResetExtraction}
-                className="flex items-center gap-1.5 text-xs text-accent hover:underline font-medium"
+                className="flex min-h-11 items-center gap-1.5 text-xs text-accent hover:underline font-medium focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <RotateCcw size={13} /> Ekstrak Ulang
               </button>
@@ -128,14 +135,15 @@ export function NewCompetitionClient() {
           </div>
         ) : (
           <SmartImportTab onExtracted={handleExtracted} />
-        )
-      ) : (
+        )}
+      </div>
+      <div id="manual-entry-panel" hidden={activeTab !== 'manual'}>
         <CompetitionForm
           key="manual-form"
           onSubmit={handleSubmit}
           submitButtonText="Publikasikan Kompetisi"
         />
-      )}
+      </div>
     </div>
   );
 }

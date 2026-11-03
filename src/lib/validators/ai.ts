@@ -111,6 +111,36 @@ export const extractionOutputSchema = z.object({
     .nullable()
     .optional()
     .describe('Deskripsi singkat atau tema kompetisi jika ada'),
+  prize_pool_idr: z
+    .number()
+    .int()
+    .min(0)
+    .max(999999999999999)
+    .nullable()
+    .optional()
+    .describe('Total hadiah eksplisit dalam IDR sebagai angka rupiah utuh tanpa pemisah ribuan: Rp12.345.678 berarti 12345678, bukan 1234567 atau 12.345678. Jangan membulatkan atau mengubah digit. Null jika total tidak disebutkan atau dalam mata uang asing.'),
+  prize_details: z
+    .string()
+    .max(5000)
+    .nullable()
+    .optional()
+    .describe('Rincian hadiah (juara 1, 2, 3, fasilitas, sertifikat, atau nominal mata uang asing) sesuai teks sumber.'),
+  team_size_min: z
+    .number()
+    .int()
+    .min(1)
+    .max(2147483647)
+    .nullable()
+    .optional()
+    .describe('Minimal jumlah anggota per tim. Isi 1 jika individu. Biarkan null jika tidak disebutkan.'),
+  team_size_max: z
+    .number()
+    .int()
+    .min(1)
+    .max(2147483647)
+    .nullable()
+    .optional()
+    .describe('Maksimal jumlah anggota per tim. Isi 1 jika individu. Biarkan null jika tidak disebutkan.'),
   website_url: z
     .string()
     .nullable()

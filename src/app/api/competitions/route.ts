@@ -90,10 +90,13 @@ export async function GET(request: NextRequest) {
       offset,
     });
 
-    return NextResponse.json({ success: true, data: competitions });
+    return NextResponse.json(
+      { success: true, data: competitions },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   } catch (err: unknown) {
     const errorResponse = handleRouteError(err);
-    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }
 
@@ -113,14 +116,14 @@ export async function POST(request: NextRequest) {
     const parseResult = competitionWithStagesSchema.safeParse(body);
 
     if (!parseResult.success) {
-      throw new ServiceError(400, 'Data formulir tidak valid', parseResult.error.format());
+      throw new ServiceError(400, parseResult.error.issues[0]?.message || 'Data formulir tidak valid', parseResult.error.format());
     }
 
     const created = await createCompetition(parseResult.data, user.id);
 
-    return NextResponse.json({ success: true, data: created }, { status: 201 });
+    return NextResponse.json({ success: true, data: created }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: unknown) {
     const errorResponse = handleRouteError(err);
-    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }

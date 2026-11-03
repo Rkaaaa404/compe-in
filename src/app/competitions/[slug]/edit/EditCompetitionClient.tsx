@@ -13,10 +13,12 @@ import { toDateTimeInput } from '@/lib/utils/dates';
 
 interface EditCompetitionClientProps {
   competition: CompetitionWithStages;
+  canManageAudience?: boolean;
 }
 
 export function EditCompetitionClient({
   competition,
+  canManageAudience = false,
 }: EditCompetitionClientProps) {
   const router = useRouter();
 
@@ -34,6 +36,12 @@ export function EditCompetitionClient({
       linkedin_url: competition.linkedin_url || '',
       contact_url: competition.contact_url || '',
       image_path: competition.image_path || '',
+      prize_pool_idr: competition.prize_pool_idr,
+      prize_details: competition.prize_details || '',
+      team_size_min: competition.team_size_min,
+      team_size_max: competition.team_size_max,
+      visibility: competition.visibility,
+      audience_workspace_ids: competition.audience_workspace_ids || [],
     },
     stages: competition.stages.map((s, idx) => ({
       id: s.id,
@@ -71,7 +79,7 @@ export function EditCompetitionClient({
       <div className="flex items-center justify-between">
         <Link
           href={`/competitions/${competition.slug}`}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors"
+          className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-accent"
         >
           <ArrowLeft size={15} /> Batal & Kembali ke Detail
         </Link>
@@ -90,6 +98,7 @@ export function EditCompetitionClient({
         initialData={initialFormData}
         onSubmit={handleUpdate}
         submitButtonText="Simpan Perubahan"
+        canManageAudience={canManageAudience}
       />
     </div>
   );

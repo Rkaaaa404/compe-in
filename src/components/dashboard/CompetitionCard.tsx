@@ -8,6 +8,8 @@ import {
 } from '@/types';
 import { formatDate, formatIDR } from '@/lib/utils/dates';
 import { isDataStale } from '@/lib/utils/status';
+import { getPosterUrl } from '@/lib/utils/posters';
+import { formatTeamSize } from '@/lib/utils/competitions';
 import {
   Building,
   Clock,
@@ -16,6 +18,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Trophy,
+  Users,
 } from 'lucide-react';
 
 interface CompetitionCardProps {
@@ -25,17 +28,19 @@ interface CompetitionCardProps {
 export function CompetitionCard({ competition }: CompetitionCardProps) {
   const isStale = isDataStale(competition.last_verified_at);
   const daysRemaining = competition.days_remaining;
+  const posterUrl = getPosterUrl(competition.image_path);
+  const teamSizeText = formatTeamSize(competition.team_size_min, competition.team_size_max);
   return (
     <Link
       href={`/competitions/${competition.slug}`}
-      className="group relative flex flex-col justify-between rounded-2xl border border-border bg-surface hover:border-accent/50 hover:shadow-lg transition-all duration-200 overflow-hidden"
+      className="group relative flex min-w-0 flex-col justify-between rounded-2xl border border-border bg-surface hover:border-accent/50 hover:shadow-lg transition-all duration-200 overflow-hidden focus-visible:outline-2 focus-visible:outline-accent"
     >
       {/* Top Banner & Badges */}
       <div>
         <div className="relative h-36 sm:h-40 w-full overflow-hidden bg-background">
-          {competition.image_path ? (
+          {posterUrl ? (
             <Image
-              src={competition.image_path}
+              src={posterUrl}
               alt={competition.name}
               fill
               className="object-cover group-hover:scale-105 transition-transform duration-300"
@@ -58,6 +63,11 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
             {competition.level && (
               <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-black/40 backdrop-blur-md text-white border border-white/20">
                 {LEVEL_LABELS[competition.level]}
+              </span>
+            )}
+            {competition.visibility === 'teams' && (
+              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-surface/95 text-accent border border-accent/30 shadow-sm">
+                Khusus tim
               </span>
             )}
           </div>
@@ -93,6 +103,18 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
               <p className="text-xs text-muted flex items-center gap-1.5 mt-1 truncate">
                 <Building size={13} className="text-accent shrink-0" />
                 <span className="truncate">{competition.organizer}</span>
+              </p>
+            )}
+            {competition.prize_pool_idr !== null && (
+              <p className="text-xs text-foreground flex items-center gap-1.5 mt-1 font-semibold truncate">
+                <Trophy size={13} className="text-amber-500 shrink-0" />
+                <span className="truncate">Total hadiah {formatIDR(competition.prize_pool_idr)}</span>
+              </p>
+            )}
+            {teamSizeText && (
+              <p className="text-xs text-muted flex items-center gap-1.5 mt-0.5 truncate">
+                <Users size={13} className="text-muted shrink-0" />
+                <span className="truncate">{teamSizeText}</span>
               </p>
             )}
           </div>

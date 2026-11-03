@@ -42,7 +42,7 @@ graph TB
 | **Framework** | Next.js 16.3.7 (App Router), React 19.2.8 | RSC for fast catalog and detail pages, Node.js route handlers for APIs. Migrated from deprecated `middleware.ts` to `src/proxy.ts` exporting `proxy`. |
 | **Database** | PostgreSQL 15+ (Supabase) | Hardened Row Level Security (RLS), atomic transactional RPCs, composite stage foreign keys. DB-role based administration (`public.is_admin()`). |
 | **Authentication** | Supabase Auth (Google OAuth) | Google sign-in only. All return URLs validated via `safeReturnPath` to eliminate open redirects. Authenticated session mandatory for AI features and mutations. |
-| **Object Storage** | Supabase Storage (`competition-posters`) | Public CDN bucket with 5 MB limit. Direct browser upload with path-segment ownership RLS (`auth.uid()/*`) to bypass Vercel's 4.5 MB serverless body cap. |
+| **Object Storage** | Supabase Storage (`competition-posters`) | Private bucket, 5 MB JPEG/PNG/WebP/GIF limit. Browser-direct uploads use caller-owned UUID paths; authenticated `/api/posters/[...path]` downloads enforce Storage RLS with private/no-store responses. |
 | **Styling & UI** | Tailwind CSS 4 | Custom CSS Grid & Flexbox, native `<dialog>` modals with focus containment and Escape handling. Shared CSS variables for responsive layouts (`--gantt-label-w`). |
 | **Timezone System** | `date-fns` & `date-fns-tz` | All timestamps persisted in UTC (`timestamptz`). All display, forms, calendar grids, Gantt bars, and AI context operate strictly in `Asia/Jakarta` (WIB, UTC+7). |
 | **AI Integration** | Vercel AI SDK 7 (`ai`), `@ai-sdk/google` | Provider-consolidated in `src/lib/ai/provider.ts` with Gemini models. Bounded JSON payloads (128 KiB), SSRF defense (`ipaddr.js`), and non-empty streaming transforms. |
@@ -56,6 +56,13 @@ graph TB
 2. `002_security_integrity.sql`: Forward security migration establishing `public.is_admin()` (`SECURITY DEFINER`, fixed search path), revoking insecure table mutations, restricting user profile queries to self/admin, and installing verification invalidation triggers.
 3. `003_competition_transactions.sql`: Atomic multi-stage persistence RPCs (`create_competition_with_stages`, `update_competition_with_stages`), composite stage foreign key with `ON DELETE SET NULL (registered_stage_id)`, join consistency triggers with `FOR SHARE` locking, and `upsert_user_competition`.
 4. `004_poster_storage.sql`: Provisions public bucket `competition-posters` (5 MB cap, JPEG/PNG/WebP/GIF only) with path-segment owner RLS.
+5. `005_fix_competitions_data.sql`: Catalog data corrections.
+6. `006_workspaces.sql`: Personal/team workspaces, memberships, project roots/tasks, and enrollment snapshots.
+7. `007_project_planning.sql`: Transactional planning, dependency scheduling, preview/apply revisions, and overview RPCs.
+8. `008_workspace_collaboration.sql`: Invitations, member administration, ownership transfer, and explicit project moves.
+9. `009_competition_audiences.sql`: Prize/team-size metadata, multi-team audiences, checked definer competition RPCs, collaborative content editing, and enrollment visibility guards.
+10. `010_competition_project_visibility.sql`: Durable private-snapshot provenance and SQL authorization/filtering for overview, planning, dependencies, and moves.
+11. `011_private_competition_posters.sql`: Private bucket cutover, existing-object URL migration, permanent poster bindings, attachment locking, and Storage RLS.
 
 ```mermaid
 erDiagram
@@ -83,7 +90,12 @@ erDiagram
         text instagram_url
         text linkedin_url
         text contact_url
-        text image_path "Supabase Storage HTTPS URL"
+        text image_path "uploaded object key or public-post external HTTPS URL"
+        numeric prize_pool_idr "nullable whole IDR, numeric(15,0)"
+        text prize_details "nullable, trimmed, max 5000 characters"
+        integer team_size_min "nullable, at least 1"
+        integer team_size_max "nullable, at least min when both known"
+        text visibility "public | teams"
         timestamptz created_at
         timestamptz updated_at
         timestamptz last_verified_at "null = Belum diverifikasi"
@@ -155,6 +167,22 @@ Computed on the fly from the competition's stages:
 
 ## 5. Security & SSRF Defense Architecture
 
+### Competition audiences and collaborative mutation
+- App catalog/detail/calendar/API routes remain login-gated. `public` means all signed-in app users; anonymous direct DB reads remain limited to public parents.
+- `competition_audiences(competition_id, workspace_id)` reuses existing team memberships. Access requires public visibility, current membership in any selected team, or catalog administrator status. Historical authorship/enrollment is not a visibility exemption.
+- Visible posts permit collaborative content/stage edits. Original author and slug remain immutable. Only author/admin may actually change audience or delete; ordinary authors may add only their current teams. Existing selected IDs may be retained or removed after membership loss.
+- Create/update content and stages go through the two fixed-signature checked `SECURITY DEFINER` RPCs, with empty search paths and restricted execute grants. Direct authenticated content/stage writes are revoked; admin verification retains column-only UPDATE authorization.
+- Audience omission preserves privacy. A supplied pair is validated atomically; invalid metadata, stage IDs, or audiences roll back the entire transaction. Deleting the final audience team leaves `teams` with no audience and fails closed.
+- Prize pool is nullable whole IDR, 0–999999999999999; free-text prize details retain noncash/foreign-currency awards without conversion. Team bounds are eligibility requirements, not workspace roster limits. PostgreSQL `numeric(15,0)` coerces privileged raw fractional literals before constraints; RPC JSON integrality is checked before casting. Maintenance SQL must likewise validate original input before assigning this typmod.
+
+### Private project snapshots and posters
+- Root-only `work_items.restricted_competition_id` has no FK and is internal provenance. Visibility changes synchronize attached roots. Private catalog deletion clears the existing competition FK but retains provenance, denying root/task access; public deletion keeps detached project data readable to workspace members.
+- Workspace membership is always required, including for catalog admins. SQL overview and direct RLS filter roots, tasks, official stages, both dependency endpoints, and derived rollups.
+- Planning preserves the complete scheduling graph internally, rejects inaccessible dependency/hierarchy-connected affected components before title-bearing diagnostics, and filters preview/apply results. Restricted projects may be created/moved into a team only if it is an audience.
+- Uploaded image keys are `<uploader UUID>/<random UUID>.<jpg|jpeg|png|webp|gif>`. External HTTPS posters are public-only; website/guidebook/source links remain external resources.
+- `competition_poster_bindings` deliberately retains all historical bindings after image replacement/post deletion. Only never-bound owned drafts regain uploader access; current references require a visible competition. New attachments require caller ownership, existence, and no other-post binding, serialized by a Storage object row lock. Legacy shared-public images cannot become restricted without replacement/removal.
+- The poster route uses only the session's Supabase client, not a service role or signed URLs. Delivery has `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`; private images remain unoptimized. Already downloaded/publicly cached copies cannot be revoked retroactively.
+
 ### AI Endpoint Guards
 All three AI endpoints (`/api/extract`, `/api/refine-description`, `/api/chat`):
 1. Execute `requireUser()` prior to parsing request bodies or contacting external networks. Unauthenticated requests receive HTTP 401.
@@ -181,7 +209,7 @@ All three AI endpoints (`/api/extract`, `/api/refine-description`, `/api/chat`):
 - `/my`: User competition tracking, personal Gantt timeline, and conflict overview.
 - `/competitions/new`: Competition creator with Smart Import (AI) and Manual tabs. Requires sign-in.
 - `/competitions/[slug]`: Competition detail, stage timeline, links, and join modal.
-- `/competitions/[slug]/edit`: Edit competition metadata and stages (creator or admin).
+- `/competitions/[slug]/edit`: Collaborative metadata/stage editing for any signed-in viewer; audience controls are author/admin-only.
 - `/admin`: Curate competitions, verify validity, and manage data staleness (admin role required).
 - `/login`: Google OAuth entry point supporting safe `next` redirection.
 - `/auth/callback`: Supabase OAuth code exchange with `safeReturnPath` redirect.
@@ -191,6 +219,7 @@ All three AI endpoints (`/api/extract`, `/api/refine-description`, `/api/chat`):
 - `POST /api/competitions`: Atomic competition and stages creation (`create_competition_with_stages` RPC).
 - `GET /api/competitions/[id]`: Retrieve single competition by UUID or slug.
 - `PUT /api/competitions/[id]`: Atomic competition and stages update (`update_competition_with_stages` RPC).
+- `GET /api/posters/[...path]`: Authenticated RLS-checked image bytes; malformed/missing/denied objects return 404, missing session 401, backend failure an error without redirect.
 - `DELETE /api/competitions/[id]`: Delete competition (creator or admin).
 - `POST /api/competitions/[id]/verify`: Admin curation verification endpoint.
 - `GET /api/my/competitions`: List user's joined competitions.

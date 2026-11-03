@@ -135,4 +135,90 @@ describe('Competition & Stage Validators', () => {
     });
     expect(negativeFee.success).toBe(false);
   });
+  it('validates prize and team size metadata bounds, zero, and order', () => {
+    const base = {
+      name: 'Hackathon 2026',
+      category: 'hackathon',
+    };
+
+    const cases = [
+      { patch: { prize_pool_idr: 0, prize_details: 'Juara 1: Trofi', team_size_min: 1, team_size_max: 1 }, expected: true },
+      { patch: { prize_pool_idr: 25000000, prize_details: null, team_size_min: 2, team_size_max: 4 }, expected: true },
+      { patch: { prize_pool_idr: null, prize_details: null, team_size_min: null, team_size_max: 5 }, expected: true },
+      { patch: { prize_pool_idr: null, team_size_min: null, team_size_max: null }, expected: true },
+      { patch: { prize_pool_idr: 999999999999999, team_size_min: 2147483647 }, expected: true },
+      { patch: { prize_pool_idr: 0.5 }, expected: false },
+      { patch: { prize_details: 'x'.repeat(5001) }, expected: false },
+      { patch: { team_size_min: 1.5 }, expected: false },
+      { patch: { team_size_max: 2147483648 }, expected: false },
+      { patch: { prize_pool_idr: -1 }, expected: false },
+      { patch: { prize_pool_idr: 1000000000000000 }, expected: false },
+      { patch: { team_size_min: 0 }, expected: false },
+      { patch: { team_size_min: 5, team_size_max: 2 }, expected: false },
+    ];
+
+    for (const { patch, expected } of cases) {
+      const parsed = competitionWithStagesSchema.safeParse({
+        competition: { ...base, ...patch },
+        stages: [
+          {
+            name: 'Pendaftaran',
+            type: 'registration',
+            is_attendance_required: false,
+            start_date: '2026-11-15T16:59:00.000Z',
+            end_date: '2026-11-16T16:59:00.000Z',
+            is_free: true,
+            price_idr: 0,
+            sort_order: 0,
+          },
+        ],
+      });
+      expect(parsed.success).toBe(expected);
+      if (parsed.success && 'prize_pool_idr' in patch) {
+        expect(parsed.data.competition.prize_pool_idr).toBe(patch.prize_pool_idr);
+      }
+    }
+  });
+
+  it('validates audience pairing, public vs teams, duplicates, and private posters', () => {
+    const base = {
+      name: 'Audience Test',
+      category: 'hackathon',
+    };
+    const teamId1 = 'a5e28a49-9df2-43bb-a5a8-c2feadcae481';
+    const teamId2 = 'b5e28a49-9df2-43bb-a5a8-c2feadcae482';
+    const validPoster = `${teamId1}/${teamId2}.png`;
+
+    const cases = [
+      { patch: {}, expected: true },
+      { patch: { visibility: 'public', audience_workspace_ids: [] }, expected: true },
+      { patch: { visibility: 'teams', audience_workspace_ids: [teamId1, teamId2] }, expected: true },
+      { patch: { visibility: 'teams', audience_workspace_ids: [teamId1], image_path: validPoster }, expected: true },
+      { patch: { visibility: 'teams' }, expected: false },
+      { patch: { audience_workspace_ids: [teamId1] }, expected: false },
+      { patch: { visibility: 'public', audience_workspace_ids: [teamId1] }, expected: false },
+      { patch: { visibility: 'teams', audience_workspace_ids: [] }, expected: false },
+      { patch: { visibility: 'teams', audience_workspace_ids: [teamId1, teamId1] }, expected: false },
+      { patch: { visibility: 'teams', audience_workspace_ids: [teamId1], image_path: 'https://example.com/poster.jpg' }, expected: false },
+    ];
+
+    for (const { patch, expected } of cases) {
+      const parsed = competitionWithStagesSchema.safeParse({
+        competition: { ...base, ...patch },
+        stages: [
+          {
+            name: 'Pendaftaran',
+            type: 'registration',
+            is_attendance_required: false,
+            start_date: '2026-11-15T16:59:00.000Z',
+            end_date: '2026-11-16T16:59:00.000Z',
+            is_free: true,
+            price_idr: 0,
+            sort_order: 0,
+          },
+        ],
+      });
+      expect(parsed.success).toBe(expected);
+    }
+  });
 });

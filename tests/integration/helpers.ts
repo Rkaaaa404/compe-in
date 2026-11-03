@@ -8,14 +8,29 @@ export interface TestUser {
 }
 
 export function getTestEnv() {
-  const url = process.env.TEST_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.TEST_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const serviceKey = process.env.TEST_SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.TEST_SUPABASE_URL;
+  const anonKey = process.env.TEST_SUPABASE_ANON_KEY;
+  const serviceKey = process.env.TEST_SUPABASE_SERVICE_ROLE_KEY;
 
   if (!url || !anonKey || !serviceKey) {
     throw new Error(
       'Integration tests require TEST_SUPABASE_URL, TEST_SUPABASE_ANON_KEY, and TEST_SUPABASE_SERVICE_ROLE_KEY environment variables.'
     );
+  }
+
+  let target: URL;
+  try {
+    target = new URL(url);
+  } catch {
+    throw new Error('TEST_SUPABASE_URL must be a valid isolated local Supabase URL.');
+  }
+  if (
+    !['http:', 'https:'].includes(target.protocol) ||
+    !['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname) ||
+    target.username ||
+    target.password
+  ) {
+    throw new Error('Integration fixtures require an isolated local TEST_SUPABASE_URL; remote targets are forbidden.');
   }
 
   return { url, anonKey, serviceKey };

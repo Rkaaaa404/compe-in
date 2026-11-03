@@ -78,11 +78,22 @@ npx supabase db push --dry-run
 npx supabase db push
 ```
 
-#### Applied Migrations:
+#### Migration Inventory:
 - `001_initial_schema.sql`: Core tables (`users`, `competitions`, `stages`, `user_competitions`).
 - `002_security_integrity.sql`: Database-enforced RLS policies, `public.is_admin()` function, user role protections, and verification invalidation triggers.
 - `003_competition_transactions.sql`: Atomic RPC functions (`create_competition_with_stages`, `update_competition_with_stages`, `upsert_user_competition`), composite stage foreign key with `ON DELETE SET NULL`, and join consistency triggers.
 - `004_poster_storage.sql`: Bucket provisioning for `competition-posters` with 5 MB cap and path-segment owner RLS.
+- `005_fix_competitions_data.sql`: Catalog corrections.
+- `006_workspaces.sql`, `007_project_planning.sql`, `008_workspace_collaboration.sql`: Team/personal workspaces, planning, invitations, membership administration, and project moves.
+- `009_competition_audiences.sql`: Competition metadata, team audiences, collaborative content RPCs, and enrollment guards.
+- `010_competition_project_visibility.sql`: Private snapshot provenance and graph/overview/move authorization.
+- `011_private_competition_posters.sql`: Private poster bucket, existing-key migration, permanent attachment bindings, and Storage RLS.
+
+Treat migrations 009–011 and their matching app code as one coordinated cutover.
+Pause private authoring until database, project reads, and authenticated poster
+delivery are all ready. Do not make the bucket public to recover an old client.
+Existing uploaded objects are reused; only matching URLs with actual objects are
+rewritten. Previously public/downloaded copies cannot be revoked retroactively.
 
 ### Step 4: Admin Role Bootstrapping
 Initial admin privileges cannot be self-assigned via the web UI. Once the intended administrator has logged in for the first time via Google:
@@ -122,14 +133,23 @@ npx vercel deploy --prod --skip-domain
 ## 4. Pre-Promotion Verification & Smoke Checklist
 
 Before promoting a preview build or pointing live traffic:
-1. **Public Browsing**: Unauthenticated users can view `/dashboard`, `/calendar`, and `/competitions/[slug]`.
+1. **Authenticated Catalog**: `/dashboard`, `/calendar`, and competition pages require sign-in. Anonymous direct database reads expose only public competition/stage rows.
 2. **AI Protection**: Attempting `POST /api/extract`, `POST /api/refine-description`, or `POST /api/chat` without auth headers returns `401 Unauthorized`.
 3. **SSRF Guard**: Verify `/api/extract` rejects loopback (`127.0.0.1`), metadata IP (`169.254.169.254`), and private networks (`192.168.x.x`).
 4. **OAuth Return**: Sign in through Google from `/competitions/new` and confirm redirection back to `/competitions/new`.
 5. **Atomic Competition Creation**: Submit competition with 2 stages. Verify both competition and stages persist in database.
 6. **Registration Retention on Edit**: Track a registration stage, rename the stage, and save. Verify `user_competitions.registered_stage_id` remains intact.
-7. **Direct Storage Upload**: Upload a 4 MB PNG file on the competition form; verify file arrives in `competition-posters` under `<user_id>/<uuid>.png` without calling `/api/upload`.
-8. **Admin Panel Access**: Non-admin users visiting `/admin` receive `403 Forbidden`; admin users see curation panel and verify button.
+7. **Protected Posters**: Upload a PNG under `<user_id>/<uuid>.png`; the bucket must be private. Authorized `/api/posters/...` returns image bytes with private/no-store and nosniff headers; outsiders and revoked members receive 404 with no signed-image grace period.
+8. **Admin Panel Access**: Non-admins cannot access curation; administrators can moderate the catalog but cannot inspect unrelated project workspaces.
+9. **Audiences & Collaboration**: Share with two teams, edit content as a member, deny non-author audience/delete changes, then revoke the final membership and check catalog, stages, enrollment, overview, and poster access. A copied URL grants no access.
+10. **Deletion Provenance**: Deleted private competitions retain hidden project roots/tasks; deleted public competitions keep the established detached-project behavior.
+
+Run database fixtures only against a local Supabase stack with all three explicit
+`TEST_SUPABASE_*` variables. The helpers reject non-loopback URLs. Never use
+production fallback credentials or reset a linked database. Check unit tests,
+the integrated authorization/project scenarios, one authenticated browser flow
+(including 390px layout), and one production build. Live Gemini extraction is a
+separate observed check; lack of provider access is not a mocked success.
 
 ---
 
@@ -138,7 +158,7 @@ Before promoting a preview build or pointing live traffic:
 ### Application Rollback
 - If a frontend or API defect is detected post-deployment, immediately roll back to the previously pinned deployment in the Vercel dashboard:
   - Go to **Vercel Dashboard** → **Deployments** → Select prior healthy deployment → **Instant Rollback**.
-- Hardened database schemas (`002`, `003`, `004`) are backward-compatible with read queries and RPC callers.
+- Migrations 009–011 intentionally change content grants and poster delivery. An older application may read object keys as URLs or rely on revoked writes; do not assume backward compatibility or restore the public bucket. Roll forward with the coordinated app/database implementation, or use a separately reviewed recovery procedure that preserves private data.
 
 ### Database Recovery
 - If database data repair is necessary, perform a forward-repair migration script. Never run `db reset` against production.

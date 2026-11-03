@@ -18,6 +18,7 @@ import {
   subWeeks,
 } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
+import { getPosterUrl } from '@/lib/utils/posters';
 import {
   ChevronLeft,
   ChevronRight,
@@ -95,7 +96,7 @@ export function CalendarClient({
           competitionCategory: comp.category,
           competitionLevel: comp.level,
           organizer: comp.organizer,
-          imagePath: comp.image_path,
+          imagePath: getPosterUrl(comp.image_path),
           guidebookUrl: comp.guidebook_url || null,
           stageName: stage.name,
           stageType: stage.type,

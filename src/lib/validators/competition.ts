@@ -1,5 +1,6 @@
 import { z } from 'zod/v4';
 import { fromDateTimeInput } from '@/lib/utils/dates';
+import { isPosterObjectKey } from '@/lib/utils/posters';
 
 // ---------------------------------------------------------------------------
 // 1. Stage Types Enum
@@ -42,6 +43,25 @@ export const competitionSchema = z.object({
   instagram_url: z.string().url('URL Instagram tidak valid').optional().nullable().or(z.literal('')),
   linkedin_url: z.string().url('URL LinkedIn tidak valid').optional().nullable().or(z.literal('')),
   contact_url: z.string().max(500).optional().nullable(),
+  prize_pool_idr: z.number()
+    .int('Total hadiah harus berupa bilangan bulat IDR')
+    .min(0, 'Total hadiah tidak boleh negatif')
+    .max(999999999999999, 'Total hadiah melebihi batas 999999999999999 IDR')
+    .nullable().optional(),
+  prize_details: z.string().trim().max(5000, 'Rincian hadiah maksimal 5000 karakter')
+    .transform((value) => value || null).nullable().optional(),
+  team_size_min: z.number()
+    .int('Minimal anggota harus berupa bilangan bulat')
+    .min(1, 'Minimal anggota harus setidaknya 1')
+    .max(2147483647, 'Minimal anggota melebihi batas')
+    .nullable().optional(),
+  team_size_max: z.number()
+    .int('Maksimal anggota harus berupa bilangan bulat')
+    .min(1, 'Maksimal anggota harus setidaknya 1')
+    .max(2147483647, 'Maksimal anggota melebihi batas')
+    .nullable().optional(),
+  visibility: z.enum(['public', 'teams']).optional(),
+  audience_workspace_ids: z.array(z.string().uuid('ID tim tidak valid')).optional(),
   image_path: z
     .string()
     .optional()
@@ -49,18 +69,39 @@ export const competitionSchema = z.object({
     .refine(
       (val) => {
         if (!val || val.trim() === '') return true;
+        if (isPosterObjectKey(val)) return true;
         if (val.startsWith('data:')) return false;
         if (val.toLowerCase().endsWith('.svg') || val.toLowerCase().includes('.svg?')) return false;
         try {
           const parsed = new URL(val);
-          return parsed.protocol === 'https:' || (parsed.protocol === 'http:' && parsed.hostname === '127.0.0.1');
+          return parsed.protocol === 'https:';
         } catch {
           return false;
         }
       },
-      { message: 'URL poster harus berupa URL gambar HTTPS yang valid (tidak boleh data URL atau SVG)' }
+      { message: 'Poster harus berupa unggahan gambar atau URL HTTPS yang valid (bukan data URL atau SVG)' }
     )
     .or(z.literal('')),
+}).superRefine((data, ctx) => {
+  if (data.team_size_min != null && data.team_size_max != null && data.team_size_min > data.team_size_max) {
+    ctx.addIssue({ code: 'custom', path: ['team_size_max'], message: 'Maksimal anggota harus sama atau lebih besar dari minimal anggota' });
+  }
+  if ((data.visibility === undefined) !== (data.audience_workspace_ids === undefined)) {
+    ctx.addIssue({ code: 'custom', path: ['visibility'], message: 'Visibilitas dan daftar tim harus diberikan bersama' });
+  }
+  const audiences = data.audience_workspace_ids ?? [];
+  if (new Set(audiences).size !== audiences.length) {
+    ctx.addIssue({ code: 'custom', path: ['audience_workspace_ids'], message: 'Tim tidak boleh dipilih lebih dari sekali' });
+  }
+  if (data.visibility === 'public' && audiences.length > 0) {
+    ctx.addIssue({ code: 'custom', path: ['audience_workspace_ids'], message: 'Kompetisi publik tidak memiliki audiens tim' });
+  }
+  if (data.visibility === 'teams' && audiences.length === 0) {
+    ctx.addIssue({ code: 'custom', path: ['audience_workspace_ids'], message: 'Pilih minimal satu tim untuk kompetisi khusus tim' });
+  }
+  if (data.visibility === 'teams' && data.image_path && !isPosterObjectKey(data.image_path)) {
+    ctx.addIssue({ code: 'custom', path: ['image_path'], message: 'Unggah poster untuk kompetisi khusus tim atau hapus URL poster publik' });
+  }
 });
 
 export type CompetitionFormData = z.infer<typeof competitionSchema>;

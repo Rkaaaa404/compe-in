@@ -107,7 +107,7 @@ export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) 
             <button
               type="button"
               onClick={onClose}
-              className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground transition-colors shrink-0"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-accent"
               aria-label="Tutup modal"
             >
               <X size={20} />
@@ -121,7 +121,7 @@ export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) 
             </h3>
             <Link
               href={`/competitions/${event.competitionSlug}`}
-              className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline"
+              className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
             >
               {event.competitionName}
               <ArrowRight size={14} />
@@ -204,7 +204,7 @@ export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) 
           <div className="mt-6 flex flex-col sm:flex-row items-center gap-2">
             <Link
               href={`/competitions/${event.competitionSlug}`}
-              className="w-full sm:flex-1 flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground hover:bg-accent-hover transition-colors shadow-sm"
+              className="w-full min-h-11 sm:flex-1 flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground hover:bg-accent-hover transition-colors shadow-sm focus-visible:outline-2 focus-visible:outline-accent"
             >
               Lihat Detail Kompetisi
               <ArrowRight size={15} />
@@ -215,7 +215,7 @@ export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) 
                 href={event.guidebookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
+                className="w-full min-h-11 sm:w-auto flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-medium text-muted hover:text-foreground hover:bg-surface-hover transition-colors focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <BookOpen size={15} />
                 Buku Panduan

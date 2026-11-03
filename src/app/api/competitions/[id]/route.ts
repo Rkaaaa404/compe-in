@@ -29,10 +29,13 @@ export async function GET(request: NextRequest, context: RouteContext) {
       throw new ServiceError(404, 'Kompetisi tidak ditemukan');
     }
 
-    return NextResponse.json({ success: true, data: competition });
+    return NextResponse.json(
+      { success: true, data: competition },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   } catch (err: unknown) {
     const errorResponse = handleRouteError(err);
-    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }
 
@@ -53,15 +56,18 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     const parseResult = competitionWithStagesSchema.safeParse(body);
 
     if (!parseResult.success) {
-      throw new ServiceError(400, 'Data formulir tidak valid', parseResult.error.format());
+      throw new ServiceError(400, parseResult.error.issues[0]?.message || 'Data formulir tidak valid', parseResult.error.format());
     }
 
     const updated = await updateCompetition(id, parseResult.data, user.id);
 
-    return NextResponse.json({ success: true, data: updated });
+    return NextResponse.json(
+      { success: true, data: updated },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   } catch (err: unknown) {
     const errorResponse = handleRouteError(err);
-    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }
 
@@ -83,9 +89,9 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     return NextResponse.json({
       success: true,
       message: 'Kompetisi berhasil dihapus',
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: unknown) {
     const errorResponse = handleRouteError(err);
-    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }

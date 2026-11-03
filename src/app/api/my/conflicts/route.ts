@@ -36,9 +36,9 @@ export async function GET(request: Request) {
       success: true,
       has_conflicts: result.has_conflicts,
       conflicts: result.conflicts,
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: unknown) {
     const errorResponse = handleRouteError(err);
-    return NextResponse.json(errorResponse.body, { status: errorResponse.status });
+    return NextResponse.json(errorResponse.body, { status: errorResponse.status, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }

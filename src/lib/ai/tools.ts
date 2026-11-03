@@ -109,6 +109,11 @@ export function createChatTools(userId: string) {
             days_remaining: c.days_remaining,
             is_free: c.is_free,
             min_price_idr: c.min_price_idr,
+            prize_pool_idr: c.prize_pool_idr,
+            prize_details: c.prize_details,
+            team_size_min: c.team_size_min,
+            team_size_max: c.team_size_max,
+            visibility: c.visibility,
             last_verified_at: c.last_verified_at,
           })),
         };
@@ -172,6 +177,11 @@ export function createChatTools(userId: string) {
           linkedin_url: competition.linkedin_url,
           contact_url: competition.contact_url,
           last_verified_at: competition.last_verified_at,
+          prize_pool_idr: competition.prize_pool_idr,
+          prize_details: competition.prize_details,
+          team_size_min: competition.team_size_min,
+          team_size_max: competition.team_size_max,
+          visibility: competition.visibility,
           stages: competition.stages.map((s) => ({
             id: s.id,
             name: s.name,
