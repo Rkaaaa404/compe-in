@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
       'closing_soon',
       'ongoing',
       'ended',
+      'unscheduled',
     ];
     if (rawStatus && !validStatuses.includes(rawStatus as CompetitionStatus)) {
       throw new ServiceError(400, 'Status kompetisi tidak valid');

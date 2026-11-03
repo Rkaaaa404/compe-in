@@ -387,6 +387,8 @@ export function AdminClient({
                               ? 'bg-amber-500/15 text-amber-500 border border-amber-500/25'
                               : comp.status === 'ongoing'
                               ? 'bg-blue-500/15 text-blue-500 border border-blue-500/25'
+                              : comp.status === 'unscheduled'
+                              ? 'bg-zinc-500/15 text-muted border border-border'
                               : 'bg-slate-500/15 text-slate-500 border border-slate-500/25'
                           }`}
                         >

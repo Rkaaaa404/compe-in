@@ -92,9 +92,9 @@ export function DashboardClient({
 
     // Free / Paid filter
     if (priceFilter === 'free') {
-      result = result.filter((c) => c.is_free);
+      result = result.filter((c) => c.is_free === true);
     } else if (priceFilter === 'paid') {
-      result = result.filter((c) => !c.is_free);
+      result = result.filter((c) => c.is_free === false);
     }
 
     // Sorting

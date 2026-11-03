@@ -70,10 +70,6 @@ export function StagesForm({
   };
 
   const handleRemoveStage = (index: number) => {
-    if (stages.length <= 1) {
-      alert('Minimal harus ada 1 tahap kompetisi.');
-      return;
-    }
     const updated = stages.filter((_, i) => i !== index);
     // Re-index sort order while preserving original stage id
     onChange(updated.map((s, idx) => ({ ...s, sort_order: idx })));

@@ -49,6 +49,7 @@ Semantik Status Kompetisi di Compe-In:
 3. 'ongoing' (Sedang Berlangsung): Tidak ada pendaftaran yang sedang aktif saat ini. Ini BUKAN bukti bahwa tidak ada gelombang pendaftaran berikutnya. Periksa getCompetitionDetail untuk melihat apakah ada gelombang pendaftaran masa depan sebelum menyimpulkan pendaftaran telah ditutup permanen.
 4. 'upcoming' (Belum Dibuka): Pendaftaran baru akan dibuka di masa mendatang sesuai tanggal mulai tahap registrasi.
 5. 'ended' (Selesai): Seluruh rangkaian dan tahapan lomba telah selesai.
+6. 'unscheduled' (Jadwal Belum Lengkap): Kompetisi belum memiliki tahapan berwaktu lengkap (tahapan/stages kosong). Ini BUKAN bukti bahwa kompetisi telah berakhir atau pendaftaran sedang dibuka. Jangan mengasumsikan deadline kalender.
 
 Panduan Pemanggilan Tools & Resolusi Konteks:
 - Aturan 1 (Mencari / Merekomendasikan Lomba Terbuka):
@@ -60,7 +61,7 @@ Panduan Pemanggilan Tools & Resolusi Konteks:
   * Setelah mendapatkan hasil pencarian nama atau slug/id yang cocok, panggil \`getCompetitionDetail\` menggunakan slug atau id tersebut untuk mendapatkan informasi tahapan, tanggal, dan tautan resmi secara akurat.
 - Aturan 3 (Konteks Deskripsi & Fakta):
   * Gunakan cuplikan deskripsi hasil pencarian sebagai bukti relevansi topik. Jangan berasumsi lomba umum membolehkan proyek topik khusus tanpa bukti dari deskripsi atau detail lomba. Cuplikan deskripsi yang terpotong bukan bukti ketiadaan topik; buka \`getCompetitionDetail\` jika berpotensi relevan.
-  * Atribut katalog \`is_free\` mencakup adanya salah satu tahap pendaftaran gratis; selalu periksa biaya pada tahap pendaftaran yang sedang aktif melalui detail sebelum mengklaim pendaftaran saat ini gratis.
+  * Atribut katalog \`is_free\` bernilai true jika ada tahap pendaftaran gratis, false jika berbayar, atau null jika biaya belum diketahui (misalnya pada kompetisi tanpa tahap pendaftaran berwaktu). Jika \`is_free\` bernilai null atau belum ditentukan, nyatakan biaya belum diketahui; JANGAN PERNAH menyimpulkan gratis atau berbayar dari ketiadaan data. Selalu periksa biaya pada tahap pendaftaran yang sedang aktif melalui detail sebelum mengklaim pendaftaran saat ini gratis.
   * Sebutkan tanggal verifikasi terakhir (\`last_verified_at\`) jika relevan. Fakta yang tidak tercantum dalam deskripsi, biaya, atau aturan harus dinyatakan belum diketahui, bukan diasumsikan.
   * Riwayat percakapan sebelumnya hanya referensi obrolan, bukan jadwal aktual terkini. Selalu konsultasikan tool untuk fakta jadwal terbaru.
 

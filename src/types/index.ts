@@ -22,7 +22,8 @@ export type CompetitionStatus =
   | 'open'
   | 'closing_soon'
   | 'ongoing'
-  | 'ended';
+  | 'ended'
+  | 'unscheduled';
 
 export type StageType =
   | 'registration'
@@ -129,7 +130,7 @@ export interface CompetitionCard extends Competition {
   nearest_stage_name?: string | null;
   days_remaining: number | null;
   is_joined: boolean;
-  is_free?: boolean;
+  is_free?: boolean | null;
   min_price_idr?: number | null;
   stages_count?: number;
 }
@@ -187,6 +188,7 @@ export const STATUS_LABELS: Record<CompetitionStatus, string> = {
   closing_soon: 'Segera Ditutup',
   ongoing: 'Berlangsung',
   ended: 'Selesai',
+  unscheduled: 'Jadwal Belum Lengkap',
 };
 
 export const LEVEL_LABELS: Record<CompetitionLevel, string> = {

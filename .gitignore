@@ -47,6 +47,8 @@ supabase/.branches/
 .vscode/*
 !.vscode/settings.json
 .idea/
+.cursor/
+.omp/
 
 # Agent & AI tool artifacts
 .claude/

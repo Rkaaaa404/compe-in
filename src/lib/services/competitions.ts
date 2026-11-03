@@ -121,7 +121,7 @@ function rowToCompetitionCard(row: Record<string, unknown>): CompetitionCard {
   const status = computeStatus(stages);
   const nearestStage = getNearestDeadline(stages);
   const regStages = stages.filter((s) => s.type === 'registration');
-  const isFreeComp = regStages.length > 0 ? regStages.some((s) => s.is_free) : true;
+  const isFreeComp = regStages.length > 0 ? regStages.some((s) => s.is_free) : null;
   const paidRegStages = regStages.filter(
     (s) => !s.is_free && typeof s.price_idr === 'number' && s.price_idr > 0
   );
@@ -184,7 +184,7 @@ export async function searchCompetitions(
   }
 
   if (isFree !== undefined) {
-    filtered = filtered.filter((c) => (isFree ? c.is_free : !c.is_free));
+    filtered = filtered.filter((c) => c.is_free === isFree);
   }
 
   if (sortBy) {

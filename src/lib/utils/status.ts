@@ -12,14 +12,16 @@ import type { Stage, CompetitionStatus } from '@/types';
  * 4. Future non-registration:
  *    - 'upcoming' if no stage has started
  *    - 'ongoing' if at least one stage has started (ongoing between phases)
- * 5. No remaining stages (or empty):
+ * 5. No remaining stages:
  *    - 'ended'
+ * 6. Empty stages:
+ *    - 'unscheduled'
  */
 export function computeStatus(
   stages: Stage[],
   now: Date = new Date()
 ): CompetitionStatus {
-  if (!stages || stages.length === 0) return 'ended';
+  if (!stages || stages.length === 0) return 'unscheduled';
 
   const nowMs = now.getTime();
 

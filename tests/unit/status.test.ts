@@ -108,7 +108,11 @@ describe('Competition Status & Staleness Computation', () => {
       }),
     ];
     expect(computeStatus(stages, frozenNow)).toBe('ended');
-    expect(computeStatus([], frozenNow)).toBe('ended');
+  });
+
+  it('yields unscheduled when stages are empty', () => {
+    expect(computeStatus([], frozenNow)).toBe('unscheduled');
+    expect(getNearestDeadline([], frozenNow)).toBeNull();
   });
 
   it('identifies stale data: null is stale, > 30 days is stale', () => {

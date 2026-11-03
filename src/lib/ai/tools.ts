@@ -50,10 +50,10 @@ export function createChatTools(userId: string) {
             .optional()
             .describe('Tingkat kompetisi: national atau international'),
           status: z
-            .enum(['upcoming', 'open', 'closing_soon', 'ongoing', 'ended', 'registration_open'])
+            .enum(['upcoming', 'open', 'closing_soon', 'ongoing', 'ended', 'unscheduled', 'registration_open'])
             .optional()
             .describe(
-              'Status kompetisi: gunakan "registration_open" untuk mencari semua lomba yang pendaftarannya masih aktif (gabungan open dan closing_soon). Atau gunakan status spesifik: upcoming (belum dibuka), open (dibuka > 7 hari), closing_soon (segera ditutup <= 7 hari tapi MASIH BISA DAFTAR), ongoing, atau ended'
+              'Status kompetisi: gunakan "registration_open" untuk mencari semua lomba yang pendaftarannya masih aktif (gabungan open dan closing_soon). Atau gunakan status spesifik: upcoming (belum dibuka), open (dibuka > 7 hari), closing_soon (segera ditutup <= 7 hari tapi MASIH BISA DAFTAR), ongoing, ended, atau unscheduled (jadwal belum lengkap)'
             ),
           isFree: z
             .boolean()

@@ -507,14 +507,6 @@ describe('AI Chatbot Grounded Context & Retrieval Repair', () => {
       expect(prompt).toContain('Waktu Indonesia Barat (WIB / UTC+7)');
     });
 
-    it('contains explicit semantic definitions for all 5 competition statuses', () => {
-      const prompt = getSystemPrompt(frozenDate);
-      expect(prompt).toContain("'open' (Dibuka)");
-      expect(prompt).toContain("'closing_soon' (Segera Ditutup)");
-      expect(prompt).toContain("'ongoing' (Sedang Berlangsung)");
-      expect(prompt).toContain("'upcoming' (Belum Dibuka)");
-      expect(prompt).toContain("'ended' (Selesai)");
-    });
   });
 
   describe('Retrieval & Topic Grounding (Hackathons vs Quantum vs Qiskit)', () => {

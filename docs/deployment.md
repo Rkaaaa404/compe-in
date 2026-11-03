@@ -61,7 +61,7 @@ This document defines the deployment procedure, architecture boundaries, environ
      - `https://<preview-deployment-pattern>.vercel.app/auth/callback`
 
 ### Step 3: Database Migrations
-Deploy forward migrations in exact sequence using the Supabase CLI:
+Deploy reviewed forward migrations before promoting application code that depends on them. Git/Vercel deployment does not apply Supabase migrations. The current CLI defaults to the **local** database; every cloud command must explicitly select `--remote`.
 
 ```bash
 # 1. Login & link to target project
@@ -69,13 +69,13 @@ npx supabase login
 npx supabase link --project-ref <your-supabase-project-ref>
 
 # 2. Check pending migrations
-npx supabase migration list
+npx supabase migration list --remote
 
 # 3. Dry-run push
-npx supabase db push --dry-run
+npx supabase db push --remote --dry-run
 
 # 4. Apply migrations
-npx supabase db push
+npx supabase db push --remote
 ```
 
 #### Migration Inventory:
@@ -94,6 +94,24 @@ Pause private authoring until database, project reads, and authenticated poster
 delivery are all ready. Do not make the bucket public to recover an old client.
 Existing uploaded objects are reused; only matching URLs with actual objects are
 rewritten. Previously public/downloaded copies cannot be revoked retroactively.
+
+For the existing production database, migration 005 remains intentionally unapplied:
+it deletes/recreates catalog stages and can clear stored registration-stage links.
+Migrations 006–011 were applied without that data rewrite; do not use `--include-all`
+or mark 005 as applied merely to hide the gap. Review any future attempt to run it
+against current competition edits and enrollment references.
+
+When batching the workspace backfill and later ALTER TABLE statements into one
+transaction, retain deferred owner-membership checks during migration 006, then
+flush them with `SET CONSTRAINTS ALL IMMEDIATE` before proceeding. Keep subsequent
+constraint checks immediate across the poster URL rewrite and its table alteration.
+Record only migrations that actually executed, using their canonical versions.
+
+Production React error 441 is a masked Server Component failure, not its root cause.
+Check runtime logs for the original database error. In particular, a missing
+`competitions` → `competition_audiences` relationship requires deploying the missing
+schema and reloading PostgREST's schema cache—not returning an empty catalog,
+disabling RLS, or reopening the poster bucket.
 
 ### Step 4: Admin Role Bootstrapping
 Initial admin privileges cannot be self-assigned via the web UI. Once the intended administrator has logged in for the first time via Google:

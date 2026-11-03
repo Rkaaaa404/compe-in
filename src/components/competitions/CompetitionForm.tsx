@@ -330,9 +330,7 @@ export function CompetitionForm({
     }
 
     // Validate stage drafts
-    if (!formData.stages || formData.stages.length === 0) {
-      fieldErrors['stages'] = 'Minimal satu tahap harus ditambahkan';
-    } else {
+    if (formData.stages && formData.stages.length > 0) {
       formData.stages.forEach((stage, idx) => {
         const stageRes = stageDraftSchema.safeParse(stage);
         if (!stageRes.success) {

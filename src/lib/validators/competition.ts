@@ -226,7 +226,7 @@ export function draftToApiPayload(draft: CompetitionDraft): CompetitionWithStage
 
 export const competitionWithStagesSchema = z.object({
   competition: competitionSchema,
-  stages: z.array(stageSchema).min(1, 'Minimal satu tahap harus ditambahkan'),
+  stages: z.array(stageSchema),
 });
 
 export type CompetitionWithStagesFormData = z.infer<

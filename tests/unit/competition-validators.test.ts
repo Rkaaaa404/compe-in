@@ -82,6 +82,38 @@ describe('Competition & Stage Validators', () => {
     });
     expect(paidRes.success).toBe(false);
   });
+  it('accepts empty stages array but rejects null, missing, or non-array stages', () => {
+    const validEmpty = {
+      competition: { name: 'Comp Empty', category: 'hackathon' },
+      stages: [],
+    };
+    const emptyRes = competitionWithStagesSchema.safeParse(validEmpty);
+    expect(emptyRes.success).toBe(true);
+    if (emptyRes.success) {
+      expect(emptyRes.data.stages).toEqual([]);
+    }
+
+    // Null stages
+    const nullRes = competitionWithStagesSchema.safeParse({
+      competition: { name: 'Comp', category: 'hackathon' },
+      stages: null,
+    });
+    expect(nullRes.success).toBe(false);
+
+    // Missing stages
+    const missingRes = competitionWithStagesSchema.safeParse({
+      competition: { name: 'Comp', category: 'hackathon' },
+    });
+    expect(missingRes.success).toBe(false);
+
+    // Non-array stages
+    const nonArrayRes = competitionWithStagesSchema.safeParse({
+      competition: { name: 'Comp', category: 'hackathon' },
+      stages: 'not-an-array',
+    });
+    expect(nonArrayRes.success).toBe(false);
+  });
+
 
   it('converts CompetitionDraft to API payload correctly', () => {
     const draft: CompetitionDraft = {

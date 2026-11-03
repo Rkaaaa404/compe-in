@@ -529,4 +529,96 @@ describe('Competition Access & Privacy Scenarios', () => {
     expect(safePrivatize.competition).toMatchObject({ visibility: 'teams', image_path: null });
     await expectDownload(userC.client, sharedPath, true); // The second public legacy post remains intact.
   });
+
+  it('Scenario 4: optional zero-stage competitions, public and restricted visibility, and payload contract validation', async () => {
+    // 1. Authenticated author creates public competition with []
+    const publicCompResult = parsed(await userA.client.rpc('create_competition_with_stages', {
+      p_competition: {
+        name: 'Public Zero Stage Hackathon',
+        slug: `public-zero-${crypto.randomUUID()}`,
+        category: 'hackathon',
+        visibility: 'public',
+        audience_workspace_ids: [],
+      },
+      p_stages: [],
+    }), mutationSchema);
+    const compId = publicCompResult.competition.id;
+    createdCompIds.push(compId);
+    expect(publicCompResult.stages).toEqual([]);
+
+    // 2. Anon reads it and empty stages
+    const anonComp = await readCompetition(anonClient, compId);
+    expect(anonComp).not.toBeNull();
+    expect(anonComp?.name).toBe('Public Zero Stage Hackathon');
+    const anonStages = await readStages(anonClient, compId);
+    expect(anonStages).toEqual([]);
+
+    // 3. Visible collaborator (userB) edits prize/team with []
+    const updatedByB = parsed(await userB.client.rpc('update_competition_with_stages', {
+      p_competition_id: compId,
+      p_competition: content(publicCompResult.competition, {
+        prize_pool_idr: 50000000,
+        prize_details: 'Juara 1: Rp 30.000.000',
+        team_size_min: 2,
+        team_size_max: 4,
+      }),
+      p_stages: [],
+    }), mutationSchema);
+    expect(updatedByB.competition.prize_pool_idr).toBe(50000000);
+    expect(updatedByB.competition.team_size_min).toBe(2);
+    expect(updatedByB.competition.team_size_max).toBe(4);
+    expect(updatedByB.stages).toEqual([]);
+
+    // 4. Author adds one complete timed stage and IDs/content persist
+    const newStagePayload = stageInput(undefined, { name: 'Tahap Final Terjadwal', price_idr: 0, is_free: true });
+    const withStage = parsed(await userA.client.rpc('update_competition_with_stages', {
+      p_competition_id: compId,
+      p_competition: content(updatedByB.competition),
+      p_stages: [newStagePayload],
+    }), mutationSchema);
+    expect(withStage.stages).toHaveLength(1);
+    expect(withStage.stages[0].name).toBe('Tahap Final Terjadwal');
+    const stageId = withStage.stages[0].id;
+
+    // 5. Attempt with nonarray / null stage payload fails and leaves prior metadata/stage intact
+    for (const badStages of [null, 'not-an-array', 123]) {
+      const failAttempt = await userA.client.rpc('update_competition_with_stages', {
+        p_competition_id: compId,
+        p_competition: content(withStage.competition, { name: 'Attempt Should Fail' }),
+        p_stages: badStages as unknown as Record<string, unknown>[],
+      });
+      expect(failAttempt.error).not.toBeNull();
+    }
+    const compAfterBad = await readCompetition(userA.client, compId);
+    expect(compAfterBad?.name).toBe('Public Zero Stage Hackathon');
+    const stagesAfterBad = await readStages(userA.client, compId);
+    expect(stagesAfterBad).toHaveLength(1);
+    expect(stagesAfterBad[0].id).toBe(stageId);
+
+    // 6. Outsider cannot read or edit a restricted zero-stage competition
+    const restrictedTeam = await createTeam(userA, 'Restricted Zero Stage Team');
+    const restrictedCompResult = parsed(await userA.client.rpc('create_competition_with_stages', {
+      p_competition: {
+        name: 'Restricted Zero Stage Hackathon',
+        slug: `restricted-zero-${crypto.randomUUID()}`,
+        category: 'hackathon',
+        visibility: 'teams',
+        audience_workspace_ids: [restrictedTeam.id],
+      },
+      p_stages: [],
+    }), mutationSchema);
+    const restrictedId = restrictedCompResult.competition.id;
+    createdCompIds.push(restrictedId);
+
+    // userC is an outsider: cannot read
+    const outsiderRead = await readCompetition(userC.client, restrictedId);
+    expect(outsiderRead).toBeNull();
+    // userC cannot edit
+    const outsiderEdit = await userC.client.rpc('update_competition_with_stages', {
+      p_competition_id: restrictedId,
+      p_competition: content(restrictedCompResult.competition, { name: 'Outsider Hacked' }),
+      p_stages: [],
+    });
+    expect(outsiderEdit.error?.message).toContain('Kompetisi tidak ditemukan');
+  });
 });
