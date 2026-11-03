@@ -1,26 +1,11 @@
-# Engineering Discipline: Karpathy & Ponytail Core Rules
+# Engineering discipline
 
-When writing, reviewing, or refactoring code in this project:
+Apply this rule to all implementation and review work.
 
-## 1. Andrej Karpathy Core Guidelines
-1. **Think Before Coding**: State assumptions explicitly. Surface trade-offs. If unclear or ambiguous, ask before building.
-2. **Simplicity First**: Minimal code that solves the problem. No speculative abstractions, unrequested configurability, or defensive handling for impossible scenarios.
-3. **Surgical Changes**: Touch only what you must. Do not touch adjacent code or formatting unnecessarily. Clean up any variables/imports your changes orphaned.
-4. **Goal-Driven Execution**: Define clear success criteria and verify with tests, assertions, or concrete browser/DOM checks.
-
-## 2. Ponytail (Lazy Senior Dev) Ladder
-Before writing new code, stop at the first rung that holds:
-1. **Does this need to exist?** (YAGNI)
-2. **Already in this codebase?** (Reuse existing components, hooks, or utils)
-3. **Stdlib / language feature does it?** (Use it)
-4. **Native platform feature covers it?** (Native HTML/CSS over heavy JS libraries)
-5. **Already-installed dependency solves it?** (Use it)
-6. **Can it be one line?** (Make it one line)
-7. **Only then:** the minimum clean code that works.
-
-**Bug Fixes**: Always address root cause in shared functions rather than applying patches to every caller.
-
-## 3. Git Staged Commit Discipline (Atomic Commits)
-1. **Incremental Staging (Atomic Commits)**: When large updates are staged across the repository, they MUST be decomposed and committed incrementally into isolated thematic commits (e.g., schemas, backend/API, UI components, documentation). Monolithic or hasty mega-commits are strictly forbidden.
-2. **Conventional Commits**: All commit messages must strictly comply with the Conventional Commits specification (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, etc.).
-3. **Verification Checkpoints**: Verify that the project builds cleanly (`npm run build` or `tsc --noEmit`) between atomic commits before moving to the next stage.
+- Ground assumptions in repository evidence. State material uncertainty and tradeoffs; ask only when the user must decide something the code cannot answer.
+- Complete the requested scope end to end. Simplicity removes needless machinery, never requested behavior, authorization, validation, accessibility, or data integrity.
+- Trace callers and fix root causes at the shared boundary. Preserve user edits; make surgical changes and remove only code made obsolete by the change.
+- Reuse existing helpers and conventions, then language/platform features and installed dependencies before adding abstractions or dependencies. Prefer readable, boring code over shortest-code tricks.
+- Define observable acceptance criteria before editing. Check important boundaries, transactional rollback, access loss, and unauthorized paths. Use a small number of high-value behavior/security tests and one integrated runtime flow; do not repeat builds after each file or add exhaustive wiring tests.
+- Report only observed verification. Keep production data separate from isolated test fixtures and name missing runtime prerequisites explicitly.
+- For authorized staging and commits, follow [git-atomic-workflow](../skills/git-atomic-workflow/SKILL.md).
