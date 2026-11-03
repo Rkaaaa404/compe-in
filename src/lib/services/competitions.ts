@@ -121,7 +121,12 @@ function rowToCompetitionCard(row: Record<string, unknown>): CompetitionCard {
   const status = computeStatus(stages);
   const nearestStage = getNearestDeadline(stages);
   const regStages = stages.filter((s) => s.type === 'registration');
-  const isFreeComp = regStages.length > 0 ? regStages.some((s) => s.is_free) : null;
+  const isFreeComp =
+    regStages.length > 0
+      ? regStages.some((s) => s.is_free)
+      : stages.length > 0 && stages.every((s) => s.is_free)
+      ? true
+      : null;
   const paidRegStages = regStages.filter(
     (s) => !s.is_free && typeof s.price_idr === 'number' && s.price_idr > 0
   );

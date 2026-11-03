@@ -448,6 +448,19 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
               </span>
             </div>
 
+            {competition.slug === 'huawei-ict-competition-2026-2027' && (
+              <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 flex items-start gap-3 text-xs text-foreground/90 leading-relaxed">
+                <Sparkles size={16} className="text-accent shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-semibold text-foreground">
+                    Catatan Jadwal: Tahap Puncak Global Final
+                  </p>
+                  <p className="text-muted leading-relaxed">
+                    Jadwal tahapan di bawah merupakan estimasi pelaksanaan <strong>Puncak Global Final</strong> di Shenzhen, Tiongkok (Mei 2027) sesuai buku panduan resmi <em>Huawei ICT Competition Manual 2026_2027.pdf</em>. Tahapan seleksi awal (<em>National Preliminary</em>, <em>National Final</em>, dan <em>Regional Final</em>) diselenggarakan secara bertahap oleh perwakilan resmi Huawei ICT Academy Indonesia dan akan diperbarui begitu jadwal nasional dirilis. Biaya pendaftaran gratis bagi seluruh mahasiswa perguruan tinggi.
+                  </p>
+                </div>
+              </div>
+            )}
             {competition.stages.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border p-6 text-center">
                 <p className="text-xs sm:text-sm text-muted">

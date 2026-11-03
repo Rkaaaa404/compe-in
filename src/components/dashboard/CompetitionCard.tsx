@@ -138,9 +138,7 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
               <div className="flex items-center gap-1.5 min-w-0 flex-1 truncate">
                 <Clock size={13} className="shrink-0" />
                 <span className="truncate font-medium">
-                  {competition.status === 'upcoming'
-                    ? `Rencana Pendaftaran (${competition.nearest_stage_name})`
-                    : competition.nearest_stage_name || 'Batas Waktu'}: {formatDate(competition.nearest_deadline)}
+                  {competition.nearest_stage_name || (competition.status === 'upcoming' ? 'Mendatang' : 'Batas Waktu')}: {formatDate(competition.nearest_deadline)}
                 </span>
               </div>
               <span className="font-bold text-[11px] shrink-0 whitespace-nowrap">
