@@ -54,22 +54,37 @@ export default function Navbar() {
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<UserRole>('user');
+  const [canCreateCompetition, setCanCreateCompetition] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const supabase = useMemo(() => createClient(), []);
-
   useEffect(() => {
     if (!supabase) return;
 
-    const loadRole = async (userId: string) => {
+    let activeUserId: string | null = null;
+
+    const loadUserAccess = async (userId: string) => {
+      activeUserId = userId;
+      setCanCreateCompetition(false);
       try {
-        const { data } = await supabase
-          .from('users')
-          .select('role')
-          .eq('id', userId)
-          .single();
-        setRole(data?.role === 'admin' ? 'admin' : 'user');
+        const [roleRes, restrictedRes] = await Promise.all([
+          supabase
+            .from('users')
+            .select('role')
+            .eq('id', userId)
+            .single(),
+          supabase.rpc('is_catalog_restricted'),
+        ]);
+        if (activeUserId !== userId) return;
+        setRole(roleRes.data?.role === 'admin' ? 'admin' : 'user');
+        if (!restrictedRes.error && typeof restrictedRes.data === 'boolean') {
+          setCanCreateCompetition(!restrictedRes.data);
+        } else {
+          setCanCreateCompetition(false);
+        }
       } catch {
+        if (activeUserId !== userId) return;
         setRole('user');
+        setCanCreateCompetition(false);
       }
     };
 
@@ -77,7 +92,10 @@ export default function Navbar() {
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
       if (user) {
-        void loadRole(user.id);
+        void loadUserAccess(user.id);
+      } else {
+        activeUserId = null;
+        setCanCreateCompetition(false);
       }
     });
 
@@ -87,16 +105,21 @@ export default function Navbar() {
     } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
       if (session?.user) {
-        void loadRole(session.user.id);
+        void loadUserAccess(session.user.id);
       } else {
+        activeUserId = null;
         setRole('user');
+        setCanCreateCompetition(false);
         if (event === 'SIGNED_OUT' && pathname !== '/login') {
           window.location.replace('/login');
         }
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      activeUserId = null;
+      subscription.unsubscribe();
+    };
   }, [pathname, supabase]);
 
   const handleLogout = async () => {
@@ -108,6 +131,7 @@ export default function Navbar() {
     }
     setUser(null);
     setRole('user');
+    setCanCreateCompetition(false);
     window.location.replace('/login');
   };
 
@@ -117,6 +141,7 @@ export default function Navbar() {
   const visibleLinks = NAV_LINKS.filter((link) => {
     if (link.adminOnly && role !== 'admin') return false;
     if (link.authRequired && !user) return false;
+    if (link.href === '/competitions/new' && (!user || !canCreateCompetition)) return false;
     return true;
   });
 

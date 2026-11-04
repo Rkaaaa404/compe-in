@@ -419,6 +419,9 @@ export async function createCompetition(
   );
 
   if (error) {
+    if (error.code === '42501') {
+      throw new ServiceError(403, error.message || 'Akun ini hanya dapat mengakses kompetisi yang ditetapkan');
+    }
     throw new ServiceError(400, error.message || 'Gagal menyimpan kompetisi');
   }
 

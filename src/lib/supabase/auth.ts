@@ -64,3 +64,23 @@ export async function requirePageUser(returnPath: string): Promise<VerifiedUserS
     throw err;
   }
 }
+
+/**
+ * Resolves catalog authorization for the current session.
+ * Checks authoritative is_catalog_restricted RPC.
+ * Throws ServiceError(503) if RPC fails or returns non-boolean.
+ */
+export async function getCatalogAccess(
+  supabase: SupabaseClient
+): Promise<{ canCreateCompetition: boolean }> {
+  try {
+    const { data, error } = await supabase.rpc('is_catalog_restricted');
+    if (error || typeof data !== 'boolean') {
+      throw new ServiceError(503, 'Layanan otorisasi tidak tersedia saat ini');
+    }
+    return { canCreateCompetition: !data };
+  } catch (err: unknown) {
+    if (err instanceof ServiceError) throw err;
+    throw new ServiceError(503, 'Layanan otorisasi tidak tersedia saat ini');
+  }
+}

@@ -50,6 +50,7 @@ import { computeWeekTracks } from '@/lib/utils/calendar';
 interface CalendarClientProps {
   initialCompetitions: CompetitionWithStages[];
   userJoinedCompetitionIds?: string[];
+  canCreateCompetition: boolean;
 }
 
 type ViewMode = 'month' | 'week' | 'agenda';
@@ -57,6 +58,7 @@ type ViewMode = 'month' | 'week' | 'agenda';
 export function CalendarClient({
   initialCompetitions,
   userJoinedCompetitionIds = [],
+  canCreateCompetition,
 }: CalendarClientProps) {
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
   const [selectedViewMode, setSelectedViewMode] = useState<ViewMode | null>(null);
@@ -303,13 +305,15 @@ export function CalendarClient({
             </button>
           </div>
 
-          <Link
-            href="/competitions/new"
-            className="flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover transition-colors shadow-xs"
-          >
-            <Plus size={15} />
-            <span className="hidden sm:inline">Tambah Kompetisi</span>
-          </Link>
+          {canCreateCompetition && (
+            <Link
+              href="/competitions/new"
+              className="flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover transition-colors shadow-xs"
+            >
+              <Plus size={15} />
+              <span className="hidden sm:inline">Tambah Kompetisi</span>
+            </Link>
+          )}
         </div>
       </div>
 

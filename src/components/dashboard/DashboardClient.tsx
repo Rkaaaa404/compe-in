@@ -31,11 +31,12 @@ interface UpcomingItem {
 interface DashboardClientProps {
   initialCompetitions: CompetitionCardType[];
   upcomingDeadlines: UpcomingItem[];
+  canCreateCompetition: boolean;
 }
-
 export function DashboardClient({
   initialCompetitions,
   upcomingDeadlines,
+  canCreateCompetition,
 }: DashboardClientProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<
@@ -331,12 +332,14 @@ export function DashboardClient({
           kompetisi
         </span>
 
-        <Link
-          href="/competitions/new"
-          className="inline-flex items-center gap-1.5 text-accent hover:underline font-semibold"
-        >
-          <Plus size={14} /> Tambah Kompetisi
-        </Link>
+        {canCreateCompetition && (
+          <Link
+            href="/competitions/new"
+            className="inline-flex items-center gap-1.5 text-accent hover:underline font-semibold"
+          >
+            <Plus size={14} /> Tambah Kompetisi
+          </Link>
+        )}
       </div>
 
       {/* Competitions Grid */}
@@ -371,12 +374,14 @@ export function DashboardClient({
                 Hapus Semua Filter
               </button>
             )}
-            <Link
-              href="/competitions/new"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:bg-accent-hover transition-colors"
-            >
-              <Plus size={14} /> Daftarkan Kompetisi Baru
-            </Link>
+            {canCreateCompetition && (
+              <Link
+                href="/competitions/new"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:bg-accent-hover transition-colors"
+              >
+                <Plus size={14} /> Daftarkan Kompetisi Baru
+              </Link>
+            )}
           </div>
         </div>
       )}

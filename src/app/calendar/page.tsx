@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { requirePageUser } from '@/lib/supabase/auth';
+import { requirePageUser, getCatalogAccess } from '@/lib/supabase/auth';
 import { getAllCompetitionsWithStages } from '@/lib/services/competitions';
 import { CalendarClient } from '@/components/calendar/CalendarClient';
 import CalendarLoading from './loading';
@@ -16,8 +16,10 @@ export const dynamic = 'force-dynamic';
 async function CalendarData() {
   const { user, supabase } = await requirePageUser('/calendar');
 
-  const competitions = await getAllCompetitionsWithStages();
-
+  const [competitions, { canCreateCompetition }] = await Promise.all([
+    getAllCompetitionsWithStages(),
+    getCatalogAccess(supabase),
+  ]);
   let userJoinedIds: string[] = [];
   const { data: joined, error } = await supabase
     .from('user_competitions')
@@ -34,6 +36,7 @@ async function CalendarData() {
     <CalendarClient
       initialCompetitions={competitions}
       userJoinedCompetitionIds={userJoinedIds}
+      canCreateCompetition={canCreateCompetition}
     />
   );
 }

@@ -31,11 +31,13 @@ import { isDataStale } from '@/lib/utils/status';
 interface AdminClientProps {
   initialCompetitions: CompetitionWithStages[];
   currentUserEmail?: string | null;
+  canCreateCompetition: boolean;
 }
 
 export function AdminClient({
   initialCompetitions,
   currentUserEmail,
+  canCreateCompetition,
 }: AdminClientProps) {
   const router = useRouter();
   const [competitions, setCompetitions] = useState<CompetitionWithStages[]>(initialCompetitions);
@@ -150,15 +152,17 @@ export function AdminClient({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Link
-            href="/competitions/new"
-            className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground hover:bg-accent-hover transition-colors shadow-xs"
-          >
-            <Plus size={15} />
-            Tambah Kompetisi
-          </Link>
-        </div>
+        {canCreateCompetition && (
+          <div className="flex items-center gap-2">
+            <Link
+              href="/competitions/new"
+              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground hover:bg-accent-hover transition-colors shadow-xs"
+            >
+              <Plus size={15} />
+              Tambah Kompetisi
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* KPI Stats */}

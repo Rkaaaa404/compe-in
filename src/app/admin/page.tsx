@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
-import { requirePageUser } from '@/lib/supabase/auth';
+import { requirePageUser, getCatalogAccess } from '@/lib/supabase/auth';
 import { getAllCompetitionsWithStages } from '@/lib/services/competitions';
 import { AdminClient } from '@/components/admin/AdminClient';
 import AdminLoading from './loading';
@@ -49,22 +49,30 @@ export default async function AdminPage() {
       </div>
     );
   }
+  const { canCreateCompetition } = await getCatalogAccess(supabase);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <Suspense fallback={<AdminLoading />}>
-        <AdminData userEmail={user?.email || null} />
+        <AdminData userEmail={user?.email || null} canCreateCompetition={canCreateCompetition} />
       </Suspense>
     </div>
   );
 }
 
-async function AdminData({ userEmail }: { userEmail: string | null }) {
+async function AdminData({
+  userEmail,
+  canCreateCompetition,
+}: {
+  userEmail: string | null;
+  canCreateCompetition: boolean;
+}) {
   const competitions = await getAllCompetitionsWithStages();
   return (
     <AdminClient
       initialCompetitions={competitions}
       currentUserEmail={userEmail}
+      canCreateCompetition={canCreateCompetition}
     />
   );
 }

@@ -96,11 +96,15 @@ function content(comp: Competition, patch: Record<string, unknown> = {}) {
 }
 
 async function readCompetition(client: SupabaseClient, id: string) {
-  return parsed(await client.from('competitions').select('*').eq('id', id).maybeSingle(), competitionSchema.nullable());
+  const result = await client.from('competitions').select('*').eq('id', id).maybeSingle();
+  if (result.error?.code === '42501') return null;
+  return parsed(result, competitionSchema.nullable());
 }
 
 async function readStages(client: SupabaseClient, id: string) {
-  return parsed(await client.from('stages').select('*').eq('competition_id', id).order('sort_order'), z.array(stageSchema));
+  const result = await client.from('stages').select('*').eq('competition_id', id).order('sort_order');
+  if (result.error?.code === '42501') return [];
+  return parsed(result, z.array(stageSchema));
 }
 
 async function overview(client: SupabaseClient, workspaceId: string) {
@@ -213,8 +217,10 @@ describe('Competition Access & Privacy Scenarios', () => {
     const stage = created.stages[0];
     expect(comp).toMatchObject({ created_by: userA.id, prize_pool_idr: 25000000, team_size_min: 2, team_size_max: 4, last_verified_at: null });
     expect(await readCompetition(userB.client, comp.id)).toMatchObject({ name: comp.name });
-    expect(await readCompetition(anonClient, comp.id)).not.toBeNull();
-    expect(await readStages(anonClient, comp.id)).toHaveLength(1);
+    const anonCompRes = await anonClient.from('competitions').select('*').eq('id', comp.id).maybeSingle();
+    expect(anonCompRes.error?.code).toBe('42501');
+    const anonStagesRes = await anonClient.from('stages').select('*').eq('competition_id', comp.id);
+    expect(anonStagesRes.error?.code).toBe('42501');
 
     const updated = parsed(await userB.client.rpc('update_competition_with_stages', {
       p_competition_id: comp.id,
@@ -325,9 +331,18 @@ describe('Competition Access & Privacy Scenarios', () => {
     for (const client of [userC.client, anonClient]) {
       expect(await readCompetition(client, comp.id)).toBeNull();
       expect(await readStages(client, comp.id)).toEqual([]);
-      expect(parsed(await client.from('competition_audiences').select('workspace_id').eq('competition_id', comp.id), audienceRows)).toEqual([]);
-      // This is the same stage/date data source used for deadline/calendar queries.
-      expect(parsed(await client.from('stages').select('id, end_date, competitions!inner(id)').eq('competition_id', comp.id).gte('end_date', new Date().toISOString()), z.array(idSchema))).toEqual([]);
+      const audRes = await client.from('competition_audiences').select('workspace_id').eq('competition_id', comp.id);
+      if (audRes.error?.code === '42501') {
+        expect(audRes.error.code).toBe('42501');
+      } else {
+        expect(parsed(audRes, audienceRows)).toEqual([]);
+      }
+      const stgRes = await client.from('stages').select('id, end_date, competitions!inner(id)').eq('competition_id', comp.id).gte('end_date', new Date().toISOString());
+      if (stgRes.error?.code === '42501') {
+        expect(stgRes.error.code).toBe('42501');
+      } else {
+        expect(parsed(stgRes, z.array(idSchema))).toEqual([]);
+      }
     }
     for (const registeredStageId of [stage.id, null]) {
       expect((await userC.client.from('user_competitions').insert({ user_id: userC.id, competition_id: comp.id, registered_stage_id: registeredStageId })).error).not.toBeNull();
@@ -546,12 +561,14 @@ describe('Competition Access & Privacy Scenarios', () => {
     createdCompIds.push(compId);
     expect(publicCompResult.stages).toEqual([]);
 
-    // 2. Anon reads it and empty stages
-    const anonComp = await readCompetition(anonClient, compId);
-    expect(anonComp).not.toBeNull();
-    expect(anonComp?.name).toBe('Public Zero Stage Hackathon');
-    const anonStages = await readStages(anonClient, compId);
-    expect(anonStages).toEqual([]);
+    // 2. Anon receives permission denied; authenticated userB can read
+    const anonCompRes = await anonClient.from('competitions').select('*').eq('id', compId).maybeSingle();
+    expect(anonCompRes.error?.code).toBe('42501');
+    const anonStagesRes = await anonClient.from('stages').select('*').eq('competition_id', compId);
+    expect(anonStagesRes.error?.code).toBe('42501');
+    const userBComp = await readCompetition(userB.client, compId);
+    expect(userBComp).not.toBeNull();
+    expect(userBComp?.name).toBe('Public Zero Stage Hackathon');
 
     // 3. Visible collaborator (userB) edits prize/team with []
     const updatedByB = parsed(await userB.client.rpc('update_competition_with_stages', {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { requireUser } from '@/lib/supabase/auth';
+import { requireUser, getCatalogAccess } from '@/lib/supabase/auth';
 import { searchCompetitions, createCompetition } from '@/lib/services/competitions';
 import { competitionWithStagesSchema } from '@/lib/validators/competition';
 import type { CompetitionCategory, CompetitionLevel, CompetitionStatus } from '@/types';
@@ -111,6 +111,11 @@ export async function POST(request: NextRequest) {
 
     if (authError || !user) {
       throw new ServiceError(401, 'Anda harus masuk untuk menambahkan kompetisi');
+    }
+
+    const { canCreateCompetition } = await getCatalogAccess(supabase);
+    if (!canCreateCompetition) {
+      throw new ServiceError(403, 'Akun ini hanya dapat mengakses kompetisi yang ditetapkan');
     }
 
     const body = await request.json();

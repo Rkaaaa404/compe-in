@@ -52,12 +52,13 @@ export function getAnonClient(): SupabaseClient {
 
 export async function createTestUser(
   prefix: string,
-  role: 'user' | 'admin' = 'user'
+  role: 'user' | 'admin' = 'user',
+  emailOverride?: string
 ): Promise<TestUser> {
   const { url, anonKey } = getTestEnv();
   const adminClient = getAdminClient();
   const randomSuffix = Math.random().toString(36).substring(2, 8);
-  const email = `test-${prefix}-${randomSuffix}@example.com`;
+  const email = emailOverride || `test-${prefix}-${randomSuffix}@example.com`;
   const password = `Pass-${prefix}-${randomSuffix}!123`;
   const fullName = `User ${prefix} ${randomSuffix}`;
 
