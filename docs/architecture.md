@@ -56,16 +56,15 @@ graph TB
 2. `002_security_integrity.sql`: Forward security migration establishing `public.is_admin()` (`SECURITY DEFINER`, fixed search path), revoking insecure table mutations, restricting user profile queries to self/admin, and installing verification invalidation triggers.
 3. `003_competition_transactions.sql`: Atomic multi-stage persistence RPCs (`create_competition_with_stages`, `update_competition_with_stages`), composite stage foreign key with `ON DELETE SET NULL (registered_stage_id)`, join consistency triggers with `FOR SHARE` locking, and `upsert_user_competition`.
 4. `004_poster_storage.sql`: Provisions public bucket `competition-posters` (5 MB cap, JPEG/PNG/WebP/GIF only) with path-segment owner RLS.
-5. `005_fix_competitions_data.sql`: Catalog data corrections.
+5. `005_fix_competitions_data.sql`: Catalog data corrections (intentionally skipped in production to protect existing stage references).
 6. `006_workspaces.sql`: Personal/team workspaces, memberships, project roots/tasks, and enrollment snapshots.
-7. `007_project_planning.sql`: Transactional planning, dependency scheduling, preview/apply revisions, and overview RPCs.
-8. `008_workspace_collaboration.sql`: Invitations, member administration, ownership transfer, and explicit project moves.
+7. `007_project_planning.sql`: Transactional planning, dependency scheduling, preview/apply revisions, and overview RPCs (`atomic_schedule_commit`, `get_workspace_overview`).
+8. `008_workspace_collaboration.sql`: Invitations, member administration, ownership transfer, and explicit project moves (`accept_workspace_invite`, `transfer_workspace_ownership`).
 9. `009_competition_audiences.sql`: Prize/team-size metadata, multi-team audiences, checked definer competition RPCs, collaborative content editing, and enrollment visibility guards.
 10. `010_competition_project_visibility.sql`: Durable private-snapshot provenance and SQL authorization/filtering for overview, planning, dependencies, and moves.
 11. `011_private_competition_posters.sql`: Private bucket cutover, existing-object URL migration, permanent poster bindings, attachment locking, and Storage RLS.
-
+12. `012_optional_competition_stages.sql`: Support for competitions with 0 stages (`unscheduled` status), updating `write_competition_stages` to accept empty stage arrays without failing.
 ```mermaid
-erDiagram
     users {
         uuid id PK "references auth.users(id)"
         text email "never exposed to anon"
@@ -90,11 +89,11 @@ erDiagram
         text instagram_url
         text linkedin_url
         text contact_url
-        text image_path "uploaded object key or public-post external HTTPS URL"
+        text image_path "uploaded object key or public HTTPS URL"
         numeric prize_pool_idr "nullable whole IDR, numeric(15,0)"
         text prize_details "nullable, trimmed, max 5000 characters"
-        integer team_size_min "nullable, at least 1"
-        integer team_size_max "nullable, at least min when both known"
+        integer team_size_min "nullable, >= 1"
+        integer team_size_max "nullable, >= min"
         text visibility "public | teams"
         timestamptz created_at
         timestamptz updated_at
@@ -126,11 +125,70 @@ erDiagram
         timestamptz joined_at
     }
 
+    workspaces {
+        uuid id PK
+        text name
+        text kind "personal | team"
+        uuid owner_id FK "→ users.id"
+        bigint revision "optimistic concurrency counter"
+        timestamptz created_at
+    }
+
+    workspace_members {
+        uuid workspace_id PK,FK "→ workspaces.id"
+        uuid user_id PK,FK "→ users.id"
+        text role "editor | viewer"
+        timestamptz joined_at
+    }
+
+    competition_audiences {
+        uuid competition_id PK,FK "→ competitions.id"
+        uuid workspace_id PK,FK "→ workspaces.id"
+    }
+
+    work_items {
+        uuid id PK
+        uuid workspace_id FK "→ workspaces.id"
+        text kind "project | task"
+        uuid project_id FK "→ work_items.id"
+        uuid parent_id FK "→ work_items.id"
+        uuid competition_id FK "→ competitions.id (nullable)"
+        text title
+        text description
+        uuid assignee_id FK "→ users.id"
+        date start_date "YYYY-MM-DD"
+        date end_date "YYYY-MM-DD"
+        date target_deadline "YYYY-MM-DD"
+        text status "todo | in_progress | done"
+        integer progress "0-100"
+        uuid restricted_competition_id "internal provenance"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    work_dependencies {
+        uuid workspace_id FK "→ workspaces.id"
+        uuid predecessor_id PK,FK "→ work_items.id"
+        uuid successor_id PK,FK "→ work_items.id"
+        timestamptz created_at
+    }
+
+    competition_poster_bindings {
+        text object_path PK "storage path"
+        uuid competition_id PK,FK "→ competitions.id"
+    }
+
     users ||--o{ competitions : "creates"
     users ||--o{ user_competitions : "tracks"
-    competitions ||--|{ stages : "has"
+    competitions ||--o{ stages : "has"
     competitions ||--o{ user_competitions : "enrolled"
     stages ||--o| user_competitions : "registered_stage (FK composite)"
+    workspaces ||--|{ workspace_members : "members"
+    workspaces ||--o{ competition_audiences : "audiences"
+    competitions ||--o{ competition_audiences : "targeted_to"
+    workspaces ||--o{ work_items : "contains"
+    work_items ||--o{ work_dependencies : "predecessor/successor"
+    competitions ||--o{ competition_poster_bindings : "binds_posters"
 ```
 
 ---
@@ -154,9 +212,10 @@ Computed on the fly from the competition's stages:
 4. **Future Non-Registration**:
    - `upcoming` if no stage has started yet.
    - `ongoing` if at least one stage has started (transition between phases).
-5. **No remaining stages** (or empty):
-   - `ended`.
-
+5. **No stages present** (empty stages array):
+   - `unscheduled` (Label: **Belum Terjadwal**).
+6. **All stages in the past**:
+   - `ended` (Label: **Selesai**).
 ### Catalog Completeness
 - `getAllCompetitionCards()` reads 1000-row pages from Supabase until exhausted, preventing silent truncation.
 - Search queries filter this full catalog in memory before applying pagination offset/limit, ensuring stable page sizes.

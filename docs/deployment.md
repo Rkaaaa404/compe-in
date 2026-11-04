@@ -88,7 +88,7 @@ npx supabase db push --remote
 - `009_competition_audiences.sql`: Competition metadata, team audiences, collaborative content RPCs, and enrollment guards.
 - `010_competition_project_visibility.sql`: Private snapshot provenance and graph/overview/move authorization.
 - `011_private_competition_posters.sql`: Private poster bucket, existing-key migration, permanent attachment bindings, and Storage RLS.
-
+- `012_optional_competition_stages.sql`: Support for empty stage arrays and unscheduled competition status.
 Treat migrations 009–011 and their matching app code as one coordinated cutover.
 Pause private authoring until database, project reads, and authenticated poster
 delivery are all ready. Do not make the bucket public to recover an old client.
