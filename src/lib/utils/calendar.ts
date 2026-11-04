@@ -150,3 +150,23 @@ export function computeWeekTracks(
     trackCount: trackOccupied.length,
   };
 }
+
+/**
+ * Expands assigned spans into daily entries, reserving the third row for
+ * overflow only when a date contains more than three stages.
+ */
+export function getDayEventOverflow(
+  assigned: AssignedWeekEvent[],
+  dayCount: number,
+): { visibleEvents: CalendarEvent[]; hiddenEvents: CalendarEvent[] }[] {
+  const days = Array.from({ length: dayCount }, () => [] as CalendarEvent[]);
+  for (const item of assigned) {
+    for (let col = Math.max(0, item.startCol); col <= Math.min(dayCount - 1, item.endCol); col++) {
+      days[col].push(item.event);
+    }
+  }
+  return days.map((events) => ({
+    visibleEvents: events.length > 3 ? events.slice(0, 2) : events,
+    hiddenEvents: events.length > 3 ? events.slice(2) : [],
+  }));
+}

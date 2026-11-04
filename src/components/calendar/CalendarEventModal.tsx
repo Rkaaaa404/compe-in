@@ -34,15 +34,15 @@ export function CalendarEventModal({ event, onClose }: CalendarEventModalProps) 
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (event) {
-      if (!dialog.open) {
-        dialog.showModal();
+    if (!event) return;
+    const returnFocus = document.activeElement;
+    if (!dialog.open) dialog.showModal();
+    return () => {
+      dialog.close();
+      if (returnFocus instanceof HTMLElement && returnFocus.isConnected) {
+        returnFocus.focus();
       }
-    } else {
-      if (dialog.open) {
-        dialog.close();
-      }
-    }
+    };
   }, [event]);
 
   if (!event) return null;

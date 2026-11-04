@@ -264,7 +264,7 @@ All three AI endpoints (`/api/extract`, `/api/refine-description`, `/api/chat`):
 ### Application Routes (RSC + Client)
 - `/`: Landing page & platform introduction.
 - `/dashboard`: Search & filter dashboard with competition cards, status filters, and upcoming deadlines.
-- `/calendar`: Interactive schedule (Month, Week, Agenda views) with WIB date bounds.
+- `/calendar`: Interactive schedule (Month, Week, Agenda views) with WIB date bounds. `CalendarMonthGrid` expands `computeWeekTracks` assignments via `getDayEventOverflow` into fixed 192px daily cells: up to three stages, or two plus an overflow trigger. A non-modal, cell-bounded region lists only hidden stages with internal scrolling; date/filter/view changes dismiss it. Stage IDs retain identity, including multiple stages from one competition. Week retains spanning bars; mobile defaults to Agenda. Event details use the existing native dialog and restore the opening control's focus on close.
 - `/my`: User competition tracking, personal Gantt timeline, and conflict overview.
 - `/competitions/new`: Competition creator with Smart Import (AI) and Manual tabs. Requires sign-in.
 - `/competitions/[slug]`: Competition detail, stage timeline, links, and join modal.

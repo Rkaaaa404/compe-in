@@ -11,7 +11,6 @@ import {
   startOfWeek,
   endOfWeek,
   eachDayOfInterval,
-  isSameMonth,
   addMonths,
   subMonths,
   addWeeks,
@@ -43,6 +42,7 @@ import {
   type CalendarEvent,
 } from '@/types';
 import { CalendarEventModal } from './CalendarEventModal';
+import { CalendarMonthGrid } from './CalendarMonthGrid';
 import { CalendarLegend } from './CalendarLegend';
 import { formatDateRange, daysUntil } from '@/lib/utils/dates';
 import { computeWeekTracks } from '@/lib/utils/calendar';
@@ -197,11 +197,6 @@ export function CalendarClient({
     return weeks;
   }, [monthDays]);
 
-  // Compute collision-free tracks for each week row in Month view
-  const monthWeekTracks = useMemo(() => {
-    return monthWeeks.map((week) => computeWeekTracks(week, filteredEvents));
-  }, [monthWeeks, filteredEvents]);
-
   // Split events for Week view: multi-day vs single-day
   const { weekMultiDayEvents, weekSingleDayEvents } = useMemo(() => {
     if (weekDays.length === 0) {
@@ -250,7 +245,6 @@ export function CalendarClient({
     });
   };
 
-  const weekDayNames = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
   const fullMonthTitle = format(currentDate, 'MMMM yyyy', { locale: idLocale });
 
   return (
@@ -455,163 +449,16 @@ export function CalendarClient({
       {/* Legend for quick reference */}
       <CalendarLegend />
 
-      {/* ========================================================================= */}
-      {/* VIEW: MONTH GRID (CTFtime style) */}
-      {/* ========================================================================= */}
-      {/* VIEW: MONTH GRID (Continuous Spanning Multi-Day Bars) */}
-      {/* ========================================================================= */}
+      {/* VIEW: MONTH GRID */}
       {viewMode === 'month' && (
-        <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <div className="min-w-[640px] sm:min-w-0">
-              {/* Weekday headers */}
-              <div className="grid grid-cols-7 border-b border-border bg-surface-hover/60 text-center text-xs font-semibold text-muted">
-                {weekDayNames.map((name, i) => (
-                  <div
-                    key={name}
-                    className={`py-2.5 ${i >= 5 ? 'text-accent dark:text-accent font-bold' : ''}`}
-                  >
-                    {name}
-                  </div>
-                ))}
-              </div>
-
-              {/* Week rows */}
-              <div className="divide-y divide-border/60">
-                {monthWeeks.map((week, weekIdx) => {
-                  const { assigned, trackCount } = monthWeekTracks[weekIdx];
-
-                  return (
-                    <div
-                      key={`week-row-${week[0].toISOString()}`}
-                      className="relative border-b border-border/60 last:border-b-0 min-h-[96px] sm:min-h-[110px]"
-                    >
-                      {/* Background column cells and borders */}
-                      <div className="absolute inset-0 grid grid-cols-7 divide-x divide-border/60 pointer-events-none">
-                        {week.map((day) => {
-                          const inCurrentMonth = isSameMonth(day, currentDate);
-                          const isCurrentDay = isTodayWib(day);
-                          return (
-                            <div
-                              key={day.toISOString()}
-                              className={`h-full ${
-                                !inCurrentMonth
-                                  ? 'bg-surface-hover/20'
-                                  : isCurrentDay
-                                  ? 'bg-accent/5 dark:bg-accent/10'
-                                  : 'bg-surface'
-                              }`}
-                            />
-                          );
-                        })}
-                      </div>
-
-                      {/* Day numbers row */}
-                      <div className="relative grid grid-cols-7 pointer-events-none px-1 pt-1.5 pb-1">
-                        {week.map((day) => {
-                          const inCurrentMonth = isSameMonth(day, currentDate);
-                          const isCurrentDay = isTodayWib(day);
-
-                          return (
-                            <div
-                              key={day.toISOString()}
-                              className="flex items-center justify-between px-1"
-                            >
-                              <span
-                                className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                                  isCurrentDay
-                                    ? 'bg-accent text-accent-foreground font-bold shadow-xs'
-                                    : inCurrentMonth
-                                    ? 'text-foreground'
-                                    : 'text-muted/40'
-                                }`}
-                              >
-                                {format(day, 'd')}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {/* Multi-day and single-day event bars grid */}
-                      <div
-                        className="relative grid grid-cols-7 gap-y-1 px-0.5 pb-2"
-                        style={{
-                          gridTemplateRows: `repeat(${Math.max(1, trackCount)}, minmax(24px, auto))`,
-                        }}
-                      >
-                        {assigned.map((item) => {
-                          const colors =
-                            STAGE_TYPE_COLORS[item.event.stageType] ||
-                            STAGE_TYPE_COLORS.registration;
-
-                          return (
-                            <button
-                              key={`${item.event.id}-${weekIdx}-${item.trackIdx}`}
-                              type="button"
-                              onClick={() => setSelectedEvent(item.event)}
-                              title={`${item.event.competitionName} — ${item.event.stageName} (${formatDateRange(item.event.startDate, item.event.endDate)})`}
-                              style={{
-                                gridColumn: `${item.startCol + 1} / ${item.endCol + 2}`,
-                                 gridRow: item.trackIdx + 1,
-                              }}
-                              className={`group flex items-center gap-1.5 h-6 text-xs text-left transition-all hover:brightness-95 dark:hover:brightness-110 border shadow-2xs z-10 select-none overflow-hidden ${colors.bg} ${colors.text} ${colors.border} ${
-                                item.continuesPrior
-                                  ? 'rounded-l-none border-l-0 ml-0 pl-1'
-                                  : 'rounded-l-md ml-1 pl-2'
-                              } ${
-                                item.continuesNext
-                                  ? 'rounded-r-none border-r-0 mr-0 pr-1'
-                                  : 'rounded-r-md mr-1 pr-2'
-                              }`}
-                            >
-                              {item.continuesPrior ? (
-                                <ChevronLeft
-                                  size={10}
-                                  className="shrink-0 -ml-0.5 opacity-70 group-hover:opacity-100"
-                                />
-                              ) : (
-                                <span
-                                  className={`h-1.5 w-1.5 rounded-full shrink-0 ${colors.dot}`}
-                                />
-                              )}
-
-                              <span className="truncate font-semibold leading-tight text-[11px] sm:text-xs">
-                                {item.event.competitionName}
-                              </span>
-
-                              {item.span >= 2 && (
-                                <span className="truncate opacity-80 text-[10px] sm:text-[11px] font-normal hidden sm:inline">
-                                  — {item.event.stageName}
-                                </span>
-                              )}
-
-                              {item.event.isAttendanceRequired && (
-                                <AlertCircle
-                                  size={11}
-                                  className="text-amber-500 shrink-0 ml-auto"
-                                />
-                              )}
-
-                              {item.continuesNext && (
-                                <ChevronRight
-                                  size={10}
-                                  className={`shrink-0 -mr-0.5 opacity-70 group-hover:opacity-100 ${
-                                    item.event.isAttendanceRequired ? '' : 'ml-auto'
-                                  }`}
-                                />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
+        <CalendarMonthGrid
+          key={JSON.stringify([currentDate.toISOString(), selectedCategory, selectedStageType, showMyOnly, searchQuery])}
+          weeks={monthWeeks}
+          currentDate={currentDate}
+          events={filteredEvents}
+          todayWibStr={todayWibStr}
+          onSelectEvent={setSelectedEvent}
+        />
       )}
 
       {/* ========================================================================= */}

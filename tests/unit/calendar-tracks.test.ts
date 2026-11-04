@@ -1,9 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { computeWeekTracks } from '@/lib/utils/calendar';
-import type { CalendarEvent, CompetitionWithStages } from '@/types';
-import React from 'react';
-import { renderToString } from 'react-dom/server';
-import { CalendarClient } from '@/components/calendar/CalendarClient';
+import { computeWeekTracks, getDayEventOverflow } from '@/lib/utils/calendar';
+import type { CalendarEvent } from '@/types';
 
 function createMockEvent(overrides: Partial<CalendarEvent>): CalendarEvent {
   return {
@@ -211,83 +208,85 @@ describe('computeWeekTracks', () => {
     });
   });
 
-  it('renders Hackathon JOINTS UGM 2026 spanning 28 Sept - 4 Oct as one single continuous bar (grid-column: 1 / 8)', () => {
-    const jointsEvent = createMockEvent({
-      id: 'joints-submission',
-      competitionName: 'Hackathon JOINTS UGM 2026',
-      stageName: 'Batas Pengumpulan Karya',
-      stageType: 'submission',
-      startDate: '2026-09-28T00:00:00.000Z',
-      endDate: '2026-10-04T23:59:59.000Z',
-    });
+});
 
-    const { assigned, trackCount } = computeWeekTracks(sept28WeekDays, [jointsEvent]);
+describe('getDayEventOverflow', () => {
+  const dailyEvents = Array.from({ length: 5 }, (_, index) => createMockEvent({
+    id: `stage-${index}`,
+    startDate: `2026-09-28T0${index}:00:00.000Z`,
+    endDate: '2026-09-28T10:00:00.000Z',
+  }));
+  const model = (events: CalendarEvent[], dayCount = 7) =>
+    getDayEventOverflow(computeWeekTracks(sept28WeekDays, events).assigned, dayCount);
+  const ids = (events: CalendarEvent[]) => events.map((event) => event.id);
 
-    expect(trackCount).toBe(1);
-    expect(assigned).toHaveLength(1);
-    expect(assigned[0]).toMatchObject({
-      startCol: 0,
-      endCol: 6,
-      span: 7,
-      trackIdx: 0,
-    });
-
-    // Expected CSS Grid column span
-    const gridColumn = `${assigned[0].startCol + 1} / ${assigned[0].endCol + 2}`;
-    expect(gridColumn).toBe('1 / 8');
+  it.each([0, 1, 3])('shows all %i stages without overflow', (count) => {
+    const days = model(dailyEvents.slice(0, count));
+    expect(ids(days[0].visibleEvents)).toEqual(ids(dailyEvents.slice(0, count)));
+    expect(days[0].hiddenEvents).toEqual([]);
+    expect(days.slice(1)).toEqual(Array.from({ length: 6 }, () => ({
+      visibleEvents: [], hiddenEvents: [],
+    })));
   });
 
-  it('renders CalendarClient component with continuous bar in month view', () => {
-    const competition: CompetitionWithStages = {
-      id: 'comp-joints',
-      created_by: 'user-1',
-      name: 'Hackathon JOINTS UGM 2026',
-      slug: 'hackathon-joints-ugm-2026',
-      description: 'Kompetisi tahunan UGM',
-      category: 'hackathon',
-      level: 'national',
-      organizer: 'UGM',
-      website_url: null,
-      guidebook_url: null,
-      source_url: null,
-      instagram_url: null,
-      linkedin_url: null,
-      contact_url: null,
-      image_path: null,
-      prize_pool_idr: null,
-      prize_details: null,
-      team_size_min: null,
-      team_size_max: null,
-      visibility: 'public',
-      audience_workspace_ids: [],
-      status: 'ongoing',
-      created_at: '2026-01-01T00:00:00.000Z',
-      updated_at: '2026-01-01T00:00:00.000Z',
-      last_verified_at: '2026-01-01T00:00:00.000Z',
-      stages: [
-        {
-          id: 'stage-joints-sub',
-          competition_id: 'comp-joints',
-          name: 'Batas Pengumpulan Karya',
-          type: 'submission',
-          is_attendance_required: false,
-          start_date: new Date().toISOString(),
-          end_date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-          is_free: true,
-          price_idr: null,
-          price_note: null,
-          sort_order: 1,
-          created_at: '2026-01-01T00:00:00.000Z',
-        },
-      ],
-    };
+  it.each([4, 5])('reserves the third row for overflow with %i stages', (count) => {
+    const [day] = model(dailyEvents.slice(0, count));
+    expect(ids(day.visibleEvents)).toEqual(['stage-0', 'stage-1']);
+    expect(ids(day.hiddenEvents)).toEqual(ids(dailyEvents.slice(2, count)));
+  });
 
-    const html = renderToString(
-      React.createElement(CalendarClient, { initialCompetitions: [competition] })
-    );
+  it('returns no columns for dayCount zero and clips spans to available columns', () => {
+    const event = createMockEvent({ id: 'spanning' });
+    expect(model([event], 0)).toEqual([]);
+    expect(model([event], 2).map((day) => ids(day.visibleEvents))).toEqual([
+      ['spanning'], ['spanning'],
+    ]);
+  });
 
-    expect(html).toContain('Hackathon JOINTS UGM 2026');
-    expect(html).toContain('Batas Pengumpulan Karya');
-    expect(html).toContain('grid-column:');
+  it('includes a multi-day stage on every covered date, including crowded dates', () => {
+    const spanning = createMockEvent({
+      id: 'spanning',
+      startDate: '2026-09-27T17:00:00.000Z',
+      endDate: '2026-09-30T16:59:59.999Z',
+    });
+    const days = model([...dailyEvents.slice(0, 3), spanning]);
+    expect(ids(days[0].visibleEvents)).toEqual(['spanning', 'stage-0']);
+    expect(ids(days[0].hiddenEvents)).toEqual(['stage-1', 'stage-2']);
+    expect(days.slice(1).map((day) => ids(day.visibleEvents))).toEqual([
+      ['spanning'], ['spanning'], [], [], [], [],
+    ]);
+  });
+
+  it('maps the exact WIB day boundaries only to Monday', () => {
+    const event = createMockEvent({
+      id: 'wib',
+      startDate: '2026-09-27T17:00:00.000Z',
+      endDate: '2026-09-28T16:59:59.999Z',
+    });
+    expect(model([event]).map((day) => ids(day.visibleEvents))).toEqual([
+      ['wib'], [], [], [], [], [], [],
+    ]);
+  });
+
+  it('preserves separate stages belonging to the same competition', () => {
+    const [day] = model(dailyEvents.slice(0, 4));
+    expect(ids([...day.visibleEvents, ...day.hiddenEvents])).toEqual([
+      'stage-0', 'stage-1', 'stage-2', 'stage-3',
+    ]);
+  });
+
+  it('preserves deterministic ordering after input shuffling, including sort ties', () => {
+    const events = [
+      createMockEvent({ id: 'z', competitionName: 'Alpha', stageName: 'Beta' }),
+      createMockEvent({ id: 'a', competitionName: 'Alpha', stageName: 'Beta' }),
+      createMockEvent({ id: 'stage', competitionName: 'Alpha', stageName: 'Alpha' }),
+      createMockEvent({ id: 'name', competitionName: 'Beta' }),
+      createMockEvent({ id: 'short', competitionName: 'Alpha', endDate: '2026-09-28T10:00:00.000Z' }),
+    ];
+    const expected = ['stage', 'a', 'z', 'name', 'short'];
+    for (const input of [events, [...events].reverse(), [events[2], events[4], events[0], events[3], events[1]]]) {
+      const [day] = model(input);
+      expect(ids([...day.visibleEvents, ...day.hiddenEvents])).toEqual(expected);
+    }
   });
 });

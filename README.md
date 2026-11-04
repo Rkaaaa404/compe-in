@@ -53,6 +53,8 @@ Di ekosistem teknologi Indonesia saat ini, informasi seputar kompetisi mahasiswa
 
 ### 2. 📅 Kalender Interaktif Terpadu (WIB / UTC+7)
 - **Tampilan Fleksibel**: Pilihan mode Bulanan (*Month*), Mingguan (*Week*), dan Agenda.
+- **Bulan dengan Kartu per Tanggal**: Sel bertinggi tetap menampilkan maksimal tiga baris. Hingga tiga tahapan ditampilkan seluruhnya; empat atau lebih menjadi dua tahapan dan tombol `+N lainnya`. Tombol membuka daftar tersembunyi yang dapat di-scroll di dalam sel, dengan dukungan keyboard dan pemulihan fokus setelah detail ditutup.
+- **Hitungan per Tahapan**: Jadwal multi-hari muncul pada setiap tanggal terkait dalam WIB; tahapan berbeda dari kompetisi sama tetap dihitung terpisah. Filter diterapkan sebelum hitungan. Minggu tetap memakai bar lintas tanggal, Agenda tetap daftar lengkap dan menjadi tampilan awal mobile.
 - **8 Kategori Tahapan**: Kode warna visual yang jelas untuk `registration`, `submission`, `evaluation`, `event`, `announcement`, `workshop`, `mentoring`, dan `networking`.
 - **Detail Event Modal**: Inspeksi cepat nama kompetisi, batas waktu, status wajib hadir, dan tautan langsung ke halaman detail.
 
