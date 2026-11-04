@@ -151,22 +151,38 @@ export function computeWeekTracks(
   };
 }
 
-/**
- * Expands assigned spans into daily entries, reserving the third row for
- * overflow only when a date contains more than three stages.
- */
-export function getDayEventOverflow(
+export interface MonthDayEvent {
+  event: CalendarEvent;
+  continuesPrior: boolean;
+  continuesNext: boolean;
+}
+
+/** Keeps weekly lanes fixed while exposing every stage on each covered WIB date. */
+export function getMonthWeekLayout(
   assigned: AssignedWeekEvent[],
   dayCount: number,
-): { visibleEvents: CalendarEvent[]; hiddenEvents: CalendarEvent[] }[] {
-  const days = Array.from({ length: dayCount }, () => [] as CalendarEvent[]);
+): {
+  visibleBars: AssignedWeekEvent[];
+  days: { events: MonthDayEvent[]; hiddenCount: number }[];
+} {
+  const visibleBars: AssignedWeekEvent[] = [];
+  const days = Array.from({ length: dayCount }, () => ({
+    events: [] as MonthDayEvent[],
+    hiddenCount: 0,
+  }));
   for (const item of assigned) {
-    for (let col = Math.max(0, item.startCol); col <= Math.min(dayCount - 1, item.endCol); col++) {
-      days[col].push(item.event);
+    const first = Math.max(0, item.startCol);
+    const last = Math.min(dayCount - 1, item.endCol);
+    if (first > last) continue;
+    if (item.trackIdx < 2) visibleBars.push(item);
+    for (let col = first; col <= last; col++) {
+      days[col].events.push({
+        event: item.event,
+        continuesPrior: item.continuesPrior || col > item.startCol,
+        continuesNext: item.continuesNext || col < item.endCol,
+      });
+      if (item.trackIdx >= 2) days[col].hiddenCount++;
     }
   }
-  return days.map((events) => ({
-    visibleEvents: events.length > 3 ? events.slice(0, 2) : events,
-    hiddenEvents: events.length > 3 ? events.slice(2) : [],
-  }));
+  return { visibleBars, days };
 }

@@ -53,8 +53,9 @@ Di ekosistem teknologi Indonesia saat ini, informasi seputar kompetisi mahasiswa
 
 ### 2. 📅 Kalender Interaktif Terpadu (WIB / UTC+7)
 - **Tampilan Fleksibel**: Pilihan mode Bulanan (*Month*), Mingguan (*Week*), dan Agenda.
-- **Bulan dengan Kartu per Tanggal**: Sel bertinggi tetap menampilkan maksimal tiga baris. Hingga tiga tahapan ditampilkan seluruhnya; empat atau lebih menjadi dua tahapan dan tombol `+N lainnya`. Tombol membuka daftar tersembunyi yang dapat di-scroll di dalam sel, dengan dukungan keyboard dan pemulihan fokus setelah detail ditutup.
-- **Hitungan per Tahapan**: Jadwal multi-hari muncul pada setiap tanggal terkait dalam WIB; tahapan berbeda dari kompetisi sama tetap dihitung terpisah. Filter diterapkan sebelum hitungan. Minggu tetap memakai bar lintas tanggal, Agenda tetap daftar lengkap dan menjadi tampilan awal mobile.
+- **Bulan dengan Bar Lintas Tanggal**: Sel bertinggi tetap menyediakan dua jalur tahapan. Bar multi-hari tersambung sepanjang minggu tanpa pindah jalur; tahapan di jalur berikutnya dihitung oleh tombol `+N lainnya`, mulai dari tahapan ketiga yang bertumpuk. Jalur kosong pada tanggal yang lebih sepi tidak mempromosikan bar tersembunyi.
+- **Kartu Tanggal Mengambang**: Tombol overflow membuka semua tahapan tanggal tersebut, termasuk dua bar yang terlihat, dalam kartu non-modal yang dibatasi viewport dan dapat di-scroll. Pita menunjukkan arah kelanjutan relatif terhadap tanggal terpilih; jadwal satu hari memakai titik warna. Mendukung keyboard, penutupan di luar kartu, dan pemulihan fokus setelah detail ditutup.
+- **Hitungan per Tahapan**: Tanggal dan kelanjutan mengikuti WIB; tahapan berbeda dari kompetisi sama tetap dihitung terpisah. Filter diterapkan sebelum penempatan dan hitungan. Minggu tetap memakai bar lintas tanggal, Agenda tetap daftar lengkap dan menjadi tampilan awal mobile.
 - **8 Kategori Tahapan**: Kode warna visual yang jelas untuk `registration`, `submission`, `evaluation`, `event`, `announcement`, `workshop`, `mentoring`, dan `networking`.
 - **Detail Event Modal**: Inspeksi cepat nama kompetisi, batas waktu, status wajib hadir, dan tautan langsung ke halaman detail.
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeWeekTracks, getDayEventOverflow } from '@/lib/utils/calendar';
+import { computeWeekTracks, getMonthWeekLayout, type MonthDayEvent } from '@/lib/utils/calendar';
 import type { CalendarEvent } from '@/types';
 
 function createMockEvent(overrides: Partial<CalendarEvent>): CalendarEvent {
@@ -210,72 +210,76 @@ describe('computeWeekTracks', () => {
 
 });
 
-describe('getDayEventOverflow', () => {
+describe('getMonthWeekLayout', () => {
   const dailyEvents = Array.from({ length: 5 }, (_, index) => createMockEvent({
     id: `stage-${index}`,
     startDate: `2026-09-28T0${index}:00:00.000Z`,
     endDate: '2026-09-28T10:00:00.000Z',
   }));
   const model = (events: CalendarEvent[], dayCount = 7) =>
-    getDayEventOverflow(computeWeekTracks(sept28WeekDays, events).assigned, dayCount);
-  const ids = (events: CalendarEvent[]) => events.map((event) => event.id);
+    getMonthWeekLayout(computeWeekTracks(sept28WeekDays, events).assigned, dayCount);
+  const dayEntries = (result: { days: { events: MonthDayEvent[] }[] }) => result.days.map((day) =>
+    day.events.map(({ event, continuesPrior, continuesNext }) => [event.id, continuesPrior, continuesNext]));
 
-  it.each([0, 1, 3])('shows all %i stages without overflow', (count) => {
-    const days = model(dailyEvents.slice(0, count));
-    expect(ids(days[0].visibleEvents)).toEqual(ids(dailyEvents.slice(0, count)));
-    expect(days[0].hiddenEvents).toEqual([]);
-    expect(days.slice(1)).toEqual(Array.from({ length: 6 }, () => ({
-      visibleEvents: [], hiddenEvents: [],
-    })));
+  it.each([0, 1, 2, 3, 4, 5])('keeps two lanes and counts actually hidden stages for %i stages', (count) => {
+    const result = model(dailyEvents.slice(0, count));
+    expect(result.visibleBars.map((bar) => bar.event.id)).toEqual(dailyEvents.slice(0, Math.min(count, 2)).map((event) => event.id));
+    expect(result.days[0].hiddenCount).toBe(Math.max(0, count - 2));
+    expect(dayEntries(result)[0]).toEqual(dailyEvents.slice(0, count).map((event) => [event.id, false, false]));
+    expect(result.days.slice(1)).toEqual(Array.from({ length: 6 }, () => ({ events: [], hiddenCount: 0 })));
   });
 
-  it.each([4, 5])('reserves the third row for overflow with %i stages', (count) => {
-    const [day] = model(dailyEvents.slice(0, count));
-    expect(ids(day.visibleEvents)).toEqual(['stage-0', 'stage-1']);
-    expect(ids(day.hiddenEvents)).toEqual(ids(dailyEvents.slice(2, count)));
+  it('returns no bars for zero columns and preserves original spans when clipping supplied columns', () => {
+    const assigned = computeWeekTracks(sept28WeekDays, [createMockEvent({})]).assigned;
+    expect(getMonthWeekLayout(assigned, 0)).toEqual({ visibleBars: [], days: [] });
+    const result = getMonthWeekLayout(assigned, 2);
+    expect(result.visibleBars).toEqual(assigned);
+    expect(dayEntries(result)).toEqual([
+      ['stage-1', false, true], ['stage-1', true, true],
+    ].map((entry) => [entry]));
+    expect(getMonthWeekLayout([{ ...assigned[0], startCol: 4 }], 2).visibleBars).toEqual([]);
+    expect(getMonthWeekLayout([{ ...assigned[0], startCol: -2, endCol: 0 }], 2).days[0].events[0].continuesPrior).toBe(true);
   });
 
-  it('returns no columns for dayCount zero and clips spans to available columns', () => {
-    const event = createMockEvent({ id: 'spanning' });
-    expect(model([event], 0)).toEqual([]);
-    expect(model([event], 2).map((day) => ids(day.visibleEvents))).toEqual([
-      ['spanning'], ['spanning'],
-    ]);
-  });
-
-  it('includes a multi-day stage on every covered date, including crowded dates', () => {
-    const spanning = createMockEvent({
-      id: 'spanning',
+  it('keeps one three-day bar with date-relative start, middle and end directions', () => {
+    const result = model([createMockEvent({
       startDate: '2026-09-27T17:00:00.000Z',
       endDate: '2026-09-30T16:59:59.999Z',
-    });
-    const days = model([...dailyEvents.slice(0, 3), spanning]);
-    expect(ids(days[0].visibleEvents)).toEqual(['spanning', 'stage-0']);
-    expect(ids(days[0].hiddenEvents)).toEqual(['stage-1', 'stage-2']);
-    expect(days.slice(1).map((day) => ids(day.visibleEvents))).toEqual([
-      ['spanning'], ['spanning'], [], [], [], [],
+    })]);
+    expect(result.visibleBars).toMatchObject([{ startCol: 0, endCol: 2, span: 3, trackIdx: 0 }]);
+    expect(dayEntries(result)).toEqual([
+      [['stage-1', false, true]], [['stage-1', true, true]], [['stage-1', true, false]], [], [], [], [],
     ]);
   });
 
-  it('maps the exact WIB day boundaries only to Monday', () => {
-    const event = createMockEvent({
-      id: 'wib',
-      startDate: '2026-09-27T17:00:00.000Z',
-      endDate: '2026-09-28T16:59:59.999Z',
-    });
-    expect(model([event]).map((day) => ids(day.visibleEvents))).toEqual([
-      ['wib'], [], [], [], [], [], [],
-    ]);
+  it('retains true continuation at both clipped week boundaries', () => {
+    const result = model([createMockEvent({
+      startDate: '2026-09-20T00:00:00.000Z', endDate: '2026-10-10T00:00:00.000Z',
+    })]);
+    expect(dayEntries(result)).toEqual(Array.from({ length: 7 }, () => [['stage-1', true, true]]));
   });
 
-  it('preserves separate stages belonging to the same competition', () => {
-    const [day] = model(dailyEvents.slice(0, 4));
-    expect(ids([...day.visibleEvents, ...day.hiddenEvents])).toEqual([
-      'stage-0', 'stage-1', 'stage-2', 'stage-3',
+  it('does not promote a hidden stage into a daily lane hole', () => {
+    const result = model([
+      createMockEvent({ id: 'A', startDate: '2026-09-27T17:00:00Z', endDate: '2026-09-28T16:59:59.999Z' }),
+      createMockEvent({ id: 'B', startDate: '2026-09-27T18:00:00Z', endDate: '2026-09-30T16:59:59.999Z' }),
+      createMockEvent({ id: 'C', startDate: '2026-09-27T19:00:00Z', endDate: '2026-09-29T16:59:59.999Z' }),
     ]);
+    expect(result.visibleBars.map((bar) => [bar.event.id, bar.trackIdx])).toEqual([['A', 0], ['B', 1]]);
+    expect(result.days[1].events.map((item) => item.event.id)).toEqual(['B', 'C']);
+    expect(result.days[1].hiddenCount).toBe(1);
   });
 
-  it('preserves deterministic ordering after input shuffling, including sort ties', () => {
+  it('maps exact WIB boundaries to Monday without continuation and excludes invalid timestamps', () => {
+    const result = model([
+      createMockEvent({ id: 'wib', startDate: '2026-09-27T17:00:00.000Z', endDate: '2026-09-28T16:59:59.999Z' }),
+      createMockEvent({ id: 'invalid', startDate: 'invalid' }),
+      createMockEvent({ id: 'invalid-end', endDate: 'invalid' }),
+    ]);
+    expect(dayEntries(result)).toEqual([[['wib', false, false]], [], [], [], [], [], []]);
+  });
+
+  it('preserves stages of one competition and deterministic lanes, daily order, counts and flags', () => {
     const events = [
       createMockEvent({ id: 'z', competitionName: 'Alpha', stageName: 'Beta' }),
       createMockEvent({ id: 'a', competitionName: 'Alpha', stageName: 'Beta' }),
@@ -283,10 +287,11 @@ describe('getDayEventOverflow', () => {
       createMockEvent({ id: 'name', competitionName: 'Beta' }),
       createMockEvent({ id: 'short', competitionName: 'Alpha', endDate: '2026-09-28T10:00:00.000Z' }),
     ];
-    const expected = ['stage', 'a', 'z', 'name', 'short'];
-    for (const input of [events, [...events].reverse(), [events[2], events[4], events[0], events[3], events[1]]]) {
-      const [day] = model(input);
-      expect(ids([...day.visibleEvents, ...day.hiddenEvents])).toEqual(expected);
+    const expected = model(events);
+    expect(expected.days[0].events.map((item) => item.event.id)).toEqual(['stage', 'a', 'z', 'name', 'short']);
+    expect(expected.days[0].hiddenCount).toBe(3);
+    for (const input of [[...events].reverse(), [events[2], events[4], events[0], events[3], events[1]]]) {
+      expect(model(input)).toEqual(expected);
     }
   });
 });
