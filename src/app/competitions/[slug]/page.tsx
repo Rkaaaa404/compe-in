@@ -40,7 +40,6 @@ import {
   BookOpen,
   ChevronDown,
   Trophy,
-  Users,
 } from 'lucide-react';
 
 const QISKIT_WORKSHOP_SESSIONS = [
@@ -398,7 +397,11 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
               <div className="p-4 rounded-xl bg-background border border-border space-y-1">
                 <span className="text-xs text-muted">Total Hadiah</span>
                 <p className="text-base font-bold text-foreground">
-                  {competition.prize_pool_idr !== null ? formatIDR(competition.prize_pool_idr) : 'Belum diinformasikan'}
+                  {competition.prize_pool_idr !== null
+                    ? formatIDR(competition.prize_pool_idr)
+                    : competition.prize_details
+                      ? 'Penghargaan & Non-tunai'
+                      : 'Belum diinformasikan'}
                 </p>
               </div>
               <div className="p-4 rounded-xl bg-background border border-border space-y-1">
@@ -453,10 +456,10 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
                 <Sparkles size={16} className="text-accent shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="font-semibold text-foreground">
-                    Catatan Jadwal: Tahap Puncak Global Final
+                    Catatan Jadwal: Tahapan Lengkap Huawei ICT
                   </p>
                   <p className="text-muted leading-relaxed">
-                    Jadwal tahapan di bawah merupakan estimasi pelaksanaan <strong>Puncak Global Final</strong> di Shenzhen, Tiongkok (Mei 2027) sesuai buku panduan resmi <em>Huawei ICT Competition Manual 2026_2027.pdf</em>. Tahapan seleksi awal (<em>National Preliminary</em>, <em>National Final</em>, dan <em>Regional Final</em>) diselenggarakan secara bertahap oleh perwakilan resmi Huawei ICT Academy Indonesia dan akan diperbarui begitu jadwal nasional dirilis. Biaya pendaftaran gratis bagi seluruh mahasiswa perguruan tinggi.
+                    Jadwal tahapan di bawah merangkum alur resmi mulai dari registrasi akademi, seleksi nasional di Indonesia, final regional Asia Pasifik, hingga <strong>Puncak Global Final</strong> di Shenzhen, Tiongkok (Mei 2027) sesuai buku panduan <em>Huawei ICT Competition Manual 2026_2027.pdf</em>. Biaya pendaftaran dan akomodasi finalis ditanggung sepenuhnya (gratis).
                   </p>
                 </div>
               </div>

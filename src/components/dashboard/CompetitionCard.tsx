@@ -110,12 +110,17 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
                 <span className="truncate">{competition.organizer}</span>
               </p>
             )}
-            {competition.prize_pool_idr !== null && (
+            {competition.prize_pool_idr !== null ? (
               <p className="text-xs text-foreground flex items-center gap-1.5 mt-1 font-semibold truncate">
                 <Trophy size={13} className="text-amber-500 shrink-0" />
                 <span className="truncate">Total hadiah {formatIDR(competition.prize_pool_idr)}</span>
               </p>
-            )}
+            ) : competition.prize_details ? (
+              <p className="text-xs text-foreground flex items-center gap-1.5 mt-1 font-semibold truncate">
+                <Trophy size={13} className="text-amber-500 shrink-0" />
+                <span className="truncate">Penghargaan Resmi & Non-tunai</span>
+              </p>
+            ) : null}
             {teamSizeText && (
               <p className="text-xs text-muted flex items-center gap-1.5 mt-0.5 truncate">
                 <Users size={13} className="text-muted shrink-0" />
