@@ -13,7 +13,14 @@ drop trigger if exists trg_competition_project_access on public.competitions;
 drop trigger if exists trg_work_item_competition_access on public.work_items;
 
 -- ---------------------------------------------------------------------------
--- 2. Project-management functions
+-- 2. Tables (first: their RLS policies depend on can_view_work_item)
+-- ---------------------------------------------------------------------------
+
+drop table if exists public.work_dependencies;
+drop table if exists public.work_items;
+
+-- ---------------------------------------------------------------------------
+-- 3. Project-management functions
 -- ---------------------------------------------------------------------------
 
 drop function if exists public.get_project_overview(uuid);
@@ -24,13 +31,6 @@ drop function if exists public.can_view_work_item(uuid);
 drop function if exists public.sync_work_item_competition_access();
 drop function if exists public.sync_competition_project_access();
 drop function if exists public.create_personal_project_for_enrollment();
-
--- ---------------------------------------------------------------------------
--- 3. Tables
--- ---------------------------------------------------------------------------
-
-drop table if exists public.work_dependencies;
-drop table if exists public.work_items;
 
 -- ---------------------------------------------------------------------------
 -- 4. manage_workspace without task-assignment cleanup
