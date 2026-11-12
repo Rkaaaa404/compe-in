@@ -1,0 +1,31 @@
+import { describe, it, expect } from 'vitest';
+import {
+  adminCreateTeamSchema,
+  adminSearchSchema,
+  adminSetTeamMemberSchema,
+  adminSetUserRoleSchema,
+} from '@/lib/validators/admin-users';
+
+const uuid = '0b6f7c1e-3a2d-4c8b-9f1e-2d3c4b5a6f70';
+
+describe('admin user management validators', () => {
+  it('defaults and coerces search params', () => {
+    expect(adminSearchSchema.parse({})).toEqual({ q: '', page: 1 });
+    expect(adminSearchSchema.parse({ q: '  rayka ', page: '3' })).toEqual({ q: 'rayka', page: 3 });
+    expect(adminSearchSchema.safeParse({ page: '0' }).success).toBe(false);
+  });
+
+  it('accepts only known roles', () => {
+    expect(adminSetUserRoleSchema.safeParse({ role: 'admin' }).success).toBe(true);
+    expect(adminSetUserRoleSchema.safeParse({ role: 'owner' }).success).toBe(false);
+    expect(adminSetTeamMemberSchema.safeParse({ role: 'viewer' }).success).toBe(true);
+    expect(adminSetTeamMemberSchema.safeParse({ role: 'owner' }).success).toBe(false);
+  });
+
+  it('validates team creation input', () => {
+    expect(adminCreateTeamSchema.parse({ name: '  Tim A ', ownerId: uuid })).toEqual({ name: 'Tim A', ownerId: uuid });
+    expect(adminCreateTeamSchema.safeParse({ name: '   ', ownerId: uuid }).success).toBe(false);
+    expect(adminCreateTeamSchema.safeParse({ name: 'x'.repeat(121), ownerId: uuid }).success).toBe(false);
+    expect(adminCreateTeamSchema.safeParse({ name: 'Tim', ownerId: 'nope' }).success).toBe(false);
+  });
+});
