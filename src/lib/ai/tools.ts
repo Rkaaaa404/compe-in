@@ -10,6 +10,7 @@ import { getUserCompetitions } from '@/lib/services/user-competitions';
 import { checkTimeConflicts } from '@/lib/services/conflicts';
 import {
   STATUS_LABELS,
+  FOLLOW_STATUS_LABELS,
   type CompetitionCategory,
   type CompetitionLevel,
   type CompetitionStatus,
@@ -200,7 +201,7 @@ export function createChatTools(userId: string) {
     // 3. Get My Competitions Tool
     getMyCompetitions: tool({
       description:
-        'Melihat seluruh daftar kompetisi yang sedang diikuti oleh pengguna yang sedang aktif/login, beserta batch yang didaftarkan, tahapan, biaya yang dibayar, dan catatan pribadinya.',
+        'Melihat seluruh daftar kompetisi yang sedang diikuti oleh pengguna yang sedang aktif/login, beserta batch yang didaftarkan, status progres pribadi (mis. menunggu pengumuman), tahapan, biaya yang dibayar, dan catatan pribadinya.',
       inputSchema: z.object({}).strict(),
       execute: async () => {
         const joined = await getUserCompetitions(userId);
@@ -224,6 +225,7 @@ export function createChatTools(userId: string) {
             category: j.competition.category,
             status: j.competition.status,
             registered_stage: j.registered_stage?.name || 'Umum',
+            progress_status: FOLLOW_STATUS_LABELS[j.user_competition.progress_status] ?? j.user_competition.progress_status,
             fee_paid_idr: j.user_competition.fee_paid_idr,
             notes: j.user_competition.notes,
             joined_at: j.user_competition.joined_at,

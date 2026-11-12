@@ -37,6 +37,21 @@ export type StageType =
 
 export type UserRole = 'user' | 'admin';
 
+/** Personal progress for a followed competition (user_competitions.progress_status). */
+export const FOLLOW_STATUSES = [
+  'interested',
+  'registered',
+  'preparing_submission',
+  'submitted',
+  'waiting_announcement',
+  'advanced',
+  'won',
+  'not_selected',
+  'withdrawn',
+] as const;
+
+export type FollowStatus = (typeof FOLLOW_STATUSES)[number];
+
 // ---------------------------------------------------------------------------
 // Stage types that default to is_attendance_required = true
 // (event, evaluation, workshop, networking — you physically need to be there)
@@ -112,6 +127,8 @@ export interface UserCompetition {
   registered_stage_id: string | null;
   fee_paid_idr: number | null;
   notes: string | null;
+  progress_status: FollowStatus;
+  status_updated_at: string | null;
   joined_at: string;
 }
 
@@ -189,6 +206,37 @@ export const STATUS_LABELS: Record<CompetitionStatus, string> = {
   ongoing: 'Berlangsung',
   ended: 'Selesai',
   unscheduled: 'Jadwal Belum Lengkap',
+};
+
+export const FOLLOW_STATUS_LABELS: Record<FollowStatus, string> = {
+  interested: 'Tertarik',
+  registered: 'Sudah Mendaftar',
+  preparing_submission: 'Menyiapkan Submisi',
+  submitted: 'Sudah Submit',
+  waiting_announcement: 'Menunggu Pengumuman',
+  advanced: 'Lolos Babak Berikutnya',
+  won: 'Juara',
+  not_selected: 'Belum Lolos',
+  withdrawn: 'Mundur',
+};
+
+/** Groups used to filter /my: active work, waiting on organizers, finished. */
+export const FOLLOW_STATUS_GROUPS: Record<'active' | 'waiting' | 'done', FollowStatus[]> = {
+  active: ['interested', 'registered', 'preparing_submission', 'advanced'],
+  waiting: ['submitted', 'waiting_announcement'],
+  done: ['won', 'not_selected', 'withdrawn'],
+};
+
+export const FOLLOW_STATUS_COLORS: Record<FollowStatus, string> = {
+  interested: 'bg-slate-500/10 text-slate-600 border-slate-500/20 dark:text-slate-300',
+  registered: 'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:text-blue-300',
+  preparing_submission: 'bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-300',
+  submitted: 'bg-teal-500/10 text-teal-700 border-teal-500/20 dark:text-teal-300',
+  waiting_announcement: 'bg-violet-500/10 text-violet-700 border-violet-500/20 dark:text-violet-300',
+  advanced: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-300',
+  won: 'bg-yellow-500/15 text-yellow-700 border-yellow-500/30 dark:text-yellow-300',
+  not_selected: 'bg-rose-500/10 text-rose-700 border-rose-500/20 dark:text-rose-300',
+  withdrawn: 'bg-zinc-500/10 text-zinc-600 border-zinc-500/20 dark:text-zinc-400',
 };
 
 export const LEVEL_LABELS: Record<CompetitionLevel, string> = {

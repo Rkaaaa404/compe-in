@@ -3,7 +3,9 @@ import { Suspense } from 'react';
 import { requirePageUser } from '@/lib/supabase/auth';
 import { getUserCompetitions } from '@/lib/services/user-competitions';
 import { checkTimeConflicts } from '@/lib/services/conflicts';
+import { getTelegramBotUsername, getTelegramLinkStatus } from '@/lib/services/telegram';
 import { MyCompetitionsClient } from '@/components/my/MyCompetitionsClient';
+import { TelegramReminderCard } from '@/components/my/TelegramReminderCard';
 import MyCompetitionsLoading from './loading';
 
 export const metadata: Metadata = {
@@ -15,15 +17,22 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 async function MyPageData({ userId }: { userId: string }) {
-  const [competitions, conflictsResult] = await Promise.all([
+  const [competitions, conflictsResult, telegramStatus] = await Promise.all([
     getUserCompetitions(userId),
     checkTimeConflicts(userId),
+    // Reminder settings are optional; never block the page on them.
+    getTelegramLinkStatus().catch(() => null),
   ]);
 
   return (
     <MyCompetitionsClient
       initialCompetitions={competitions}
       initialConflicts={conflictsResult.conflicts}
+      sidePanel={
+        telegramStatus && (
+          <TelegramReminderCard status={telegramStatus} botConfigured={getTelegramBotUsername() !== null} />
+        )
+      }
     />
   );
 }

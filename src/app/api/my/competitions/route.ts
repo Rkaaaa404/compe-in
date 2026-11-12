@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       throw new ServiceError(400, 'Data keikutsertaan tidak valid', parseResult.error.format());
     }
 
-    const { competitionId, registeredStageId, feePaidIdr, notes } = parseResult.data;
+    const { competitionId, registeredStageId, feePaidIdr, notes, progressStatus } = parseResult.data;
 
     const joined = await joinCompetition({
       userId: user.id,
@@ -58,6 +58,7 @@ export async function POST(request: Request) {
       registeredStageId,
       feePaidIdr,
       notes,
+      ...(progressStatus ? { progressStatus } : {}),
     });
 
     return NextResponse.json({ success: true, joined }, { headers: { 'Cache-Control': 'private, no-store' } });

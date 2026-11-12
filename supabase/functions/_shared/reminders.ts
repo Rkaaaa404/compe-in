@@ -1,0 +1,86 @@
+// Pure helpers shared by the Telegram Edge Functions. No Deno or Node APIs,
+// so they are unit-tested from vitest (tests/unit/telegram-reminders.test.ts).
+
+export const WIB_TIME_ZONE = 'Asia/Jakarta';
+
+export interface DueReminder {
+  user_id: string;
+  chat_id: number;
+  stage_id: string;
+  kind: 'submission' | 'registration';
+  stage_name: string;
+  stage_end: string;
+  competition_name: string;
+  competition_slug: string;
+}
+
+/** Calendar date (YYYY-MM-DD) in WIB for the given instant. */
+export function wibDate(now: Date): string {
+  // en-CA formats as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: WIB_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+export function formatWib(iso: string): string {
+  const formatted = new Intl.DateTimeFormat('id-ID', {
+    timeZone: WIB_TIME_ZONE,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(iso));
+  return `${formatted} WIB`;
+}
+
+/** Escapes text for Telegram HTML parse mode. */
+export function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+export function competitionUrl(baseUrl: string, slug: string): string {
+  return `${baseUrl.replace(/\/+$/, '')}/competitions/${encodeURIComponent(slug)}`;
+}
+
+export function buildReminderMessage(r: DueReminder, baseUrl: string): string {
+  const headline =
+    r.kind === 'submission'
+      ? '⏰ <b>H-3 Deadline Submisi</b>'
+      : '📝 <b>H-3 Pendaftaran Ditutup</b>';
+  const hint =
+    r.kind === 'submission'
+      ? 'Pastikan berkas submisi tim sudah siap. Setelah submit, ubah status di Compe-In menjadi "Sudah Submit" agar pengingat berhenti.'
+      : 'Anda masih berstatus "Tertarik". Daftar sebelum pendaftaran ditutup, lalu perbarui status di Compe-In.';
+  return [
+    headline,
+    '',
+    `<b>${escapeHtml(r.competition_name)}</b>`,
+    `Tahap: ${escapeHtml(r.stage_name)}`,
+    `Batas: ${escapeHtml(formatWib(r.stage_end))}`,
+    '',
+    escapeHtml(hint),
+    '',
+    `<a href="${escapeHtml(competitionUrl(baseUrl, r.competition_slug))}">Buka detail kompetisi</a>`,
+  ].join('\n');
+}
+
+/** Extracts the deep-link token from "/start <token>" (with optional @bot suffix). */
+export function parseStartToken(text: string | undefined): string | null {
+  if (!text) return null;
+  const match = text.trim().match(/^\/start(?:@\w+)?\s+([0-9a-f]{48})$/);
+  return match ? match[1] : null;
+}
+
+/** Constant-time string comparison for shared secrets. */
+export function safeEqual(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}

@@ -14,25 +14,89 @@ import {
   ArrowRight,
   Edit,
 } from 'lucide-react';
-import type { JoinedCompetition, TimeConflict } from '@/types';
+import type { JoinedCompetition, TimeConflict, FollowStatus } from '@/types';
 import { GanttTimeline } from '@/components/timeline/GanttTimeline';
 import { formatIDR, formatDate, daysUntil } from '@/lib/utils/dates';
-import { CATEGORY_LABELS } from '@/types';
+import {
+  CATEGORY_LABELS,
+  FOLLOW_STATUSES,
+  FOLLOW_STATUS_LABELS,
+  FOLLOW_STATUS_COLORS,
+  FOLLOW_STATUS_GROUPS,
+} from '@/types';
 import { JoinCompetitionModal } from '@/components/competitions/JoinCompetitionModal';
+
+type StatusFilter = 'all' | keyof typeof FOLLOW_STATUS_GROUPS;
+
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'Semua' },
+  { value: 'active', label: 'Aktif' },
+  { value: 'waiting', label: 'Menunggu' },
+  { value: 'done', label: 'Selesai' },
+];
 
 interface MyCompetitionsClientProps {
   initialCompetitions: JoinedCompetition[];
   initialConflicts: TimeConflict[];
+  /** Rendered below the KPI cards (e.g. Telegram reminder settings). */
+  sidePanel?: React.ReactNode;
 }
 
 export function MyCompetitionsClient({
   initialCompetitions,
   initialConflicts,
+  sidePanel,
 }: MyCompetitionsClientProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'timeline' | 'list'>('timeline');
   const [selectedCompForEdit, setSelectedCompForEdit] =
     useState<JoinedCompetition | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, FollowStatus>>({});
+  const [savingStatusId, setSavingStatusId] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+
+  const statusOf = (item: JoinedCompetition): FollowStatus =>
+    statusOverrides[item.competition.id] ?? item.user_competition.progress_status;
+
+  const visibleCompetitions = useMemo(
+    () =>
+      statusFilter === 'all'
+        ? initialCompetitions
+        : initialCompetitions.filter((item) =>
+            FOLLOW_STATUS_GROUPS[statusFilter].includes(
+              statusOverrides[item.competition.id] ?? item.user_competition.progress_status
+            )
+          ),
+    [initialCompetitions, statusFilter, statusOverrides]
+  );
+
+  const handleStatusChange = async (competitionId: string, next: FollowStatus) => {
+    const previous = statusOverrides[competitionId];
+    setStatusOverrides((cur) => ({ ...cur, [competitionId]: next }));
+    setSavingStatusId(competitionId);
+    setStatusError(null);
+    try {
+      const res = await fetch('/api/my/competitions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ competitionId, progressStatus: next }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Gagal memperbarui status');
+      router.refresh();
+    } catch (err: unknown) {
+      setStatusOverrides((cur) => {
+        const copy = { ...cur };
+        if (previous) copy[competitionId] = previous;
+        else delete copy[competitionId];
+        return copy;
+      });
+      setStatusError(err instanceof Error ? err.message : 'Gagal memperbarui status');
+    } finally {
+      setSavingStatusId(null);
+    }
+  };
 
   // Compute summary stats
   const totalCompetitions = initialCompetitions.length;
@@ -75,10 +139,10 @@ export function MyCompetitionsClient({
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
             <Trophy className="text-accent h-7 w-7" />
-            Timeline & Kompetisi Saya
+            Kompetisi Saya
           </h1>
           <p className="text-sm text-muted mt-1">
-            Pantau linimasa persiapan, jadwal registrasi, dan bentrok tahapan kompetisi yang Anda ikuti.
+            Pantau status keikutsertaan, linimasa tahapan, dan bentrok jadwal kompetisi yang Anda ikuti.
           </p>
         </div>
 
@@ -221,6 +285,37 @@ export function MyCompetitionsClient({
         </div>
       )}
 
+      {sidePanel}
+
+      {totalCompetitions > 0 && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status keikutsertaan">
+          {STATUS_FILTERS.map((f) => {
+            const count =
+              f.value === 'all'
+                ? totalCompetitions
+                : initialCompetitions.filter((item) =>
+                    FOLLOW_STATUS_GROUPS[f.value as keyof typeof FOLLOW_STATUS_GROUPS].includes(statusOf(item))
+                  ).length;
+            return (
+              <button
+                key={f.value}
+                type="button"
+                aria-pressed={statusFilter === f.value}
+                onClick={() => setStatusFilter(f.value)}
+                className={`min-h-[36px] rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                  statusFilter === f.value
+                    ? 'border-accent bg-accent text-accent-foreground'
+                    : 'border-border bg-surface text-muted hover:text-foreground'
+                }`}
+              >
+                {f.label} ({count})
+              </button>
+            );
+          })}
+          {statusError && <span className="text-xs text-red-500">{statusError}</span>}
+        </div>
+      )}
+
       {/* Main Content Area */}
       {totalCompetitions === 0 ? (
         /* Empty State */
@@ -257,14 +352,14 @@ export function MyCompetitionsClient({
       ) : activeTab === 'timeline' ? (
         /* Gantt Timeline View */
         <GanttTimeline
-          competitions={initialCompetitions}
+          competitions={visibleCompetitions}
           conflicts={initialConflicts}
         />
       ) : (
         /* List / Card View */
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {initialCompetitions.map((item) => {
+            {visibleCompetitions.map((item) => {
               const comp = item.competition;
               const regStage = item.registered_stage;
               const fee = item.user_competition.fee_paid_idr;
@@ -299,6 +394,23 @@ export function MyCompetitionsClient({
                         Penyelenggara: {comp.organizer}
                       </p>
                     )}
+
+                    {/* Follow status */}
+                    <label className="flex items-center gap-2 pt-1 text-xs">
+                      <span className="sr-only">Status keikutsertaan</span>
+                      <select
+                        value={statusOf(item)}
+                        disabled={savingStatusId === comp.id}
+                        onChange={(e) => handleStatusChange(comp.id, e.target.value as FollowStatus)}
+                        className={`min-h-[32px] rounded-lg border px-2 font-semibold focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60 ${FOLLOW_STATUS_COLORS[statusOf(item)]}`}
+                      >
+                        {FOLLOW_STATUSES.map((st) => (
+                          <option key={st} value={st} className="bg-surface text-foreground">
+                            {FOLLOW_STATUS_LABELS[st]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
 
                     {/* Fee paid */}
                     <div className="pt-2 text-xs">

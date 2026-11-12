@@ -4,6 +4,7 @@ import type {
   Stage,
   UserCompetition,
   Competition,
+  FollowStatus,
 } from '@/types';
 import { computeStatus } from '@/lib/utils/status';
 import { ServiceError } from '@/lib/services/errors';
@@ -54,6 +55,8 @@ export async function getUserCompetitions(
           registered_stage_id: row.registered_stage_id,
           fee_paid_idr: row.fee_paid_idr,
           notes: row.notes,
+          progress_status: row.progress_status ?? 'interested',
+          status_updated_at: row.status_updated_at ?? null,
           joined_at: row.joined_at,
         } as UserCompetition,
         competition: {
@@ -77,6 +80,7 @@ export async function joinCompetition(params: {
   registeredStageId?: string | null;
   feePaidIdr?: number | null;
   notes?: string | null;
+  progressStatus?: FollowStatus;
 }): Promise<UserCompetition> {
   const supabase = await createClient();
 
@@ -90,6 +94,9 @@ export async function joinCompetition(params: {
   if ('notes' in params) {
     patch.notes = params.notes ?? null;
   }
+  if (params.progressStatus) {
+    patch.progress_status = params.progressStatus;
+  }
 
   const { data, error } = await supabase.rpc('upsert_user_competition', {
     p_competition_id: params.competitionId,
@@ -100,7 +107,7 @@ export async function joinCompetition(params: {
     if (error.message.includes('tidak ditemukan')) {
       throw new ServiceError(404, error.message);
     }
-    if (error.message.includes('registrasi') || error.message.includes('tidak valid')) {
+    if (error.message.includes('registrasi') || error.message.includes('tidak valid') || error.message.includes('Status')) {
       throw new ServiceError(400, error.message);
     }
     throw new ServiceError(500, error.message || 'Gagal menyimpan status keikutsertaan');
