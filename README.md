@@ -1,6 +1,6 @@
 # Compe-In 🏆
 
-> **Platform Terpadu Pencarian, Pelacakan Linimasa, Kolaborasi Proyek Tim, dan Asisten AI untuk Kompetisi Teknologi di Indonesia.**
+> **Platform Terpadu Pencarian, Pelacakan Linimasa, Pengingat Deadline, Link Hub Tim, dan Asisten AI untuk Kompetisi Teknologi di Indonesia.**
 
 Compe-In adalah platform web modern yang dirancang untuk membantu mahasiswa, pengembang perangkat lunak, desainer, dan penggiat teknologi di Indonesia dalam menemukan, melacak, dan menjuarai berbagai kompetisi teknologi (Hackathon, Capture The Flag / CTF, Business Case, UI/UX Design, Data Science, dan kompetisi inovasi lainnya).
 
@@ -27,17 +27,17 @@ Di ekosistem teknologi Indonesia saat ini, informasi seputar kompetisi mahasiswa
 
 1. **Jadwal Bertingkat yang Membingungkan**: Kompetisi modern memiliki gelombang pendaftaran (Early Bird, Regular, Late), babak penyisihan (Preliminary, Semifinal), hingga babak final tatap muka (*onsite*) yang sulit dipantau secara manual.
 2. **Bentrok Waktu Kehadiran (*Attendance Conflicts*)**: Sering kali peserta mendaftar beberapa lomba sekaligus tanpa menyadari bahwa jadwal final atau evaluasi wajib kedua lomba bertabrakan pada hari dan jam yang sama.
-3. **Penyusunan Jadwal & Kolaborasi Tim yang Terputus**: Setelah mendaftar, tim kesulitan membagi tugas persiapan, menetapkan target *deadline*, dan memetakan dependensi pekerjaan (Gantt timeline) terhadap tenggat waktu resmi panitia.
+3. **Progres & Tautan Tim yang Tercecer**: Setelah mendaftar, peserta sulit mengingat posisi mereka (sudah submit? menunggu pengumuman?), deadline submisi terlewat, dan tautan tim (Drive, repository, Figma, form submisi, grup chat) tersebar di banyak chat.
 4. **Ekstraksi Informasi yang Lambat**: Menginput rincian lomba dari poster/caption berformat panjang memakan waktu dan rentan salah ketik tanggal.
 
-**Compe-In** menyelesaikan masalah ini dengan menyediakan satu portal terpusat: katalog terkurasi, zona waktu terstandardisasi WIB, deteksi bentrok otomatis, asisten AI interaktif dengan akses data langsung, serta manajemen ruang kerja tim (*team workspaces*) berbasis Visual Gantt Timeline.
+**Compe-In** menyelesaikan masalah ini dengan menyediakan satu portal terpusat: katalog terkurasi, zona waktu terstandardisasi WIB, deteksi bentrok otomatis, asisten AI interaktif dengan akses data langsung, status keikutsertaan per kompetisi, pengingat H-3 via Telegram, serta link hub per kompetisi untuk setiap tim.
 
 ---
 
 ## 👥 Target Pengguna (User Personas)
 
 1. **Mahasiswa & Tech Hunters**: Mahasiswa aktif yang ingin membangun portofolio prestasi, mencari rekan setim, dan memastikan tidak ada deadline pendaftaran beasiswa/lomba yang terlewat.
-2. **Tim Pengembang & Desainer Hackathon**: Kelompok kolaborator yang membutuhkan ruang kerja terpadu untuk menyusun roadmap sprint proyek, membagi tugas teknis, dan mengunggah poster/panduan privat.
+2. **Tim Pengembang & Desainer Hackathon**: Kelompok kolaborator yang membutuhkan satu tempat untuk seluruh tautan kerja tim per kompetisi dan berbagi poster/panduan privat.
 3. **Komunitas Kampus & Pembina Prestasi**: Organisasi mahasiswa (BEM/Himpunan) atau dosen pembina yang ingin mengkurasi serta membagikan kompetisi khusus bagi anggota internal tim mereka.
 4. **Administrator & Kurator Katalog**: Pengelola sistem yang bertugas memverifikasi keabsahan informasi lomba, memperbarui tautan buku panduan, dan memastikan kebaruan data (*freshness audit*).
 
@@ -77,28 +77,24 @@ Di ekosistem teknologi Indonesia saat ini, informasi seputar kompetisi mahasiswa
   - `getUserJoinedCompetitions`: Mengecek status lomba yang telah diikuti pengguna.
   - `getUpcomingDeadlines`: Mengingatkan batas waktu terdekat yang perlu diselesaikan.
 
-### 6. 🗂️ Workspaces & Manajemen Proyek Tim (Visual Gantt Timeline)
-- **Ruang Kerja Fleksibel**: Mendukung Workspace Personal (pribadi) dan Workspace Tim (kolaborasi banyak anggota).
-- **Manajemen Hirarki**: Pengorganisasian berjenjang dari Proyek (*Project Root*), Tugas (*Tasks*), hingga Subtugas.
-- **Visual Gantt Timeline**:
-  - Pelacakan progres visual (0–100%) dengan status `todo`, `in_progress`, dan `done`.
-  - Penandaan batas akhir (*target deadline*) dan tanggal pelaksanaan.
-  - Overlay tahapan resmi lomba (*official stages overlay*) langsung di atas jadwal pengerjaan proyek tim.
-- **Dependensi Tugas (Predecessor & Successor)**:
-  - Menghubungkan tugas prasyarat dengan tugas lanjutan.
-  - Penjadwalan otomatis yang mencegah tugas penerus selesai mendahului tugas pendahulu.
-  - Deteksi tubrukan jadwal (*collision preview*) dan transaksi penyimpanan atomik (`atomic_schedule_commit`).
-- **Administrasi Tim & Undangan**:
-  - Pembuatan tautan undangan berbasis token hash berwaktu kedaluwarsa (`/invite`).
-  - Pembagian hak akses: Pemilik (*Owner*), Editor, dan Pengamat (*Viewer*).
-  - Pemindahan proyek antar-workspace dengan pelacakan *provenance* data.
+### 6. 🏷️ Status Keikutsertaan & Pengingat Telegram
+- **Status per kompetisi** di `/my`: `Tertarik` → `Sudah Mendaftar` → `Menyiapkan Submisi` → `Sudah Submit` → `Menunggu Pengumuman` → `Lolos Babak Berikutnya` → `Juara` / `Belum Lolos` / `Mundur`. Filter cepat Aktif / Menunggu / Selesai, dan status juga terbaca oleh asisten AI.
+- **Bot Telegram H-3**: Pengguna menghubungkan akun melalui tautan *deep link* sekali pakai (token 15 menit, disimpan sebagai hash SHA-256). Setiap hari pukul 08:00 WIB, `pg_cron` memanggil Edge Function `telegram-reminders` yang mengirim:
+  - pengingat **deadline submisi** tiga hari WIB sebelumnya (status belum `Sudah Submit`);
+  - pengingat **penutupan pendaftaran** untuk kompetisi berstatus `Tertarik`.
+- Setiap pengingat dicatat per (pengguna, tahap, jenis) sehingga tidak terkirim ganda; perintah bot `/status`, `/stop`, `/resume` tersedia. Seluruh akses lintas pengguna berjalan di Supabase (Edge Function + `service_role`), bukan di Vercel.
 
-### 7. 👥 Kompetisi Khusus Tim & Poster Privat Aman
+### 7. 🔗 Tim & Link Hub per Kompetisi
+- **Workspace Personal & Tim** (`/workspaces`): undangan berbasis token hash berwaktu kedaluwarsa (`/invite`), peran Pemilik / Editor / Pengamat, transfer kepemilikan, dan audiens kompetisi khusus tim.
+- **Link Hub** (`/workspaces/[id]/competitions/[competitionId]`): halaman ala linktree berisi seluruh tautan tim untuk satu kompetisi — Drive, repository, desain, dokumen, form submisi, dan grup komunikasi — lengkap dengan kategori, salin cepat, dan pengurutan. Tautan resmi kompetisi (website, guidebook, Instagram) ditampilkan di bagian atas.
+- **Hak akses**: anggota workspace dapat membaca; pemilik dan editor dapat mengelola. Semua akses juga mensyaratkan pengguna masih dapat melihat kompetisi (aturan audiens & katalog terbatas), sehingga pencabutan keanggotaan langsung menutup akses.
+
+### 8. 👥 Kompetisi Khusus Tim & Poster Privat Aman
 - Opsi visibilitas: `public` (dapat diakses seluruh pengguna terdaftar) atau `teams` (hanya dapat dilihat oleh anggota workspace tim yang dipilih).
 - Hak edit kolaboratif: Semua anggota tim audiens dapat memperbarui konten deskripsi dan tahapan, sedangkan hak ganti audiens atau hapus tetap eksklusif milik pembuat (*creator*) atau admin.
-- **Penyimpanan Poster Privat**: Berkas poster diunggah ke *private bucket* Supabase Storage (`competition-posters`). Aliran berkas dilayani melalui endpoint `/api/posters/[...path]` dengan verifikasi RLS database dan *header* `Cache-Control: private, no-store`. Pencabutan keanggotaan tim secara otomatis memutus akses terhadap poster dan proyek privat.
+- **Penyimpanan Poster Privat**: Berkas poster diunggah ke *private bucket* Supabase Storage (`competition-posters`). Aliran berkas dilayani melalui endpoint `/api/posters/[...path]` dengan verifikasi RLS database dan *header* `Cache-Control: private, no-store`. Pencabutan keanggotaan tim secara otomatis memutus akses terhadap poster dan link hub privat.
 
-### 8. 🛡️ Panel Admin & Kurasi Data
+### 9. 🛡️ Panel Admin & Kurasi Data
 - Dashboard moderasi khusus bagi akun dengan role `admin` di database.
 - Indikator kesegaran data (*staleness check*): Lomba yang belum diverifikasi selama >30 hari diberi tanda peringatan agar ditinjau ulang.
 - Verifikasi kurasi satu klik untuk memperbarui cap waktu `last_verified_at`.
@@ -112,7 +108,7 @@ Compe-In dibangun menggunakan arsitektur modern berkinerja tinggi yang mengutama
 ```mermaid
 graph TB
     subgraph Client ["Client Browser"]
-        UI["React 19 Interactive UI\n(Dashboard, Forms, Calendar, Gantt, Chatbot)"]
+        UI["React 19 Interactive UI\n(Dashboard, Forms, Calendar, Link Hub, Chatbot)"]
     end
 
     subgraph Edge ["Next.js 16 App Router (Node.js Serverless)"]
@@ -220,6 +216,8 @@ erDiagram
         uuid registered_stage_id FK "→ stages(id, competition_id)"
         integer fee_paid_idr "Biaya aktual yang telah dibayar"
         text notes "Catatan pribadi peserta"
+        text progress_status "interested | registered | ... | withdrawn"
+        timestamptz status_updated_at
         timestamptz joined_at
     }
 
@@ -244,28 +242,32 @@ erDiagram
         uuid workspace_id PK,FK "→ workspaces.id"
     }
 
-    work_items {
+    link_hubs {
         uuid id PK
         uuid workspace_id FK "→ workspaces.id"
-        text kind "project | task"
-        uuid project_id FK "→ work_items.id"
-        uuid parent_id FK "→ work_items.id"
-        uuid competition_id FK "→ competitions.id (opsional)"
-        text title "Judul proyek atau tugas"
-        text description
-        uuid assignee_id FK "→ users.id"
-        date start_date "YYYY-MM-DD"
-        date end_date "YYYY-MM-DD"
-        date target_deadline "YYYY-MM-DD"
-        text status "todo | in_progress | done"
-        integer progress "0-100 persen"
-        uuid restricted_competition_id "Provenance internal"
+        uuid competition_id FK "→ competitions.id"
+        uuid created_by FK "→ users.id"
     }
 
-    work_dependencies {
-        uuid workspace_id FK "→ workspaces.id"
-        uuid predecessor_id PK,FK "→ work_items.id"
-        uuid successor_id PK,FK "→ work_items.id"
+    link_hub_items {
+        uuid id PK
+        uuid hub_id FK "→ link_hubs.id"
+        text label "Judul tautan"
+        text url "http(s) saja"
+        text category "drive | repo | design | doc | submission | communication | other"
+        integer sort_order
+    }
+
+    telegram_links {
+        uuid user_id PK,FK "→ users.id"
+        bigint chat_id "Unik"
+        boolean reminders_enabled
+    }
+
+    telegram_reminder_log {
+        uuid user_id PK,FK "→ users.id"
+        uuid stage_id PK,FK "→ stages.id"
+        text kind PK "submission | registration"
     }
 
     competition_poster_bindings {
@@ -281,8 +283,11 @@ erDiagram
     workspaces ||--|{ workspace_members : "anggota"
     workspaces ||--o{ competition_audiences : "audiens_tim"
     competitions ||--o{ competition_audiences : "ditargetkan_ke"
-    workspaces ||--o{ work_items : "memuat_item_kerja"
-    work_items ||--o{ work_dependencies : "relasi_dependensi"
+    workspaces ||--o{ link_hubs : "memiliki_link_hub"
+    competitions ||--o{ link_hubs : "dikumpulkan_di"
+    link_hubs ||--o{ link_hub_items : "berisi"
+    users ||--o| telegram_links : "terhubung_telegram"
+    stages ||--o{ telegram_reminder_log : "pengingat_terkirim"
     competitions ||--o{ competition_poster_bindings : "mengunci_poster"
 ```
 
@@ -330,6 +335,7 @@ Salin dari `.env.example` ke `.env.local`:
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | **Ya** | Kunci anon/publik Supabase. Didapatkan di Supabase Dashboard → Settings → API. |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | **Ya** | Kunci API Google AI Studio untuk Gemini. Dapatkan di [aistudio.google.com](https://aistudio.google.com/). |
 | `GEMINI_API_KEY` | Opsional | Kunci cadangan jika nama variabel standar tidak tersedia. |
+| `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` | Opsional | Username bot Telegram (tanpa `@`) untuk tombol "Hubungkan Telegram". Secret bot disimpan sebagai secret Edge Function Supabase, bukan di `.env.local` — lihat `docs/deployment.md`. |
 
 > ⚠️ **PENTING — Keamanan Variabel**:
 > - **Jangan gunakan `ADMIN_EMAIL`**: Hak administrator tidak ditentukan oleh env var, melainkan kolom role di database (`public.users.role = 'admin'`).
@@ -411,14 +417,16 @@ compe-in/
 │   │   │   ├── chat/             # Chatbot streaming AI dengan database tools
 │   │   │   ├── my/               # Pelacakan kompetisi saya & deteksi bentrok jadwal
 │   │   │   ├── posters/          # Pengiriman berkas poster privat dengan Storage RLS
-│   │   │   └── workspaces/       # API pengelolaan workspace, anggota, dan moving projects
+│   │   │   ├── link-hubs/        # Item link hub: tambah, ubah, hapus, urutkan
+│   │   │   ├── telegram/         # Tautan deep link, toggle & putus Telegram
+│   │   │   └── workspaces/       # API workspace, anggota, undangan, dan pembuatan link hub
 │   │   ├── calendar/             # Halaman kalender interaktif (Month, Week, Agenda)
 │   │   ├── competitions/         # Detail lomba (/competitions/[slug]), buat baru, dan edit
 │   │   ├── dashboard/            # Halaman utama pencarian dan daftar kartu kompetisi
 │   │   ├── invite/               # Halaman klaim undangan workspace tim
 │   │   ├── login/                # Halaman autentikasi Google OAuth
-│   │   ├── my/                   # Halaman pelacakan kompetisi pribadi dan manajemen tim
-│   │   ├── workspaces/           # Halaman manajemen proyek tim, hirarki tugas & visual Gantt
+│   │   ├── my/                   # Kompetisi saya: status, timeline, bentrok, pengingat Telegram
+│   │   ├── workspaces/           # Daftar tim, halaman tim, dan link hub per kompetisi
 │   │   ├── layout.tsx            # Root layout aplikasi (Navbar, Footer, Providers)
 │   │   └── proxy.ts              # Next.js 16 proxy network session refresh
 │   ├── components/               # Komponen antarmuka modular
@@ -428,18 +436,20 @@ compe-in/
 │   │   ├── competitions/         # Form kompetisi, SmartImportTab, StagesForm, JoinModal
 │   │   ├── dashboard/            # Filter bar, status pills, grid kartu kompetisi
 │   │   ├── layout/               # Navbar responsif, UserNav, ThemeToggle
-│   │   ├── projects/             # Gantt timeline, Task editor dialog, Schedule preview dialog
+│   │   ├── link-hubs/            # Halaman link hub, daftar hub tim, kartu hub di detail lomba
+│   │   ├── my/                   # Daftar kompetisi saya & kartu pengingat Telegram
 │   │   ├── timeline/             # Visual timeline pelacakan tahapan lomba
 │   │   └── workspaces/           # Dialog pengaturan workspace, daftar anggota, token invite
 │   ├── lib/
 │   │   ├── ai/                   # Inisialisasi provider Google Gemini, SSRF fetcher, dan tools
-│   │   ├── services/             # Logika bisnis domain (competitions, workspaces, projects, conflicts)
+│   │   ├── services/             # Logika bisnis domain (competitions, workspaces, link-hubs, telegram, conflicts)
 │   │   ├── supabase/             # Client browser, server RSC, middleware proxy, requireUser
 │   │   ├── utils/                # dates (WIB converter), competitions, posters, status
-│   │   └── validators/           # Skema validasi Zod (competition, stages, projects, AI)
+│   │   └── validators/           # Skema validasi Zod (competition, stages, workspaces, link-hubs, AI)
 │   └── types/                    # Definisi antarmuka TypeScript terpusat
 ├── supabase/
-│   └── migrations/               # Forward SQL Migrations 001–012 (skema, RLS, RPCs, audiences)
+│   ├── functions/                # Edge Functions telegram-webhook & telegram-reminders (Deno)
+│   └── migrations/               # Forward SQL Migrations 001–016 (skema, RLS, RPCs, audiences, link hub, Telegram)
 └── tests/
     ├── unit/                     # Unit testing algoritma status, tanggal, dan validator
     └── integration/              # Skenario pengujian akses database lokal terisolasi
@@ -450,6 +460,6 @@ compe-in/
 ## 📚 Dokumentasi Terkait
 
 Untuk pemahaman teknis lebih mendalam, baca dokumen spesifikasi berikut:
-- 📐 **[Spesifikasi Arsitektur Lengkap (`docs/architecture.md`)](docs/architecture.md)**: Detail teknis skema 11 tabel, State Machine Status Kompetisi, Formula Penjadwalan Gantt, Kamus Stored Procedure / RPC, dan Protokol Pertahanan SSRF.
+- 📐 **[Spesifikasi Arsitektur Lengkap (`docs/architecture.md`)](docs/architecture.md)**: Detail teknis skema tabel, State Machine Status Kompetisi, Kamus Stored Procedure / RPC, alur pengingat Telegram, dan Protokol Pertahanan SSRF.
 - 🚀 **[Runbook Deployment & Operasional (`docs/deployment.md`)](docs/deployment.md)**: Panduan rilis produksi bertahap ke Vercel dan Supabase, checklist smoke test sebelum rilis, dan mitigasi *disaster recovery* / *rollback*.
 - 🤖 **[Aturan Agen & Disiplin Rekayasa (`AGENTS.md`)](AGENTS.md)**: Panduan perilaku agen otomatis, pemeliharaan kode bersih, dan larangan halusinasi dependensi.

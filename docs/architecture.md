@@ -8,7 +8,7 @@ Compe-In is a centralized competition discovery, tracking, and schedule manageme
 graph TB
     subgraph "Frontend & Serverless Engine (Next.js 16 App Router on Vercel)"
         A["Server Components (RSC) — force-dynamic"]
-        B["Client Components (Forms, Calendar, Gantt, Chatbot)"]
+        B["Client Components (Forms, Calendar, Link Hub, Chatbot)"]
         P["Proxy (src/proxy.ts) — Session Refresh"]
         R["Route Handlers (src/app/api/*)"]
         CS["Domain Services (src/lib/services/*)"]
@@ -64,6 +64,10 @@ graph TB
 10. `010_competition_project_visibility.sql`: Durable private-snapshot provenance and SQL authorization/filtering for overview, planning, dependencies, and moves.
 11. `011_private_competition_posters.sql`: Private bucket cutover, existing-object URL migration, permanent poster bindings, attachment locking, and Storage RLS.
 12. `012_optional_competition_stages.sql`: Support for competitions with 0 stages (`unscheduled` status), updating `write_competition_stages` to accept empty stage arrays without failing.
+13. `013_restricted_competition_access.sql`: Restricted catalog access profiles/grants and closure of anonymous catalog reads.
+14. `014_remove_project_management.sql`: Removes the project-management module (`work_items`, `work_dependencies`, planning/overview/move RPCs, enrollment project roots). `manage_workspace` no longer clears task assignments; `list_my_workspaces` replaces the workspace half of `get_project_overview`.
+15. `015_follow_status_and_telegram.sql`: `user_competitions.progress_status` lifecycle, Telegram account linking (`telegram_links`, hashed one-time `telegram_link_tokens`), reminder selection (`due_telegram_reminders`), dedup log, and the daily `pg_cron` job `telegram-reminders`.
+16. `016_competition_link_hubs.sql`: `link_hubs` (one per workspace + competition) and `link_hub_items`, with member-read / editor-write RLS gated by `can_view_competition`.
 ```mermaid
     users {
         uuid id PK "references auth.users(id)"
@@ -122,6 +126,8 @@ graph TB
         uuid registered_stage_id FK "→ stages(id, competition_id)"
         integer fee_paid_idr "nullable (actual paid)"
         text notes "max 5000 chars"
+        text progress_status "interested | registered | preparing_submission | submitted | waiting_announcement | advanced | won | not_selected | withdrawn"
+        timestamptz status_updated_at
         timestamptz joined_at
     }
 
@@ -146,31 +152,43 @@ graph TB
         uuid workspace_id PK,FK "→ workspaces.id"
     }
 
-    work_items {
+    link_hubs {
         uuid id PK
-        uuid workspace_id FK "→ workspaces.id"
-        text kind "project | task"
-        uuid project_id FK "→ work_items.id"
-        uuid parent_id FK "→ work_items.id"
-        uuid competition_id FK "→ competitions.id (nullable)"
-        text title
-        text description
-        uuid assignee_id FK "→ users.id"
-        date start_date "YYYY-MM-DD"
-        date end_date "YYYY-MM-DD"
-        date target_deadline "YYYY-MM-DD"
-        text status "todo | in_progress | done"
-        integer progress "0-100"
-        uuid restricted_competition_id "internal provenance"
+        uuid workspace_id FK "→ workspaces.id (cascade)"
+        uuid competition_id FK "→ competitions.id (cascade)"
+        uuid created_by FK "→ users.id"
         timestamptz created_at
+    }
+
+    link_hub_items {
+        uuid id PK
+        uuid hub_id FK "→ link_hubs.id (cascade)"
+        text label "1-80 chars"
+        text url "http(s), max 2048"
+        text category "drive | repo | design | doc | submission | communication | other"
+        integer sort_order
         timestamptz updated_at
     }
 
-    work_dependencies {
-        uuid workspace_id FK "→ workspaces.id"
-        uuid predecessor_id PK,FK "→ work_items.id"
-        uuid successor_id PK,FK "→ work_items.id"
-        timestamptz created_at
+    telegram_links {
+        uuid user_id PK,FK "→ users.id"
+        bigint chat_id "unique"
+        boolean reminders_enabled
+        timestamptz linked_at
+    }
+
+    telegram_link_tokens {
+        text token_hash PK "sha256 hex, no client access"
+        uuid user_id FK "→ users.id"
+        timestamptz expires_at "15 minutes"
+        timestamptz used_at
+    }
+
+    telegram_reminder_log {
+        uuid user_id PK,FK "→ users.id"
+        uuid stage_id PK,FK "→ stages.id"
+        text kind PK "submission | registration"
+        timestamptz sent_at
     }
 
     competition_poster_bindings {
@@ -186,8 +204,11 @@ graph TB
     workspaces ||--|{ workspace_members : "members"
     workspaces ||--o{ competition_audiences : "audiences"
     competitions ||--o{ competition_audiences : "targeted_to"
-    workspaces ||--o{ work_items : "contains"
-    work_items ||--o{ work_dependencies : "predecessor/successor"
+    workspaces ||--o{ link_hubs : "has"
+    competitions ||--o{ link_hubs : "collected_in"
+    link_hubs ||--o{ link_hub_items : "contains"
+    users ||--o| telegram_links : "linked_chat"
+    stages ||--o{ telegram_reminder_log : "reminded"
     competitions ||--o{ competition_poster_bindings : "binds_posters"
 ```
 
@@ -234,10 +255,17 @@ Computed on the fly from the competition's stages:
 - Audience omission preserves privacy. A supplied pair is validated atomically; invalid metadata, stage IDs, or audiences roll back the entire transaction. Deleting the final audience team leaves `teams` with no audience and fails closed.
 - Prize pool is nullable whole IDR, 0–999999999999999; free-text prize details retain noncash/foreign-currency awards without conversion. Team bounds are eligibility requirements, not workspace roster limits. PostgreSQL `numeric(15,0)` coerces privileged raw fractional literals before constraints; RPC JSON integrality is checked before casting. Maintenance SQL must likewise validate original input before assigning this typmod.
 
-### Private project snapshots and posters
-- Root-only `work_items.restricted_competition_id` has no FK and is internal provenance. Visibility changes synchronize attached roots. Private catalog deletion clears the existing competition FK but retains provenance, denying root/task access; public deletion keeps detached project data readable to workspace members.
-- Workspace membership is always required, including for catalog admins. SQL overview and direct RLS filter roots, tasks, official stages, both dependency endpoints, and derived rollups.
-- Planning preserves the complete scheduling graph internally, rejects inaccessible dependency/hierarchy-connected affected components before title-bearing diagnostics, and filters preview/apply results. Restricted projects may be created/moved into a team only if it is an audience.
+### Link hubs
+- One hub per `(workspace_id, competition_id)`. Read requires workspace membership **and** `can_view_competition`; create/edit/delete/reorder requires owner/editor role **and** `can_view_competition`. Losing team membership or competition audience access hides the hub immediately. Catalog admins get no workspace bypass.
+- Item URLs are http(s) only: enforced by a table check and by `linkUrlSchema` (normalized through `safeLinkHref`; credentials, relative and protocol-relative URLs rejected). `hub_id`/`created_by` are immutable via trigger; `reorder_link_hub_items` requires the exact set of hub item IDs.
+
+### Telegram reminders
+- Linking: `create_telegram_link_token()` returns a 48-hex token (stored as SHA-256, 15-minute expiry, one live token per user). The web app opens `t.me/<bot>?start=<token>`; the `telegram-webhook` Edge Function (Telegram `secret_token` header) calls service-role-only `consume_telegram_link_token`. Only private chats can link.
+- Dispatch: `pg_cron` runs `invoke_telegram_reminders()` at 01:00 UTC (08:00 WIB). It reads the function URL and shared secret from Vault and `net.http_post`s the `telegram-reminders` Edge Function, which calls `due_telegram_reminders(<WIB date>)`: submission/registration stages whose WIB end date is exactly today + 3, filtered by follow status (submission: not yet submitted; registration: still `interested`) and by `can_user_view_competition`. A `telegram_reminder_log` row is written only after Telegram confirms delivery; HTTP 403 (bot blocked) disables reminders for that chat.
+- No `service_role` key reaches Vercel: Next.js uses only session-scoped RPCs (`create_telegram_link_token`, `set_telegram_reminders`, `unlink_telegram`) and an RLS-protected self read of `telegram_links`.
+- `can_user_view_competition(user_id, competition_id)` mirrors `can_view_competition` for sessionless jobs; keep the two in sync.
+
+### Posters
 - Uploaded image keys are `<uploader UUID>/<random UUID>.<jpg|jpeg|png|webp|gif>`. External HTTPS posters are public-only; website/guidebook/source links remain external resources.
 - `competition_poster_bindings` deliberately retains all historical bindings after image replacement/post deletion. Only never-bound owned drafts regain uploader access; current references require a visible competition. New attachments require caller ownership, existence, and no other-post binding, serialized by a Storage object row lock. Legacy shared-public images cannot become restricted without replacement/removal.
 - The poster route uses only the session's Supabase client, not a service role or signed URLs. Delivery has `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`; private images remain unoptimized. Already downloaded/publicly cached copies cannot be revoked retroactively.
@@ -265,7 +293,11 @@ All three AI endpoints (`/api/extract`, `/api/refine-description`, `/api/chat`):
 - `/`: Landing page & platform introduction.
 - `/dashboard`: Search & filter dashboard with competition cards, status filters, and upcoming deadlines.
 - `/calendar`: Interactive schedule (Month, Week, Agenda views) with WIB date bounds. `CalendarMonthGrid` expands `computeWeekTracks` assignments via `getDayEventOverflow` into fixed 192px daily cells: up to three stages, or two plus an overflow trigger. A non-modal, cell-bounded region lists only hidden stages with internal scrolling; date/filter/view changes dismiss it. Stage IDs retain identity, including multiple stages from one competition. Week retains spanning bars; mobile defaults to Agenda. Event details use the existing native dialog and restore the opening control's focus on close.
-- `/my`: User competition tracking, personal Gantt timeline, and conflict overview.
+- `/my`: Followed competitions with follow status + filters, stage timeline, conflict overview, and Telegram reminder settings.
+- `/workspaces`: Personal and team workspaces; create a team.
+- `/workspaces/[id]`: Team members, settings (rename, roles, invitations, transfer, leave/delete), and the team's link hubs.
+- `/workspaces/[id]/competitions/[competitionId]`: Link hub for one competition (editors create it on first visit).
+- `/invite`: Accept a team invitation token.
 - `/competitions/new`: Competition creator with Smart Import (AI) and Manual tabs. Requires sign-in.
 - `/competitions/[slug]`: Competition detail, stage timeline, links, and join modal.
 - `/competitions/[slug]/edit`: Collaborative metadata/stage editing for any signed-in viewer; audience controls are author/admin-only.
@@ -282,12 +314,20 @@ All three AI endpoints (`/api/extract`, `/api/refine-description`, `/api/chat`):
 - `DELETE /api/competitions/[id]`: Delete competition (creator or admin).
 - `POST /api/competitions/[id]/verify`: Admin curation verification endpoint.
 - `GET /api/my/competitions`: List user's joined competitions.
-- `POST /api/my/competitions`: Join competition or update metadata via `upsert_user_competition` RPC.
+- `POST /api/my/competitions`: Join competition or update metadata/`progressStatus` via `upsert_user_competition` RPC.
 - `DELETE /api/my/competitions`: Leave competition.
 - `GET /api/my/conflicts`: Conflict detection scanner with optional prospective competition check.
 - `POST /api/extract`: Safe AI extraction from URL or raw text.
 - `POST /api/refine-description`: AI social media caption cleaner.
 - `POST /api/chat`: Multi-turn streaming assistant with user-scoped read-only database tools.
+- `GET|POST /api/workspaces`, `POST /api/workspaces/[id]/manage`, `GET|POST /api/workspaces/[id]/invitations`, `DELETE /api/workspaces/[id]/invitations/[invitationId]`, `POST /api/invitations/{inspect,accept}`: Team administration.
+- `GET|POST /api/workspaces/[id]/link-hubs`: List hubs / create (idempotent) a hub for a competition.
+- `DELETE /api/link-hubs/[hubId]`, `POST /api/link-hubs/[hubId]/items`, `PATCH|DELETE /api/link-hubs/[hubId]/items/[itemId]`, `PUT /api/link-hubs/[hubId]/reorder`: Link hub management.
+- `POST|PATCH|DELETE /api/telegram/link`: Issue a deep link, toggle reminders, or disconnect Telegram.
+
+### Edge Functions (Supabase, Deno)
+- `telegram-webhook` (`verify_jwt = false`, Telegram secret header): `/start <token>`, `/status`, `/stop`, `/resume`.
+- `telegram-reminders` (`verify_jwt = false`, `x-cron-secret`): daily H-3 dispatch.
 
 ---
 
@@ -295,8 +335,7 @@ All three AI endpoints (`/api/extract`, `/api/refine-description`, `/api/chat`):
 
 The following features were outlined in early discovery documents as future concepts, preserved here for reference:
 - **iCal / Google Calendar Sync**: Exporting personalized `.ics` feeds per competition or joined user schedule.
-- **Automated Deadline Notifications**: Email/WhatsApp reminders triggered by scheduled cron workers.
+- **Automated Deadline Notifications**: Email/WhatsApp channels (Telegram H-3 reminders are implemented).
 - **Fuzzy Duplicate Detection**: Name similarity checking (Trigram/Levenshtein) during competition creation.
-- **Team Collaboration**: Tracking team members, submissions, and roles per competition.
 - **Public User Portfolio**: Public sharing of completed competitions and awards.
 - **PWA & Offline Mode**: Caching schedules and offline push notifications.

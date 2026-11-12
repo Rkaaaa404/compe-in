@@ -27,6 +27,7 @@ This document defines the deployment procedure, architecture boundaries, environ
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Preview, Production | Public (Browser) | Supabase anon / publishable key |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Preview, Production | Secret (Server only) | Google Gemini API key from AI Studio |
 | `GEMINI_API_KEY` | (Optional Fallback) | Secret (Server only) | Legacy variable name fallback |
+| `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` | Preview, Production | Public (Browser) | Telegram bot username without `@`; enables the "Hubungkan Telegram" button |
 
 > [!CAUTION]
 > **Removed Variables**: `ADMIN_EMAIL` and `NEXT_PUBLIC_ADMIN_EMAIL` have been removed from the platform. Administration is enforced solely via database roles (`public.users.role = 'admin'`).
@@ -89,6 +90,10 @@ npx supabase db push --remote
 - `010_competition_project_visibility.sql`: Private snapshot provenance and graph/overview/move authorization.
 - `011_private_competition_posters.sql`: Private poster bucket, existing-key migration, permanent attachment bindings, and Storage RLS.
 - `012_optional_competition_stages.sql`: Support for empty stage arrays and unscheduled competition status.
+- `013_restricted_competition_access.sql`: Restricted catalog profiles/grants (recorded remotely under a timestamp version).
+- `014_remove_project_management.sql`: Drops `work_items`/`work_dependencies` and all planning RPCs. **Destructive**: back up first; any tasks are lost. Deploy together with app code that no longer calls `get_project_overview`.
+- `015_follow_status_and_telegram.sql`: Follow status, Telegram linking/reminder tables and RPCs, enables `pg_cron` + `pg_net`, schedules job `telegram-reminders`.
+- `016_competition_link_hubs.sql`: Link hubs and items with RLS.
 Treat migrations 009–011 and their matching app code as one coordinated cutover.
 Pause private authoring until database, project reads, and authenticated poster
 delivery are all ready. Do not make the bucket public to recover an old client.
@@ -113,6 +118,33 @@ Check runtime logs for the original database error. In particular, a missing
 schema and reloading PostgREST's schema cache—not returning an empty catalog,
 disabling RLS, or reopening the poster bucket.
 
+### Step 3b: Telegram Reminder Bot
+1. Create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and keep the token secret. Optionally set commands: `status`, `stop`, `resume`.
+2. Deploy the Edge Functions (both with JWT verification off; they check their own secrets):
+```bash
+npx supabase functions deploy telegram-webhook --no-verify-jwt
+npx supabase functions deploy telegram-reminders --no-verify-jwt
+```
+3. Set function secrets (generate the two random secrets locally, e.g. `openssl rand -hex 32`):
+```bash
+npx supabase secrets set TELEGRAM_BOT_TOKEN=<bot-token> \
+  TELEGRAM_WEBHOOK_SECRET=<random-1> REMINDER_CRON_SECRET=<random-2> \
+  APP_BASE_URL=https://<your-project>.vercel.app
+```
+4. Store the cron target in Vault (SQL Editor) so `invoke_telegram_reminders()` can call the function:
+```sql
+select vault.create_secret('https://<ref>.supabase.co/functions/v1/telegram-reminders', 'telegram_reminders_url');
+select vault.create_secret('<random-2>', 'telegram_reminders_cron_secret');
+```
+5. Register the webhook once:
+```bash
+curl -s "https://api.telegram.org/bot<bot-token>/setWebhook" \
+  -d url=https://<ref>.supabase.co/functions/v1/telegram-webhook \
+  -d secret_token=<random-1> -d 'allowed_updates=["message"]'
+```
+6. Set `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` on Vercel and redeploy.
+7. Verify: connect from `/my`, send `/status` to the bot, then run `select public.invoke_telegram_reminders();` and check `net._http_response` / function logs. The cron job runs daily at 01:00 UTC (08:00 WIB): `select * from cron.job where jobname = 'telegram-reminders';`.
+
 ### Step 4: Admin Role Bootstrapping
 Initial admin privileges cannot be self-assigned via the web UI. Once the intended administrator has logged in for the first time via Google:
 1. Open Supabase Dashboard → **SQL Editor**.
@@ -135,6 +167,7 @@ npx vercel link
 npx vercel env add NEXT_PUBLIC_SUPABASE_URL production
 npx vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
 npx vercel env add GOOGLE_GENERATIVE_AI_API_KEY production
+npx vercel env add NEXT_PUBLIC_TELEGRAM_BOT_USERNAME production
 ```
 3. Deploy to preview first:
 ```bash
@@ -158,14 +191,15 @@ Before promoting a preview build or pointing live traffic:
 5. **Atomic Competition Creation**: Submit competition with 2 stages. Verify both competition and stages persist in database.
 6. **Registration Retention on Edit**: Track a registration stage, rename the stage, and save. Verify `user_competitions.registered_stage_id` remains intact.
 7. **Protected Posters**: Upload a PNG under `<user_id>/<uuid>.png`; the bucket must be private. Authorized `/api/posters/...` returns image bytes with private/no-store and nosniff headers; outsiders and revoked members receive 404 with no signed-image grace period.
-8. **Admin Panel Access**: Non-admins cannot access curation; administrators can moderate the catalog but cannot inspect unrelated project workspaces.
-9. **Audiences & Collaboration**: Share with two teams, edit content as a member, deny non-author audience/delete changes, then revoke the final membership and check catalog, stages, enrollment, overview, and poster access. A copied URL grants no access.
-10. **Deletion Provenance**: Deleted private competitions retain hidden project roots/tasks; deleted public competitions keep the established detached-project behavior.
+8. **Admin Panel Access**: Non-admins cannot access curation; administrators can moderate the catalog but cannot inspect unrelated team workspaces or link hubs.
+9. **Audiences & Collaboration**: Share with two teams, edit content as a member, deny non-author audience/delete changes, then revoke the final membership and check catalog, stages, enrollment, link hub, and poster access. A copied URL grants no access.
+10. **Link Hubs**: An editor creates a hub and links; a viewer can open but not edit; an outsider gets 404. `javascript:` URLs are rejected.
+11. **Follow Status & Telegram**: Change a status on `/my`; connect Telegram via the deep link; an expired or reused link is refused by the bot.
 
 Run database fixtures only against a local Supabase stack with all three explicit
 `TEST_SUPABASE_*` variables. The helpers reject non-loopback URLs. Never use
 production fallback credentials or reset a linked database. Check unit tests,
-the integrated authorization/project scenarios, one authenticated browser flow
+the integrated authorization/link-hub/Telegram scenarios, one authenticated browser flow
 (including 390px layout), and one production build. Live Gemini extraction is a
 separate observed check; lack of provider access is not a mocked success.
 
