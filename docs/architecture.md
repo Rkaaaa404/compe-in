@@ -68,6 +68,7 @@ graph TB
 14. `014_remove_project_management.sql`: Removes the project-management module (`work_items`, `work_dependencies`, planning/overview/move RPCs, enrollment project roots). `manage_workspace` no longer clears task assignments; `list_my_workspaces` replaces the workspace half of `get_project_overview`.
 15. `015_follow_status_and_telegram.sql`: `user_competitions.progress_status` lifecycle, Telegram account linking (`telegram_links`, hashed one-time `telegram_link_tokens`), reminder selection (`due_telegram_reminders`), dedup log, and the daily `pg_cron` job `telegram-reminders`.
 16. `016_competition_link_hubs.sql`: `link_hubs` (one per workspace + competition) and `link_hub_items`, with member-read / editor-write RLS gated by `can_view_competition`.
+17. `017_admin_user_management.sql`: Admin-only definer RPCs (`admin_list_users`, `admin_set_user_role`, `admin_list_teams`, `admin_create_team`, `admin_set_team_member`, `admin_remove_team_member`). Each re-checks `is_admin()`; self-demotion and last-admin demotion are refused; team owners cannot be changed or removed here.
 ```mermaid
     users {
         uuid id PK "references auth.users(id)"
@@ -324,6 +325,7 @@ All three AI endpoints (`/api/extract`, `/api/refine-description`, `/api/chat`):
 - `GET|POST /api/workspaces/[id]/link-hubs`: List hubs / create (idempotent) a hub for a competition.
 - `DELETE /api/link-hubs/[hubId]`, `POST /api/link-hubs/[hubId]/items`, `PATCH|DELETE /api/link-hubs/[hubId]/items/[itemId]`, `PUT /api/link-hubs/[hubId]/reorder`: Link hub management.
 - `POST|PATCH|DELETE /api/telegram/link`: Issue a deep link, toggle reminders, or disconnect Telegram.
+- `GET /api/admin/users`, `PATCH /api/admin/users/[userId]`, `GET|POST /api/admin/teams`, `PUT|DELETE /api/admin/teams/[workspaceId]/members/[userId]`: Admin user/team management (403 for non-admins, enforced in SQL).
 
 ### Edge Functions (Supabase, Deno)
 - `telegram-webhook` (`verify_jwt = false`, Telegram secret header): `/start <token>`, `/status`, `/stop`, `/resume`.

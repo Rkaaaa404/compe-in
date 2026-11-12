@@ -94,6 +94,7 @@ npx supabase db push --remote
 - `014_remove_project_management.sql`: Drops `work_items`/`work_dependencies` and all planning RPCs. **Destructive**: back up first; any tasks are lost. Deploy together with app code that no longer calls `get_project_overview`.
 - `015_follow_status_and_telegram.sql`: Follow status, Telegram linking/reminder tables and RPCs, enables `pg_cron` + `pg_net`, schedules job `telegram-reminders`.
 - `016_competition_link_hubs.sql`: Link hubs and items with RLS.
+- `017_admin_user_management.sql`: Admin-only RPCs for user roles and direct team membership.
 Treat migrations 009–011 and their matching app code as one coordinated cutover.
 Pause private authoring until database, project reads, and authenticated poster
 delivery are all ready. Do not make the bucket public to recover an old client.

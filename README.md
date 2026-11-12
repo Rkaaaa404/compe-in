@@ -98,6 +98,9 @@ Di ekosistem teknologi Indonesia saat ini, informasi seputar kompetisi mahasiswa
 - Dashboard moderasi khusus bagi akun dengan role `admin` di database.
 - Indikator kesegaran data (*staleness check*): Lomba yang belum diverifikasi selama >30 hari diberi tanda peringatan agar ditinjau ulang.
 - Verifikasi kurasi satu klik untuk memperbarui cap waktu `last_verified_at`.
+- **Manajemen Pengguna** (tab *Pengguna*): cari pengguna, jadikan/cabut admin (admin tidak bisa mencabut dirinya sendiri), dan tambahkan pengguna langsung ke tim sebagai editor/viewer tanpa kode undangan.
+- **Manajemen Tim** (tab *Tim*): lihat semua tim dan buat tim baru untuk pengguna mana pun sebagai owner.
+- Saat membuat/mengedit kompetisi *Khusus tim*, admin dapat memilih tim mana pun sebagai audiens (pengguna biasa hanya tim yang diikutinya).
 
 ---
 
@@ -167,7 +170,7 @@ erDiagram
         text email "hanya terbaca oleh pemilik/admin"
         text full_name
         text avatar_url
-        text role "user | admin (hanya dapat diubah di DB)"
+        text role "user | admin (diubah via Panel Admin atau DB)"
         timestamptz created_at
     }
 
@@ -348,7 +351,7 @@ Setelah Anda berhasil login pertama kali menggunakan Google OAuth:
    ```sql
    UPDATE public.users SET role = 'admin' WHERE email = 'email-google-anda@gmail.com';
    ```
-3. Akun Anda kini memiliki akses ke halaman kurasi `/admin`.
+3. Akun Anda kini memiliki akses ke halaman kurasi `/admin`. Admin berikutnya cukup dipromosikan dari tab **Pengguna**.
 
 ---
 
