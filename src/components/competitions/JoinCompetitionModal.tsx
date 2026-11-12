@@ -300,15 +300,22 @@ function JoinCompetitionDialog({
                   Tahapan wajib hadir pada kompetisi ini bersinggungan dengan kompetisi lain yang sudah Anda ikuti:
                 </p>
                 <div className="space-y-1 pt-1">
-                  {conflicts.map((c, i) => (
-                    <div
-                      key={i}
-                      className="rounded-md bg-amber-500/10 border border-amber-500/20 p-2 text-[11px]"
-                    >
-                      <span className="font-semibold">{c.stage_a.name}</span> bersinggungan dengan{' '}
-                      <span className="font-semibold">{c.stage_b.name}</span> ({c.competition_b.name})
-                    </div>
-                  ))}
+                  {conflicts.map((c) => {
+                    // The API orders pairs arbitrarily; show this competition's stage first.
+                    const isA = c.competition_a.id === competition.id;
+                    const ownStage = isA ? c.stage_a : c.stage_b;
+                    const otherStage = isA ? c.stage_b : c.stage_a;
+                    const otherCompetition = isA ? c.competition_b : c.competition_a;
+                    return (
+                      <div
+                        key={`${ownStage.id}-${otherStage.id}`}
+                        className="rounded-md bg-amber-500/10 border border-amber-500/20 p-2 text-[11px]"
+                      >
+                        <span className="font-semibold">{ownStage.name}</span> bersinggungan dengan{' '}
+                        <span className="font-semibold">{otherStage.name}</span> ({otherCompetition.name})
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
