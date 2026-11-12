@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/supabase/auth';
-import { manageWorkspace } from '@/lib/services/project-management';
-import { workspaceManageRequestSchema } from '@/lib/validators/project-management';
+import { manageWorkspace } from '@/lib/services/workspaces';
+import { workspaceManageRequestSchema } from '@/lib/validators/workspaces';
 import { ServiceError, handleRouteError } from '@/lib/services/errors';
 
 interface RouteContext {

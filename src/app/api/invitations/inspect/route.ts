@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/supabase/auth';
-import { inspectWorkspaceInvitation } from '@/lib/services/project-management';
-import { inspectOrAcceptInvitationSchema } from '@/lib/validators/project-management';
+import { inspectWorkspaceInvitation } from '@/lib/services/workspaces';
+import { inspectOrAcceptInvitationSchema } from '@/lib/validators/workspaces';
 import { ServiceError, handleRouteError } from '@/lib/services/errors';
 
 export async function POST(request: NextRequest) {

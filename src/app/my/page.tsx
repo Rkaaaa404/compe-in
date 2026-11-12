@@ -3,37 +3,27 @@ import { Suspense } from 'react';
 import { requirePageUser } from '@/lib/supabase/auth';
 import { getUserCompetitions } from '@/lib/services/user-competitions';
 import { checkTimeConflicts } from '@/lib/services/conflicts';
-import { getProjectOverview } from '@/lib/services/project-management';
 import { MyCompetitionsClient } from '@/components/my/MyCompetitionsClient';
-import { ProjectOverviewClient } from '@/components/projects/ProjectOverviewClient';
 import MyCompetitionsLoading from './loading';
 
 export const metadata: Metadata = {
-  title: 'Manajemen Proyek & Timeline | Compe-In',
+  title: 'Kompetisi Saya | Compe-In',
   description:
-    'Kelola proyek persiapan kompetisi, jadwal sub-tugas tim, dependensi, dan pantau linimasa kompetisi secara otomatis.',
+    'Pantau status keikutsertaan, linimasa tahapan, bentrok jadwal, dan pengingat deadline kompetisi yang Anda ikuti.',
 };
 
 export const dynamic = 'force-dynamic';
 
 async function MyPageData({ userId }: { userId: string }) {
-  const [competitions, conflictsResult, overview] = await Promise.all([
+  const [competitions, conflictsResult] = await Promise.all([
     getUserCompetitions(userId),
     checkTimeConflicts(userId),
-    getProjectOverview(),
   ]);
 
-  const registrationPanel = (
+  return (
     <MyCompetitionsClient
       initialCompetitions={competitions}
       initialConflicts={conflictsResult.conflicts}
-    />
-  );
-
-  return (
-    <ProjectOverviewClient
-      initialOverview={overview}
-      registrationPanel={registrationPanel}
     />
   );
 }

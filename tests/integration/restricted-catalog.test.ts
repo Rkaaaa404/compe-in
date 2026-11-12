@@ -245,7 +245,7 @@ describe('Restricted Catalog Access Integration Scenarios', () => {
     expect(reboundComps).toEqual([]);
   });
 
-  it('Scenario 3: Direct detail leaks, enrollment visibility, work item provenance on deletion', async () => {
+  it('Scenario 3: Direct detail leaks, and enrollment visibility', async () => {
     const allowedComp = await createCompetition(adminUser, 'Allowed For Provenance');
     const hiddenComp = await createCompetition(adminUser, 'Hidden For Provenance');
 
@@ -309,85 +309,6 @@ describe('Restricted Catalog Access Integration Scenarios', () => {
       .delete()
       .eq('competition_id', hiddenComp.competition.id);
     expect(unjoinErr).toBeNull();
-
-    // 4. Standalone project collaboration in personal workspace works
-    const { data: personalWs } = await restUser.client
-      .from('workspaces')
-      .select('id')
-      .eq('kind', 'personal')
-      .single();
-
-    const { data: standaloneProject, error: sErr } = await adminClient
-      .from('work_items')
-      .insert({
-        workspace_id: personalWs!.id,
-        kind: 'project',
-        title: 'Standalone Project',
-      })
-      .select('id, source_competition_id')
-      .single();
-    expect(sErr).toBeNull();
-    expect(standaloneProject?.source_competition_id).toBeNull();
-
-    const { data: canViewStandalone } = await restUser.client.rpc('can_view_work_item', {
-      p_item_id: standaloneProject!.id,
-    });
-    expect(canViewStandalone).toBe(true);
-
-    // 5. Public catalog deletion provenance:
-    // Create a disposable public competition, attach project in a shared team, then delete catalog row.
-    const disposableComp = await createCompetition(adminUser, 'Disposable Public Comp');
-    await adminClient.from('catalog_access_grants').insert({
-      profile_id: profile!.id,
-      competition_id: disposableComp.competition.id,
-    });
-
-    const sharedTeamRes = await adminUser.client.rpc('create_team_workspace', {
-      p_name: 'Shared Team Provenance',
-    });
-    const sharedTeamId = idSchema.parse(sharedTeamRes.data).id;
-    await adminClient.from('workspace_members').insert([
-      { workspace_id: sharedTeamId, user_id: restUser.id, role: 'editor' },
-      { workspace_id: sharedTeamId, user_id: normalUser.id, role: 'editor' },
-    ]);
-
-    const { data: attachedProj } = await adminClient
-      .from('work_items')
-      .insert({
-        workspace_id: sharedTeamId,
-        kind: 'project',
-        competition_id: disposableComp.competition.id,
-        title: 'Project with Public Source',
-      })
-      .select('id, competition_id, source_competition_id')
-      .single();
-    expect(attachedProj?.source_competition_id).toBe(disposableComp.competition.id);
-
-    // Before deletion: both restUser and normalUser can view the work item
-    const beforeRest = await restUser.client.rpc('can_view_work_item', { p_item_id: attachedProj!.id });
-    expect(beforeRest.data).toBe(true);
-    const beforeNorm = await normalUser.client.rpc('can_view_work_item', { p_item_id: attachedProj!.id });
-    expect(beforeNorm.data).toBe(true);
-
-    // Delete disposableComp from catalog
-    await adminClient.from('competitions').delete().eq('id', disposableComp.competition.id);
-
-    // Verify on delete set null cleared competition_id but preserved source_competition_id
-    const { data: detachedProj } = await adminClient
-      .from('work_items')
-      .select('id, competition_id, source_competition_id')
-      .eq('id', attachedProj!.id)
-      .single();
-    expect(detachedProj?.competition_id).toBeNull();
-    expect(detachedProj?.source_competition_id).toBe(disposableComp.competition.id);
-
-    // Restricted user CANNOT view the detached root (source competition was deleted)
-    const afterRest = await restUser.client.rpc('can_view_work_item', { p_item_id: attachedProj!.id });
-    expect(afterRest.data).toBe(false);
-
-    // Unrestricted normalUser CAN still view the detached root (detached public behavior preserved)
-    const afterNorm = await normalUser.client.rpc('can_view_work_item', { p_item_id: attachedProj!.id });
-    expect(afterNorm.data).toBe(true);
   });
 
   it('Scenario 4: Collaboration on allowed vs hidden competitions, and create rejection', async () => {

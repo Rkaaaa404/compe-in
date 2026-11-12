@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/supabase/auth';
-import { getProjectOverview, createTeamWorkspace } from '@/lib/services/project-management';
-import { createTeamWorkspaceSchema } from '@/lib/validators/project-management';
+import { listMyWorkspaces, createTeamWorkspace } from '@/lib/services/workspaces';
+import { createTeamWorkspaceSchema } from '@/lib/validators/workspaces';
 import { ServiceError, handleRouteError } from '@/lib/services/errors';
 
 export async function GET() {
   try {
     await requireUser();
-    const overview = await getProjectOverview();
+    const { workspaces } = await listMyWorkspaces();
 
     return NextResponse.json(
-      { success: true, workspaces: overview.workspaces },
+      { success: true, workspaces },
       { headers: { 'Cache-Control': 'private, no-store' } }
     );
   } catch (err: unknown) {

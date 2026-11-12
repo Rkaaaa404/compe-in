@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { requirePageUser } from '@/lib/supabase/auth';
-import { getProjectOverview } from '@/lib/services/project-management';
-import { ProjectOverviewClient } from '@/components/projects/ProjectOverviewClient';
+import { listMyWorkspaces } from '@/lib/services/workspaces';
 import { ServiceError } from '@/lib/services/errors';
+import { TeamWorkspaceClient } from '@/components/workspaces/TeamWorkspaceClient';
 
 export const metadata: Metadata = {
   title: 'Workspace Tim | Compe-In',
-  description: 'Kelola rencana kerja dan linimasa proyek kompetisi tim.',
+  description: 'Anggota tim dan link hub setiap kompetisi dalam satu tempat.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -18,29 +18,28 @@ interface WorkspacePageProps {
 
 export default async function WorkspacePage({ params }: WorkspacePageProps) {
   const { id } = await params;
-  await requirePageUser(`/workspaces/${id}`);
+  const { user } = await requirePageUser(`/workspaces/${id}`);
 
+  let listing;
   try {
-    const overview = await getProjectOverview({ workspace_id: id });
-
-    // Verify workspace exists and belongs to overview
-    const currentWs = overview.workspaces.find((w) => w.id === id);
-    if (!currentWs) {
-      notFound();
-    }
-
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <ProjectOverviewClient
-          initialOverview={overview}
-          initialWorkspaceId={id}
-        />
-      </div>
-    );
+    listing = await listMyWorkspaces(id);
   } catch (err: unknown) {
-    if (err instanceof ServiceError && (err.status === 404 || err.status === 403)) {
+    if (err instanceof ServiceError && (err.status === 404 || err.status === 403 || err.status === 400)) {
       notFound();
     }
     throw err;
   }
+
+  const workspace = listing.workspaces.find((w) => w.id === id);
+  if (!workspace) notFound();
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+      <TeamWorkspaceClient
+        workspace={workspace}
+        members={listing.members}
+        currentUserId={user.id}
+      />
+    </div>
+  );
 }

@@ -21,7 +21,7 @@ import type {
   WorkspaceInvitation,
   CreatedInvitation,
   WorkspaceRole,
-} from '@/types/project-management';
+} from '@/types/workspaces';
 
 interface WorkspaceSettingsDialogProps {
   isOpen: boolean;
@@ -30,6 +30,8 @@ interface WorkspaceSettingsDialogProps {
   currentUserRole: WorkspaceRole;
   onClose: () => void;
   onRefresh: () => void;
+  /** Called after the caller leaves or deletes the workspace. Defaults to onRefresh. */
+  onRemoved?: () => void;
 }
 
 export function WorkspaceSettingsDialog({
@@ -39,6 +41,7 @@ export function WorkspaceSettingsDialog({
   currentUserRole,
   onClose,
   onRefresh,
+  onRemoved,
 }: WorkspaceSettingsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -143,7 +146,7 @@ export function WorkspaceSettingsDialog({
   const handleChangeRole = async (userId: string, newRole: 'editor' | 'viewer') => {
     const confirmChange = window.confirm(
       newRole === 'viewer'
-        ? 'Menurunkan peran ke Viewer akan menghapus seluruh penugasan tugas anggota ini di workspace. Lanjutkan?'
+        ? 'Menurunkan peran ke Viewer membuat anggota ini hanya dapat melihat link hub tim. Lanjutkan?'
         : 'Ubah peran anggota menjadi Editor?'
     );
     if (!confirmChange) return;
@@ -179,7 +182,7 @@ export function WorkspaceSettingsDialog({
   // Remove member
   const handleRemoveMember = async (userId: string, memberName: string | null) => {
     const confirmRemove = window.confirm(
-      `Keluarkan "${memberName || userId}" dari workspace? Seluruh penugasan tugas mereka akan dikosongkan.`
+      `Keluarkan "${memberName || userId}" dari workspace? Mereka akan kehilangan akses ke link hub dan kompetisi khusus tim ini.`
     );
     if (!confirmRemove) return;
 
@@ -237,7 +240,7 @@ export function WorkspaceSettingsDialog({
       }
 
       onClose();
-      onRefresh();
+      (onRemoved ?? onRefresh)();
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Terjadi kesalahan');
     } finally {
@@ -284,7 +287,7 @@ export function WorkspaceSettingsDialog({
   // Delete team workspace
   const handleDeleteWorkspace = async () => {
     const confirmDelete = window.confirm(
-      `Hapus tim "${workspace.name}" beserta seluruh proyek dan tugas di dalamnya secara permanen? Tindakan ini tidak dapat dibatalkan.`
+      `Hapus tim "${workspace.name}" beserta seluruh link hub di dalamnya secara permanen? Tindakan ini tidak dapat dibatalkan.`
     );
     if (!confirmDelete) return;
 
@@ -307,7 +310,7 @@ export function WorkspaceSettingsDialog({
       }
 
       onClose();
-      onRefresh();
+      (onRemoved ?? onRefresh)();
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Terjadi kesalahan');
     } finally {
@@ -636,7 +639,7 @@ export function WorkspaceSettingsDialog({
                     <div>
                       <div className="font-medium text-rose-500">Hapus Workspace Tim</div>
                       <div className="text-[11px] text-muted">
-                        Menghapus workspace tim, seluruh anggota, proyek, dan tugas di dalamnya secara permanen.
+                        Menghapus workspace tim, seluruh anggota, dan link hub di dalamnya secara permanen.
                       </div>
                     </div>
                     <button

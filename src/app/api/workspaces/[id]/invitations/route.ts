@@ -3,8 +3,8 @@ import { requireUser } from '@/lib/supabase/auth';
 import {
   listWorkspaceInvitations,
   createWorkspaceInvitation,
-} from '@/lib/services/project-management';
-import { createInvitationSchema } from '@/lib/validators/project-management';
+} from '@/lib/services/workspaces';
+import { createInvitationSchema } from '@/lib/validators/workspaces';
 import { ServiceError, handleRouteError } from '@/lib/services/errors';
 
 interface RouteContext {

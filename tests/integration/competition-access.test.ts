@@ -46,25 +46,6 @@ const mutationSchema = z.object({
   stages: z.array(stageSchema),
 });
 const workspaceSchema = idSchema.extend({ revision: numericSchema });
-const itemSchema = idSchema.extend({ title: z.string() }).passthrough();
-const dependencySchema = z.object({ predecessor_id: z.string().uuid(), successor_id: z.string().uuid() }).passthrough();
-const overviewSchema = z.object({
-  items: z.array(itemSchema),
-  dependencies: z.array(dependencySchema),
-  official_stages: z.array(stageSchema),
-});
-const planSchema = z.object({
-  revision: numericSchema,
-  items: z.array(itemSchema),
-  dependencies: z.array(dependencySchema),
-  changes: z.object({
-    shifted: z.array(z.object({ item_id: z.string().uuid() }).passthrough()),
-    deleted_item_ids: z.array(z.string().uuid()),
-    removed_dependencies: z.array(dependencySchema),
-    converted_summary_ids: z.array(z.string().uuid()),
-  }),
-  warnings: z.array(z.object({ item_id: z.string().uuid() }).passthrough()),
-});
 
 type Competition = z.infer<typeof competitionSchema>;
 type Stage = z.infer<typeof stageSchema>;
@@ -107,19 +88,9 @@ async function readStages(client: SupabaseClient, id: string) {
   return parsed(result, z.array(stageSchema));
 }
 
-async function overview(client: SupabaseClient, workspaceId: string) {
-  return parsed(await client.rpc('get_project_overview', { p_workspace_id: workspaceId }), overviewSchema);
-}
-
 async function workspace(client: SupabaseClient, id?: string) {
   const query = client.from('workspaces').select('id, revision');
   return parsed(await (id ? query.eq('id', id) : query.eq('kind', 'personal')).single(), workspaceSchema);
-}
-
-function expectNoHidden(result: unknown, hiddenIds: string[], hiddenTitles: string[]) {
-  // Covers every returned array/field, not only the top-level item list.
-  const serialized = JSON.stringify(result);
-  for (const secret of [...hiddenIds, ...hiddenTitles]) expect(serialized).not.toContain(secret);
 }
 
 describe('Competition Access & Privacy Scenarios', () => {
@@ -311,10 +282,9 @@ describe('Competition Access & Privacy Scenarios', () => {
     expect(await readCompetition(admin.client, comp.id)).toBeNull();
   });
 
-  it('Scenario 2: multi-team access, revocation, project graph privacy, and fail-closed recovery', async () => {
+  it('Scenario 2: multi-team access, revocation, enrollment retention, and fail-closed recovery', async () => {
     const teamX = await createTeam(userA, 'Audience X');
     const teamY = await createTeam(userA, 'Audience Y');
-    const unrelated = await createTeam(userB, 'Not an audience team');
     await addMember(teamX.id, userB, 'viewer');
     await addMember(teamY.id, userB, 'editor');
     const created = await createCompetition(userA, { name: 'Private Multi-Team CTF', visibility: 'teams', audience_workspace_ids: [teamX.id, teamY.id] });
@@ -350,54 +320,12 @@ describe('Competition Access & Privacy Scenarios', () => {
     }
 
     parsed(await userB.client.rpc('upsert_user_competition', { p_competition_id: comp.id, p_patch: { registered_stage_id: stage.id, notes: 'Retained enrollment' } }), idSchema);
-    const personal = await workspace(userB.client);
-    const root = parsed(await userB.client.from('work_items').select('id').eq('workspace_id', personal.id).eq('competition_id', comp.id).single(), idSchema);
-    const hiddenTaskId = crypto.randomUUID();
-    const publicComp = await createCompetition(userA, { name: 'Visible independent catalog post' });
-    const independentComp = await createCompetition(userA, { name: 'Visible unconnected catalog post' });
-    const connectedRootId = crypto.randomUUID();
-    const independentRootId = crypto.randomUUID();
-    const connectedTaskId = crypto.randomUUID();
-    const independentTaskId = crypto.randomUUID();
-    const hiddenTitle = 'Hidden competition task title';
-    // Seed a full scheduling graph while B can still see all of it.
-    expect((await fixtureClient.from('work_items').insert([
-      { id: hiddenTaskId, workspace_id: personal.id, kind: 'task', project_id: root.id, parent_id: root.id, title: hiddenTitle, start_date: '2026-11-10', end_date: '2026-11-11', target_deadline: '2026-11-09' },
-      { id: connectedRootId, workspace_id: personal.id, kind: 'project', title: 'Visible connected project', competition_id: publicComp.competition.id },
-      { id: independentRootId, workspace_id: personal.id, kind: 'project', title: 'Visible independent project', competition_id: independentComp.competition.id },
-    ])).error).toBeNull();
-    expect((await fixtureClient.from('work_items').insert([
-      { id: connectedTaskId, workspace_id: personal.id, kind: 'task', project_id: connectedRootId, parent_id: connectedRootId, title: 'Visible connected task', start_date: '2026-11-12', end_date: '2026-11-13' },
-      { id: independentTaskId, workspace_id: personal.id, kind: 'task', project_id: independentRootId, parent_id: independentRootId, title: 'Visible independent task', start_date: '2026-11-10', end_date: '2026-11-11' },
-    ])).error).toBeNull();
-    expect((await fixtureClient.from('work_dependencies').insert({ workspace_id: personal.id, predecessor_id: hiddenTaskId, successor_id: connectedTaskId })).error).toBeNull();
-    expect((await overview(userB.client, personal.id)).items.map((i) => i.id)).toEqual(expect.arrayContaining([root.id, hiddenTaskId]));
-
-    // Membership/role is insufficient when a team is not in the competition audience.
-    const target = await workspace(userB.client, unrelated.id);
-    expect((await userB.client.rpc('plan_workspace_change', {
-      p_workspace_id: unrelated.id, p_expected_revision: target.revision,
-      p_command: { type: 'create_project', item_id: crypto.randomUUID(), competition_id: comp.id }, p_apply: true,
-    })).error?.message).toContain('FORBIDDEN');
-    expect((await userB.client.rpc('move_personal_project', {
-      p_project_id: root.id, p_target_workspace_id: unrelated.id, p_source_revision: personal.revision, p_target_revision: target.revision, p_apply: true,
-    })).error?.message).toContain('FORBIDDEN');
-
     await manageTeam(teamX.id, { type: 'remove_member', user_id: userB.id });
     expect(await readCompetition(userB.client, comp.id)).not.toBeNull();
-    expect((await overview(userB.client, personal.id)).items.map((i) => i.id)).toContain(hiddenTaskId);
     await manageTeam(teamY.id, { type: 'remove_member', user_id: userB.id });
     expect(await readCompetition(userB.client, comp.id)).toBeNull();
     expect(await readStages(userB.client, comp.id)).toEqual([]);
     expect(parsed(await userB.client.from('competition_audiences').select('workspace_id').eq('competition_id', comp.id), audienceRows)).toEqual([]);
-    expect(parsed(await userB.client.from('work_items').select('id').in('id', [root.id, hiddenTaskId]), z.array(idSchema))).toEqual([]);
-    expect(parsed(await userB.client.from('work_dependencies').select('*').eq('workspace_id', personal.id), z.array(dependencySchema))).toEqual([]);
-    const hiddenIds = [root.id, hiddenTaskId, stage.id, comp.id];
-    const hiddenTitles = [comp.name, hiddenTitle];
-    const revokedOverview = await overview(userB.client, personal.id);
-    expectNoHidden(revokedOverview, hiddenIds, hiddenTitles);
-    expect(revokedOverview.items.map((i) => i.id)).toContain(independentTaskId);
-    expect(revokedOverview.official_stages.map((s) => s.id)).not.toContain(stage.id);
     // Enrollment remains stored, but embedded competition data is unavailable after access loss.
     const enrolled = parsed(await userB.client.from('user_competitions').select('id, competitions(id)').eq('competition_id', comp.id).single(), idSchema.extend({ competitions: z.null() }));
     const directEnrollmentEdit = await userB.client.from('user_competitions').update({ registered_stage_id: null, notes: 'Forbidden after revocation' }).eq('id', enrolled.id).select('id');
@@ -406,58 +334,24 @@ describe('Competition Access & Privacy Scenarios', () => {
     expect((await userB.client.rpc('upsert_user_competition', { p_competition_id: comp.id, p_patch: { registered_stage_id: null } })).error?.message).toContain('Kompetisi tidak ditemukan');
     expect((await userB.client.rpc('update_competition_with_stages', { p_competition_id: comp.id, p_competition: content(comp), p_stages: [stageInput(stage)] })).error?.message).toBe('Kompetisi tidak ditemukan');
 
-    for (const apply of [false, true]) {
-      const revision = (await workspace(userB.client, personal.id)).revision;
-      const result = parsed(await userB.client.rpc('plan_workspace_change', {
-        p_workspace_id: personal.id, p_expected_revision: revision, p_command: { type: 'update_item', item_id: independentTaskId, patch: { title: apply ? 'Applied independent edit' : 'Preview independent edit' } }, p_apply: apply,
-      }), planSchema);
-      expectNoHidden(result, hiddenIds, hiddenTitles);
-      expect(result.items.map((i) => i.id)).toContain(independentTaskId);
-      const connected = await userB.client.rpc('plan_workspace_change', {
-        p_workspace_id: personal.id, p_expected_revision: result.revision,
-        p_command: { type: 'update_item', item_id: connectedTaskId, patch: { end_date: '2026-11-15' } }, p_apply: apply,
-      });
-      expect(connected.error?.message).toBe('FORBIDDEN: Perubahan melibatkan proyek yang tidak dapat diakses');
-      expectNoHidden(connected.error, hiddenIds, hiddenTitles);
-    }
-    // Authorization also precedes the create_project idempotent shortcut.
-    const revokedRevision = (await workspace(userB.client, personal.id)).revision;
-    for (const command of [
-      { type: 'create_project', item_id: root.id, competition_id: comp.id },
-      { type: 'update_item', item_id: hiddenTaskId, patch: { title: 'Forbidden' } },
-      { type: 'create_task', item_id: crypto.randomUUID(), parent_id: root.id, title: 'Forbidden child' },
-      { type: 'add_dependency', predecessor_id: independentTaskId, successor_id: hiddenTaskId },
-    ]) {
-      const result = await userB.client.rpc('plan_workspace_change', { p_workspace_id: personal.id, p_expected_revision: revokedRevision, p_command: command, p_apply: false });
-      expect(result.error?.message).toContain('FORBIDDEN');
-      expectNoHidden(result.error, hiddenIds, hiddenTitles);
-    }
-    const revokedMove = await userB.client.rpc('move_personal_project', {
-      p_project_id: root.id, p_target_workspace_id: unrelated.id, p_source_revision: revokedRevision, p_target_revision: target.revision, p_apply: false,
-    });
-    expect(revokedMove.error?.message).toContain('FORBIDDEN');
-    expectNoHidden(revokedMove.error, hiddenIds, hiddenTitles);
     expect(parsed(await userB.client.from('user_competitions').delete().eq('id', enrolled.id).select('id'), z.array(idSchema))).toEqual([{ id: enrolled.id }]);
 
     await addMember(teamX.id, userB, 'editor');
     expect(await readCompetition(userB.client, comp.id)).not.toBeNull();
-    expect((await overview(userB.client, personal.id)).items.map((i) => i.id)).toEqual(expect.arrayContaining([root.id, hiddenTaskId]));
     expect(await readStages(userB.client, comp.id)).toHaveLength(1);
     await manageTeam(teamX.id, { type: 'delete' });
     await manageTeam(teamY.id, { type: 'delete' });
     for (const client of [userA.client, userB.client, userC.client, anonClient]) expect(await readCompetition(client, comp.id)).toBeNull();
     expect(await readCompetition(admin.client, comp.id)).toMatchObject({ visibility: 'teams' });
     expect(parsed(await admin.client.from('competition_audiences').select('workspace_id').eq('competition_id', comp.id), audienceRows)).toEqual([]);
-    expectNoHidden(await overview(userB.client, personal.id), hiddenIds, hiddenTitles);
     const recovered = parsed(await admin.client.rpc('update_competition_with_stages', {
       p_competition_id: comp.id, p_competition: content(comp, { visibility: 'public', audience_workspace_ids: [] }), p_stages: [stageInput(stage)],
     }), mutationSchema);
     expect(recovered.competition.visibility).toBe('public');
     expect(await readCompetition(userB.client, comp.id)).not.toBeNull();
-    expect((await overview(userB.client, personal.id)).items.map((i) => i.id)).toContain(hiddenTaskId);
   });
 
-  it('Scenario 3: poster binding history, uploader revocation, and deleted private snapshot provenance', async () => {
+  it('Scenario 3: poster binding history, uploader revocation, and deleted private poster cleanup', async () => {
     const team = await createTeam(userA, 'Poster audience');
     await addMember(team.id, userB, 'editor');
     const firstPath = await uploadPoster();
@@ -472,13 +366,6 @@ describe('Competition Access & Privacy Scenarios', () => {
     });
     expect(rebind.error?.message).toContain('Poster digunakan kompetisi lain');
 
-    parsed(await userB.client.rpc('upsert_user_competition', { p_competition_id: comp.id, p_patch: { notes: 'Poster provenance project' } }), idSchema);
-    const personal = await workspace(userB.client);
-    const root = parsed(await userB.client.from('work_items').select('id, restricted_competition_id').eq('workspace_id', personal.id).eq('competition_id', comp.id).single(), idSchema.extend({ restricted_competition_id: z.string().uuid() }));
-    expect(root.restricted_competition_id).toBe(comp.id);
-    const childId = crypto.randomUUID();
-    expect((await fixtureClient.from('work_items').insert({ id: childId, workspace_id: personal.id, kind: 'task', project_id: root.id, parent_id: root.id, title: 'Private retained child' })).error).toBeNull();
-    expect((await overview(userB.client, personal.id)).items.map((i) => i.id)).toEqual(expect.arrayContaining([root.id, childId]));
 
     // Transfer team ownership, then remove uploader A without changing poster ownership.
     await manageTeam(team.id, { type: 'transfer_ownership', user_id: userB.id });
@@ -507,18 +394,12 @@ describe('Competition Access & Privacy Scenarios', () => {
     await expectDownload(userA.client, firstPath, false);
     await expectDownload(userA.client, secondPath, false); // Deletion cannot turn either object into an owned draft.
     await expectDownload(userB.client, secondPath, false);
-    expect(parsed(await userB.client.from('work_items').select('id').in('id', [root.id, childId]), z.array(idSchema))).toEqual([]);
-    expectNoHidden(await overview(userB.client, personal.id), [root.id, childId, comp.id], [comp.name, 'Private retained child']);
-    // Restore only the catalog/audience fixture at the same ID, proving the snapshot rows
-    // were retained and the FK cleared without losing their private provenance.
+    // Restore the catalog/audience fixture at the same ID to prove old poster paths stay unbound.
     const recoveryTeam = await createTeam(userA, 'Provenance recovery audience');
     const restoredFixture = await fixtureClient.from('competitions').insert({ id: comp.id, created_by: userA.id, name: comp.name, slug: comp.slug, category: 'hackathon', visibility: 'teams' });
     expect(restoredFixture.error).toBeNull();
     expect((await fixtureClient.from('competition_audiences').insert({ competition_id: comp.id, workspace_id: recoveryTeam.id })).error).toBeNull();
     await addMember(recoveryTeam.id, userB, 'viewer');
-    const retainedRoot = parsed(await userB.client.from('work_items').select('id, competition_id, restricted_competition_id').eq('id', root.id).single(), idSchema.extend({ competition_id: z.null(), restricted_competition_id: z.string().uuid() }));
-    expect(retainedRoot.restricted_competition_id).toBe(comp.id);
-    expect(parsed(await userB.client.from('work_items').select('id').eq('id', childId).single(), idSchema).id).toBe(childId);
     // No current image references the old paths, even after catalog fixture restoration.
     await expectDownload(userA.client, secondPath, false);
 

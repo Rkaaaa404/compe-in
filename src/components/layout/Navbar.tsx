@@ -15,6 +15,7 @@ import {
   Menu,
   X,
   Trophy,
+  Users,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { User } from '@supabase/supabase-js';
@@ -33,8 +34,14 @@ const NAV_LINKS: NavLink[] = [
   { href: '/calendar', label: 'Kalender', icon: <CalendarDays size={18} /> },
   {
     href: '/my',
-    label: 'Timeline Saya',
+    label: 'Kompetisi Saya',
     icon: <LayoutDashboard size={18} />,
+    authRequired: true,
+  },
+  {
+    href: '/workspaces',
+    label: 'Tim',
+    icon: <Users size={18} />,
     authRequired: true,
   },
   {

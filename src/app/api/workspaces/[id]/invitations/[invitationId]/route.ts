@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/supabase/auth';
-import { revokeWorkspaceInvitation } from '@/lib/services/project-management';
+import { revokeWorkspaceInvitation } from '@/lib/services/workspaces';
 import { handleRouteError } from '@/lib/services/errors';
 
 interface RouteContext {

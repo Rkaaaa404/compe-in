@@ -131,9 +131,9 @@ export function InviteClient() {
 
       const workspaceId = data.result?.workspace_id;
       if (workspaceId) {
-        router.push(`/my?workspace_id=${workspaceId}`);
+        router.push(`/workspaces/${workspaceId}`);
       } else {
-        router.push('/my');
+        router.push('/workspaces');
       }
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal menerima undangan');

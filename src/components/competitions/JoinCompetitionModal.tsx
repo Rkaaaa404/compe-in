@@ -404,11 +404,6 @@ function JoinCompetitionDialog({
                 className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none resize-none"
               />
             </div>
-
-            {/* Workspace Project Management Note */}
-            <div className="rounded-xl border border-border/60 bg-surface/50 p-3 text-[11px] leading-relaxed text-muted">
-              <span className="font-semibold text-foreground">Informasi Proyek:</span> Mengikuti kompetisi otomatis membuat rencana kerja di workspace personal Anda. Berhenti mengikuti tidak menghapus rencana kerja yang telah dibuat, dan pembagian ke workspace tim dilakukan secara terpisah.
-            </div>
             <div className="flex items-center justify-between gap-3 pt-3 border-t border-border">
               {isAlreadyJoined ? (
                 <button
