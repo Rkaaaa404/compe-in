@@ -13,6 +13,7 @@ import {
   Search,
   ArrowRight,
   Edit,
+  Link2,
 } from 'lucide-react';
 import type { JoinedCompetition, TimeConflict, FollowStatus } from '@/types';
 import { GanttTimeline } from '@/components/timeline/GanttTimeline';
@@ -439,10 +440,17 @@ export function MyCompetitionsClient({
                     </button>
 
                     <Link
+                      href={`/competitions/${comp.slug}#link-hub`}
+                      className="inline-flex items-center gap-1 text-muted hover:text-foreground font-medium"
+                    >
+                      <Link2 size={13} /> Link Hub
+                    </Link>
+
+                    <Link
                       href={`/competitions/${comp.slug}`}
                       className="inline-flex items-center gap-1 text-muted hover:text-foreground font-medium"
                     >
-                      Lihat Halaman <ArrowRight size={13} />
+                      Detail <ArrowRight size={13} />
                     </Link>
                   </div>
                 </div>

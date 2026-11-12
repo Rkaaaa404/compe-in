@@ -4,6 +4,9 @@ import { requirePageUser } from '@/lib/supabase/auth';
 import { listMyWorkspaces } from '@/lib/services/workspaces';
 import { ServiceError } from '@/lib/services/errors';
 import { TeamWorkspaceClient } from '@/components/workspaces/TeamWorkspaceClient';
+import { WorkspaceHubList } from '@/components/link-hubs/WorkspaceHubList';
+import { listHubsForWorkspace } from '@/lib/services/link-hubs';
+import { getUserCompetitions } from '@/lib/services/user-competitions';
 
 export const metadata: Metadata = {
   title: 'Workspace Tim | Compe-In',
@@ -33,13 +36,30 @@ export default async function WorkspacePage({ params }: WorkspacePageProps) {
   const workspace = listing.workspaces.find((w) => w.id === id);
   if (!workspace) notFound();
 
+  const canEdit = workspace.role === 'owner' || workspace.role === 'editor';
+  const [hubs, followed] = await Promise.all([
+    listHubsForWorkspace(id),
+    canEdit ? getUserCompetitions(user.id) : Promise.resolve([]),
+  ]);
+  const hubCompetitionIds = new Set(hubs.map((h) => h.competition_id));
+  const candidateCompetitions = followed
+    .filter((f) => !hubCompetitionIds.has(f.competition.id))
+    .map((f) => ({ id: f.competition.id, name: f.competition.name }));
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
       <TeamWorkspaceClient
         workspace={workspace}
         members={listing.members}
         currentUserId={user.id}
-      />
+      >
+        <WorkspaceHubList
+          workspaceId={id}
+          hubs={hubs}
+          canEdit={canEdit}
+          candidateCompetitions={candidateCompetitions}
+        />
+      </TeamWorkspaceClient>
     </div>
   );
 }

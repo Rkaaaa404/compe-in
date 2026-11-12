@@ -22,6 +22,7 @@ import { getNearestDeadline } from '@/lib/utils/status';
 import { getPosterUrl } from '@/lib/utils/posters';
 import { formatTeamSize, formatPreLineText } from '@/lib/utils/competitions';
 import { CompetitionActions } from '@/components/competitions/CompetitionActions';
+import { CompetitionLinkHubsCard } from '@/components/link-hubs/CompetitionLinkHubsCard';
 import { JoinButton } from '@/components/competitions/JoinButton';
 import { InstagramIcon } from '@/components/ui/Icons';
 import {
@@ -307,7 +308,7 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
                 : 'Anda telah mengikuti kompetisi ini. Seluruh jadwal dan batas waktu telah tersimpan di kalender & timeline pribadi Anda.'
               : competition.stages.length === 0
                 ? 'Keikutsertaan dapat dicatat, tetapi belum ada jadwal untuk kalender atau deteksi bentrok.'
-                : 'Ikuti kompetisi ini untuk memasukkannya ke Gantt timeline pribadi dan mengaktifkan deteksi bentrok jadwal otomatis.'}
+                : 'Ikuti kompetisi ini untuk memasukkannya ke timeline pribadi, melacak status keikutsertaan, dan mendapatkan pengingat deadline via Telegram.'}
           </p>
           <JoinButton
             competition={competition}
@@ -673,7 +674,7 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
                   : 'Anda telah mengikuti kompetisi ini. Seluruh jadwal dan batas waktu telah tersimpan di kalender & timeline pribadi Anda.'
                 : competition.stages.length === 0
                   ? 'Keikutsertaan dapat dicatat, tetapi belum ada jadwal untuk kalender atau deteksi bentrok.'
-                  : 'Ikuti kompetisi ini untuk memasukkannya ke Gantt timeline pribadi dan mengaktifkan deteksi bentrok jadwal otomatis.'}
+                  : 'Ikuti kompetisi ini untuk memasukkannya ke timeline pribadi, melacak status keikutsertaan, dan mendapatkan pengingat deadline via Telegram.'}
             </p>
             <JoinButton
               competition={competition}
@@ -685,6 +686,8 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
               size="lg"
             />
           </div>
+
+          <CompetitionLinkHubsCard competitionId={competition.id} />
 
           {/* Quick Info Box */}
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-4">
