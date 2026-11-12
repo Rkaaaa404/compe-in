@@ -17,7 +17,11 @@ import {
   Loader2,
   Clock,
   Building,
+  Users,
+  UsersRound,
 } from 'lucide-react';
+import { AdminUsersTab } from './AdminUsersTab';
+import { AdminTeamsTab } from './AdminTeamsTab';
 import {
   CATEGORY_LABELS,
   STATUS_LABELS,
@@ -27,6 +31,14 @@ import {
 } from '@/types';
 import { formatDate } from '@/lib/utils/dates';
 import { isDataStale } from '@/lib/utils/status';
+
+const ADMIN_TABS = [
+  { id: 'competitions', label: 'Kompetisi', icon: Trophy },
+  { id: 'users', label: 'Pengguna', icon: Users },
+  { id: 'teams', label: 'Tim', icon: UsersRound },
+] as const;
+
+type AdminTab = (typeof ADMIN_TABS)[number]['id'];
 
 interface AdminClientProps {
   initialCompetitions: CompetitionWithStages[];
@@ -40,6 +52,7 @@ export function AdminClient({
   canCreateCompetition,
 }: AdminClientProps) {
   const router = useRouter();
+  const [tab, setTab] = useState<AdminTab>('competitions');
   const [competitions, setCompetitions] = useState<CompetitionWithStages[]>(initialCompetitions);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -165,6 +178,31 @@ export function AdminClient({
         )}
       </div>
 
+      {/* Tabs */}
+      <div role="tablist" aria-label="Bagian panel admin" className="flex gap-1 border-b border-border">
+        {ADMIN_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`inline-flex items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition-colors ${
+              tab === t.id
+                ? 'border-accent text-accent'
+                : 'border-transparent text-muted hover:text-foreground'
+            }`}
+          >
+            <t.icon size={14} />
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'users' && <AdminUsersTab currentUserEmail={currentUserEmail} />}
+      {tab === 'teams' && <AdminTeamsTab />}
+
+      {tab === 'competitions' && (<>
       {/* KPI Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Competitions */}
@@ -517,6 +555,7 @@ export function AdminClient({
           </div>
         </div>
       )}
+      </>)}
     </div>
   );
 }

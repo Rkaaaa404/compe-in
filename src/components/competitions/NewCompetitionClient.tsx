@@ -16,7 +16,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
-export function NewCompetitionClient() {
+export function NewCompetitionClient({ isAdmin = false }: { isAdmin?: boolean }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'smart' | 'manual'>('smart');
   const [extractedData, setExtractedData] = useState<CompetitionDraft | null>(null);
@@ -131,6 +131,7 @@ export function NewCompetitionClient() {
               onSubmit={handleSubmit}
               submitButtonText="Konfirmasi & Publikasikan Kompetisi"
               isAiExtracted={isAiExtracted}
+              isAdmin={isAdmin}
             />
           </div>
         ) : (
@@ -142,6 +143,7 @@ export function NewCompetitionClient() {
           key="manual-form"
           onSubmit={handleSubmit}
           submitButtonText="Publikasikan Kompetisi"
+          isAdmin={isAdmin}
         />
       </div>
     </div>

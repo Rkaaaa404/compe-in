@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useId } from 'react';
+import { useState, useEffect, useId, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
@@ -48,6 +48,8 @@ interface CompetitionFormProps {
   submitButtonText?: string;
   isAiExtracted?: boolean;
   canManageAudience?: boolean;
+  /** Admins can choose any team as the audience, not only their own. */
+  isAdmin?: boolean;
 }
 export function CompetitionForm({
   initialData,
@@ -55,6 +57,7 @@ export function CompetitionForm({
   submitButtonText = 'Simpan Kompetisi',
   isAiExtracted = false,
   canManageAudience = true,
+  isAdmin = false,
 }: CompetitionFormProps) {
   const formId = useId();
   const [formData, setFormData] = useState<CompetitionDraft>(() => {
@@ -117,20 +120,23 @@ export function CompetitionForm({
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   // User teams for audience selection
   const [teams, setTeams] = useState<Array<{ id: string; name: string; kind: string }>>([]);
-  const [teamsLoading, setTeamsLoading] = useState(false);
+  const [teamsLoading, setTeamsLoading] = useState(true);
   const [teamsError, setTeamsError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    setTeamsLoading(true);
-    fetch('/api/workspaces', { cache: 'no-store' })
+    // Admins may target any team (enforced again by resolve_competition_audience);
+    // other creators can only pick teams they belong to.
+    fetch(isAdmin ? '/api/admin/teams' : '/api/workspaces', { cache: 'no-store' })
       .then((res) => {
         if (!res.ok) throw new Error('Gagal memuat daftar tim');
         return res.json();
       })
       .then((data) => {
         if (!active) return;
-        if (data.success && Array.isArray(data.workspaces)) {
+        if (data.success && isAdmin && Array.isArray(data.teams)) {
+          setTeams(data.teams.map((t: { id: string; name: string }) => ({ id: t.id, name: t.name, kind: 'team' })));
+        } else if (data.success && Array.isArray(data.workspaces)) {
           setTeams(data.workspaces.filter((w: { kind?: string }) => w.kind === 'team'));
         } else {
           setTeamsError('Gagal memuat daftar tim');
@@ -145,7 +151,12 @@ export function CompetitionForm({
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdmin]);
+  const [teamFilter, setTeamFilter] = useState('');
+  const visibleTeams = useMemo(() => {
+    const q = teamFilter.trim().toLowerCase();
+    return q ? teams.filter((t) => t.name.toLowerCase().includes(q)) : teams;
+  }, [teams, teamFilter]);
 
   // AI Caption Refiner state
   const [isRefineOpen, setIsRefineOpen] = useState(false);
@@ -1035,18 +1046,37 @@ export function CompetitionForm({
 
                 {!teamsLoading && !teamsError && teams.length === 0 ? (
                   <div className="text-xs text-muted space-y-1">
-                    <p>Anda belum tergabung dalam tim manapun.</p>
+                    <p>{isAdmin ? 'Belum ada tim di Compe-In.' : 'Anda belum tergabung dalam tim manapun.'}</p>
                     <p>
                       Silakan buat tim terlebih dahulu di{' '}
-                      <Link href="/my" className="inline-flex min-h-11 items-center text-accent underline font-semibold focus-visible:outline-2 focus-visible:outline-accent">
-                        Kelola Tim (/my)
+                      <Link
+                        href={isAdmin ? '/admin' : '/workspaces'}
+                        className="inline-flex min-h-11 items-center text-accent underline font-semibold focus-visible:outline-2 focus-visible:outline-accent"
+                      >
+                        {isAdmin ? 'Panel Admin → Tim' : 'Kelola Tim'}
                       </Link>{' '}
                       sebelum membuat kompetisi khusus tim.
                     </p>
                   </div>
                 ) : (
-                  <div role="group" aria-labelledby={`${formId}-audience-label`} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {teams.map((team) => {
+                  <>
+                  {teams.length > 6 && (
+                    <input
+                      type="search"
+                      value={teamFilter}
+                      onChange={(e) => setTeamFilter(e.target.value)}
+                      placeholder="Cari tim..."
+                      aria-label="Cari tim audiens"
+                      className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40"
+                    />
+                  )}
+                  {isAdmin && (
+                    <p className="text-[11px] text-muted">
+                      Sebagai admin, Anda dapat memilih tim mana pun. Anggota tim bisa diatur di Panel Admin → Pengguna.
+                    </p>
+                  )}
+                  <div role="group" aria-labelledby={`${formId}-audience-label`} className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto">
+                    {visibleTeams.map((team) => {
                       const isSelected = (formData.competition.audience_workspace_ids || []).includes(team.id);
                       return (
                         <label
@@ -1070,6 +1100,7 @@ export function CompetitionForm({
                       );
                     })}
                   </div>
+                  </>
                 )}
 
                 {/* Unavailable existing audience IDs chips */}

@@ -30,6 +30,7 @@ export default async function EditCompetitionPage({ params }: PageProps) {
     <EditCompetitionClient
       competition={competition}
       canManageAudience={canManageAudience}
+      isAdmin={isAdmin}
     />
   );
 }

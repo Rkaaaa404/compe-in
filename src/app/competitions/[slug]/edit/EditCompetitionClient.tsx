@@ -14,11 +14,13 @@ import { toDateTimeInput } from '@/lib/utils/dates';
 interface EditCompetitionClientProps {
   competition: CompetitionWithStages;
   canManageAudience?: boolean;
+  isAdmin?: boolean;
 }
 
 export function EditCompetitionClient({
   competition,
   canManageAudience = false,
+  isAdmin = false,
 }: EditCompetitionClientProps) {
   const router = useRouter();
 
@@ -99,6 +101,7 @@ export function EditCompetitionClient({
         onSubmit={handleUpdate}
         submitButtonText="Simpan Perubahan"
         canManageAudience={canManageAudience}
+        isAdmin={isAdmin}
       />
     </div>
   );
