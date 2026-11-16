@@ -316,6 +316,7 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
             registeredStageId={userJoinData?.registered_stage_id}
             feePaidIdr={userJoinData?.fee_paid_idr}
             notes={userJoinData?.notes}
+            progressStatus={userJoinData?.progress_status}
             className="w-full justify-center min-h-[44px]"
             size="lg"
           />
@@ -682,6 +683,7 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
               registeredStageId={userJoinData?.registered_stage_id}
               feePaidIdr={userJoinData?.fee_paid_idr}
               notes={userJoinData?.notes}
+              progressStatus={userJoinData?.progress_status}
               className="w-full justify-center"
               size="lg"
             />

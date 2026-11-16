@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { requirePageUser, getCatalogAccess } from '@/lib/supabase/auth';
 import { getAllCompetitionsWithStages } from '@/lib/services/competitions';
 import { CalendarClient } from '@/components/calendar/CalendarClient';
+import { FOLLOW_STATUS_GROUPS } from '@/types';
 import CalendarLoading from './loading';
 
 export const metadata: Metadata = {
@@ -23,13 +24,16 @@ async function CalendarData() {
   let userJoinedIds: string[] = [];
   const { data: joined, error } = await supabase
     .from('user_competitions')
-    .select('competition_id')
+    .select('competition_id, progress_status')
     .eq('user_id', user.id);
 
   if (error) {
     console.warn('Could not fetch user joined competitions for calendar:', error);
   } else if (joined) {
-    userJoinedIds = joined.map((j) => j.competition_id);
+    const doneSet = new Set<string>(FOLLOW_STATUS_GROUPS.done);
+    userJoinedIds = joined
+      .filter((j) => !doneSet.has(j.progress_status))
+      .map((j) => j.competition_id);
   }
 
   return (

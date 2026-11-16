@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { requirePageUser } from '@/lib/supabase/auth';
 import { getUserCompetitions } from '@/lib/services/user-competitions';
-import { checkTimeConflicts } from '@/lib/services/conflicts';
+import { computeTimeConflicts } from '@/lib/services/conflicts';
 import { getTelegramBotUsername, getTelegramLinkStatus } from '@/lib/services/telegram';
 import { MyCompetitionsClient } from '@/components/my/MyCompetitionsClient';
 import { TelegramReminderCard } from '@/components/my/TelegramReminderCard';
@@ -17,12 +17,12 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 async function MyPageData({ userId }: { userId: string }) {
-  const [competitions, conflictsResult, telegramStatus] = await Promise.all([
+  const [competitions, telegramStatus] = await Promise.all([
     getUserCompetitions(userId),
-    checkTimeConflicts(userId),
     // Reminder settings are optional; never block the page on them.
     getTelegramLinkStatus().catch(() => null),
   ]);
+  const conflictsResult = computeTimeConflicts(competitions);
 
   return (
     <MyCompetitionsClient

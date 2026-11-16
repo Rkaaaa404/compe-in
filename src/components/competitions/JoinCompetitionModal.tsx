@@ -13,7 +13,13 @@ import {
   Trash2,
   AlertCircle,
 } from 'lucide-react';
-import type { CompetitionWithStages, TimeConflict } from '@/types';
+import {
+  FOLLOW_STATUSES,
+  FOLLOW_STATUS_LABELS,
+  type CompetitionWithStages,
+  type FollowStatus,
+  type TimeConflict,
+} from '@/types';
 import type { User } from '@supabase/supabase-js';
 import { formatIDR, formatDate } from '@/lib/utils/dates';
 import { createClient } from '@/lib/supabase/client';
@@ -23,6 +29,7 @@ export interface JoinedSyncData {
   registeredStageId: string | null;
   feePaidIdr: number | null;
   notes: string | null;
+  progressStatus: FollowStatus;
 }
 
 interface JoinCompetitionModalProps {
@@ -33,6 +40,7 @@ interface JoinCompetitionModalProps {
   currentRegisteredStageId?: string | null;
   currentFeePaid?: number | null;
   currentNotes?: string | null;
+  currentProgressStatus?: FollowStatus;
   onSuccess?: (syncData?: JoinedSyncData) => void;
 }
 
@@ -48,6 +56,7 @@ function JoinCompetitionDialog({
   currentRegisteredStageId = null,
   currentFeePaid = null,
   currentNotes = '',
+  currentProgressStatus,
   onSuccess,
 }: JoinCompetitionModalProps) {
   const router = useRouter();
@@ -58,6 +67,10 @@ function JoinCompetitionDialog({
   const [selectedStageId, setSelectedStageId] = useState<string>(
     currentRegisteredStageId || ''
   );
+  const [progressStatus, setProgressStatus] = useState<FollowStatus>(
+    currentProgressStatus ?? (currentRegisteredStageId ? 'registered' : 'interested')
+  );
+  const [statusTouched, setStatusTouched] = useState(false);
   const [feePaid, setFeePaid] = useState<string>(
     currentFeePaid !== null && currentFeePaid !== undefined ? String(currentFeePaid) : ''
   );
@@ -120,6 +133,9 @@ function JoinCompetitionDialog({
 
   const handleStageSelect = (stageId: string) => {
     setSelectedStageId(stageId);
+    if (!statusTouched && !isAlreadyJoined && progressStatus === 'interested') {
+      setProgressStatus('registered');
+    }
     const stage = competition.stages.find((s) => s.id === stageId);
     if (stage) {
       if (stage.is_free) {
@@ -145,6 +161,7 @@ function JoinCompetitionDialog({
           registeredStageId: selectedStageId || null,
           feePaidIdr: isNaN(Number(feeNumber)) ? null : feeNumber,
           notes: notes.trim() || null,
+          progressStatus,
         }),
       });
 
@@ -158,6 +175,7 @@ function JoinCompetitionDialog({
         registeredStageId: selectedStageId || null,
         feePaidIdr: isNaN(Number(feeNumber)) ? null : feeNumber,
         notes: notes.trim() || null,
+        progressStatus,
       });
       onClose();
       router.refresh();
@@ -195,6 +213,7 @@ function JoinCompetitionDialog({
         registeredStageId: null,
         feePaidIdr: null,
         notes: null,
+        progressStatus: 'interested',
       });
       onClose();
       router.refresh();
@@ -378,6 +397,28 @@ function JoinCompetitionDialog({
                   Tidak ada data gelombang registrasi terpisah.
                 </p>
               )}
+            </div>
+
+            {/* Follow Status */}
+            <div className="space-y-1">
+              <label htmlFor="join-progress-status" className="text-xs font-semibold text-foreground">
+                Status Keikutsertaan
+              </label>
+              <select
+                id="join-progress-status"
+                value={progressStatus}
+                onChange={(e) => {
+                  setProgressStatus(e.target.value as FollowStatus);
+                  setStatusTouched(true);
+                }}
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:border-accent focus:outline-none"
+              >
+                {FOLLOW_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {FOLLOW_STATUS_LABELS[st]}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Fee actually paid */}

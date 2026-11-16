@@ -30,6 +30,11 @@ import {
   CATEGORY_LABELS,
   STAGE_TYPE_LABELS,
   STAGE_TYPE_COLORS,
+  FOLLOW_STATUSES,
+  FOLLOW_STATUS_LABELS,
+  FOLLOW_STATUS_COLORS,
+  FOLLOW_STATUS_GROUPS,
+  type FollowStatus,
   type JoinedCompetition,
   type Stage,
   type TimeConflict,
@@ -44,9 +49,20 @@ import { JoinCompetitionModal } from '@/components/competitions/JoinCompetitionM
 interface GanttTimelineProps {
   competitions: JoinedCompetition[];
   conflicts: TimeConflict[];
+  statusOf?: (item: JoinedCompetition) => FollowStatus;
+  onStatusChange?: (competitionId: string, next: FollowStatus) => void;
+  savingStatusId?: string | null;
 }
 
-export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
+const DONE_STATUS_SET = new Set<FollowStatus>(FOLLOW_STATUS_GROUPS.done);
+
+export function GanttTimeline({
+  competitions,
+  conflicts,
+  statusOf,
+  onStatusChange,
+  savingStatusId,
+}: GanttTimelineProps) {
   const [selectedCompForEdit, setSelectedCompForEdit] = useState<JoinedCompetition | null>(null);
   const [viewMode, setViewMode] = useState<'gantt' | 'agenda'>('gantt');
   const [filterActiveOnly, setFilterActiveOnly] = useState<boolean>(false);
@@ -295,6 +311,10 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
                 {competitions.map((item) => {
                   const comp = item.competition;
                   const regStage = item.registered_stage;
+                  const currentStatus = statusOf
+                    ? statusOf(item)
+                    : item.user_competition.progress_status;
+                  const isDone = DONE_STATUS_SET.has(currentStatus);
                   const now = new Date();
 
                   // Filter stages if active-only filter is on
@@ -309,7 +329,12 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
                   const trackHeight = Math.max(laneCount * 36 + 16, 68);
 
                   return (
-                    <div key={comp.id} className="flex hover:bg-surface-hover/20 transition-colors group">
+                    <div
+                      key={comp.id}
+                      className={`flex hover:bg-surface-hover/20 transition-colors group ${
+                        isDone ? 'opacity-65' : ''
+                      }`}
+                    >
                       {/* Left Info Column */}
                       <div
                         style={{ minHeight: `${trackHeight}px` }}
@@ -339,6 +364,32 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
                               <DollarSign size={11} className="text-accent" />
                               Biaya: {formatIDR(item.user_competition.fee_paid_idr)}
                             </p>
+                          )}
+
+                          {onStatusChange ? (
+                            <label className="mt-1.5 block">
+                              <span className="sr-only">Status keikutsertaan</span>
+                              <select
+                                value={currentStatus}
+                                disabled={savingStatusId === comp.id}
+                                onChange={(e) =>
+                                  onStatusChange(comp.id, e.target.value as FollowStatus)
+                                }
+                                className={`w-full rounded-md border px-1.5 py-0.5 text-[10px] font-semibold focus:outline-none focus:ring-1 focus:ring-accent/40 disabled:opacity-60 ${FOLLOW_STATUS_COLORS[currentStatus]}`}
+                              >
+                                {FOLLOW_STATUSES.map((st) => (
+                                  <option key={st} value={st} className="bg-surface text-foreground">
+                                    {FOLLOW_STATUS_LABELS[st]}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          ) : (
+                            <span
+                              className={`mt-1.5 inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${FOLLOW_STATUS_COLORS[currentStatus]}`}
+                            >
+                              {FOLLOW_STATUS_LABELS[currentStatus]}
+                            </span>
                           )}
                         </div>
 
@@ -648,6 +699,11 @@ export function GanttTimeline({ competitions, conflicts }: GanttTimelineProps) {
           currentRegisteredStageId={selectedCompForEdit.user_competition.registered_stage_id}
           currentFeePaid={selectedCompForEdit.user_competition.fee_paid_idr}
           currentNotes={selectedCompForEdit.user_competition.notes}
+          currentProgressStatus={
+            statusOf
+              ? statusOf(selectedCompForEdit)
+              : selectedCompForEdit.user_competition.progress_status
+          }
         />
       )}
     </div>

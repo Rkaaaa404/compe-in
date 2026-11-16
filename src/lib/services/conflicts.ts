@@ -1,19 +1,25 @@
-import type { ConflictCheckResult, TimeConflict, Stage } from '@/types';
+import {
+  FOLLOW_STATUS_GROUPS,
+  type ConflictCheckResult,
+  type TimeConflict,
+  type Stage,
+  type JoinedCompetition,
+  type CompetitionWithStages,
+} from '@/types';
 import { getUserCompetitions } from './user-competitions';
 import { getCompetitionById } from './competitions';
 import { ServiceError } from './errors';
 
+const DONE_STATUS_SET = new Set<string>(FOLLOW_STATUS_GROUPS.done);
+
 // ---------------------------------------------------------------------------
-// checkTimeConflicts — used by Timeline UI and Chatbot
+// computeTimeConflicts — pure conflict computation (excludes finished comps)
 // ---------------------------------------------------------------------------
 
-export async function checkTimeConflicts(
-  userId: string,
-  newCompetitionId?: string
-): Promise<ConflictCheckResult> {
-  const joined = await getUserCompetitions(userId);
-
-  // Collect all competitions with their attendance-required stages
+export function computeTimeConflicts(
+  joined: JoinedCompetition[],
+  newCompetition?: CompetitionWithStages | null
+): ConflictCheckResult {
   interface CompStages {
     id: string;
     name: string;
@@ -21,30 +27,26 @@ export async function checkTimeConflicts(
     attendanceStages: Stage[];
   }
 
-  const comps: CompStages[] = joined.map((j) => ({
-    id: j.competition.id,
-    name: j.competition.name,
-    slug: j.competition.slug,
-    attendanceStages: j.stages.filter((s) => s.is_attendance_required),
-  }));
+  // Exclude finished/eliminated/withdrawn competitions so they never pollute
+  // active schedule conflict detection.
+  const comps: CompStages[] = joined
+    .filter((j) => !DONE_STATUS_SET.has(j.user_competition.progress_status))
+    .map((j) => ({
+      id: j.competition.id,
+      name: j.competition.name,
+      slug: j.competition.slug,
+      attendanceStages: j.stages.filter((s) => s.is_attendance_required),
+    }));
 
-  // If checking against a new competition, verify existence and add only if absent
-  if (newCompetitionId) {
-    const newComp = await getCompetitionById(newCompetitionId);
-    if (!newComp) {
-      throw new ServiceError(404, 'Kompetisi tidak ditemukan');
-    }
-
-    if (!comps.some((c) => c.id === newComp.id)) {
-      comps.push({
-        id: newComp.id,
-        name: newComp.name,
-        slug: newComp.slug,
-        attendanceStages: newComp.stages.filter(
-          (s) => s.is_attendance_required
-        ),
-      });
-    }
+  if (newCompetition && !comps.some((c) => c.id === newCompetition.id)) {
+    comps.push({
+      id: newCompetition.id,
+      name: newCompetition.name,
+      slug: newCompetition.slug,
+      attendanceStages: newCompetition.stages.filter(
+        (s) => s.is_attendance_required
+      ),
+    });
   }
 
   const conflicts: TimeConflict[] = [];
@@ -55,7 +57,6 @@ export async function checkTimeConflicts(
       const a = comps[i];
       const b = comps[j];
 
-      // Never compare a competition with itself
       if (a.id === b.id) continue;
 
       for (const sa of a.attendanceStages) {
@@ -105,4 +106,24 @@ export async function checkTimeConflicts(
     has_conflicts: conflicts.length > 0,
     conflicts,
   };
+}
+
+// ---------------------------------------------------------------------------
+// checkTimeConflicts — used by API routes and Chatbot
+// ---------------------------------------------------------------------------
+
+export async function checkTimeConflicts(
+  userId: string,
+  newCompetitionId?: string
+): Promise<ConflictCheckResult> {
+  const [joined, newComp] = await Promise.all([
+    getUserCompetitions(userId),
+    newCompetitionId ? getCompetitionById(newCompetitionId) : Promise.resolve(null),
+  ]);
+
+  if (newCompetitionId && !newComp) {
+    throw new ServiceError(404, 'Kompetisi tidak ditemukan');
+  }
+
+  return computeTimeConflicts(joined, newComp);
 }

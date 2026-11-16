@@ -30,11 +30,21 @@ import { JoinCompetitionModal } from '@/components/competitions/JoinCompetitionM
 type StatusFilter = 'all' | keyof typeof FOLLOW_STATUS_GROUPS;
 
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
-  { value: 'all', label: 'Semua' },
   { value: 'active', label: 'Aktif' },
   { value: 'waiting', label: 'Menunggu' },
   { value: 'done', label: 'Selesai' },
+  { value: 'all', label: 'Semua' },
 ];
+
+const NEXT_STEP_STATUS: Partial<Record<FollowStatus, FollowStatus>> = {
+  interested: 'registered',
+  registered: 'preparing_submission',
+  preparing_submission: 'submitted',
+  submitted: 'waiting_announcement',
+};
+
+const DONE_SET = new Set<FollowStatus>(FOLLOW_STATUS_GROUPS.done);
+const WAITING_SET = new Set<FollowStatus>(FOLLOW_STATUS_GROUPS.waiting);
 
 interface MyCompetitionsClientProps {
   initialCompetitions: JoinedCompetition[];
@@ -52,7 +62,16 @@ export function MyCompetitionsClient({
   const [activeTab, setActiveTab] = useState<'timeline' | 'list'>('timeline');
   const [selectedCompForEdit, setSelectedCompForEdit] =
     useState<JoinedCompetition | null>(null);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
+    const hasActive = initialCompetitions.some((item) =>
+      FOLLOW_STATUS_GROUPS.active.includes(item.user_competition.progress_status)
+    );
+    if (hasActive) return 'active';
+    const hasWaiting = initialCompetitions.some((item) =>
+      FOLLOW_STATUS_GROUPS.waiting.includes(item.user_competition.progress_status)
+    );
+    return hasWaiting ? 'waiting' : 'all';
+  });
   const [statusOverrides, setStatusOverrides] = useState<Record<string, FollowStatus>>({});
   const [savingStatusId, setSavingStatusId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -107,7 +126,7 @@ export function MyCompetitionsClient({
   );
   const totalConflicts = initialConflicts.length;
 
-  // Find nearest upcoming deadline across all stage types by actual end_date > now
+  // Find nearest upcoming deadline across active/waiting competitions
   const nearestDeadline = useMemo(() => {
     let best: {
       compName: string;
@@ -118,7 +137,17 @@ export function MyCompetitionsClient({
     const nowMs = new Date().getTime();
 
     for (const item of initialCompetitions) {
+      const currentStatus =
+        statusOverrides[item.competition.id] ?? item.user_competition.progress_status;
+      if (DONE_SET.has(currentStatus)) continue;
+
       for (const s of item.stages) {
+        if (
+          WAITING_SET.has(currentStatus) &&
+          (s.type === 'registration' || s.type === 'submission')
+        ) {
+          continue;
+        }
         const endMs = new Date(s.end_date).getTime();
         if (endMs > nowMs && endMs < nearestDeadlineMs) {
           nearestDeadlineMs = endMs;
@@ -131,7 +160,7 @@ export function MyCompetitionsClient({
       }
     }
     return best;
-  }, [initialCompetitions]);
+  }, [initialCompetitions, statusOverrides]);
 
   return (
     <div className="space-y-8">
@@ -355,6 +384,9 @@ export function MyCompetitionsClient({
         <GanttTimeline
           competitions={visibleCompetitions}
           conflicts={initialConflicts}
+          statusOf={statusOf}
+          onStatusChange={handleStatusChange}
+          savingStatusId={savingStatusId}
         />
       ) : (
         /* List / Card View */
@@ -397,21 +429,46 @@ export function MyCompetitionsClient({
                     )}
 
                     {/* Follow status */}
-                    <label className="flex items-center gap-2 pt-1 text-xs">
-                      <span className="sr-only">Status keikutsertaan</span>
-                      <select
-                        value={statusOf(item)}
-                        disabled={savingStatusId === comp.id}
-                        onChange={(e) => handleStatusChange(comp.id, e.target.value as FollowStatus)}
-                        className={`min-h-[32px] rounded-lg border px-2 font-semibold focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60 ${FOLLOW_STATUS_COLORS[statusOf(item)]}`}
-                      >
-                        {FOLLOW_STATUSES.map((st) => (
-                          <option key={st} value={st} className="bg-surface text-foreground">
-                            {FOLLOW_STATUS_LABELS[st]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <label className="flex items-center text-xs">
+                        <span className="sr-only">Status keikutsertaan</span>
+                        <select
+                          value={statusOf(item)}
+                          disabled={savingStatusId === comp.id}
+                          onChange={(e) => handleStatusChange(comp.id, e.target.value as FollowStatus)}
+                          className={`min-h-[32px] rounded-lg border px-2 font-semibold focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60 ${FOLLOW_STATUS_COLORS[statusOf(item)]}`}
+                        >
+                          {FOLLOW_STATUSES.map((st) => (
+                            <option key={st} value={st} className="bg-surface text-foreground">
+                              {FOLLOW_STATUS_LABELS[st]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      {NEXT_STEP_STATUS[statusOf(item)] && (
+                        <button
+                          type="button"
+                          disabled={savingStatusId === comp.id}
+                          onClick={() =>
+                            handleStatusChange(comp.id, NEXT_STEP_STATUS[statusOf(item)]!)
+                          }
+                          className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-border bg-surface-hover/50 px-2 text-[11px] font-medium text-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-60"
+                          title={`Lanjut ke ${FOLLOW_STATUS_LABELS[NEXT_STEP_STATUS[statusOf(item)]!]}`}
+                        >
+                          <span>→ {FOLLOW_STATUS_LABELS[NEXT_STEP_STATUS[statusOf(item)]!]}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {WAITING_SET.has(statusOf(item)) &&
+                      item.stages.some(
+                        (s) => s.type === 'announcement' && new Date(s.end_date).getTime() < Date.now()
+                      ) && (
+                        <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                          Jadwal pengumuman sudah lewat — perbarui hasil (Lolos / Juara / Belum Lolos).
+                        </p>
+                      )}
 
                     {/* Fee paid */}
                     <div className="pt-2 text-xs">
@@ -475,6 +532,7 @@ export function MyCompetitionsClient({
           }
           currentFeePaid={selectedCompForEdit.user_competition.fee_paid_idr}
           currentNotes={selectedCompForEdit.user_competition.notes}
+          currentProgressStatus={statusOf(selectedCompForEdit)}
           onSuccess={() => {
             setSelectedCompForEdit(null);
             router.refresh();

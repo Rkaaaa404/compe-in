@@ -1,136 +1,144 @@
 import { describe, it, expect } from 'vitest';
+import { computeTimeConflicts } from '@/lib/services/conflicts';
+import type { FollowStatus, JoinedCompetition, Stage } from '@/types';
 
-interface StageInterval {
-  id: string;
-  is_attendance_required: boolean;
-  start_date: string;
-  end_date: string;
+function makeStage(overrides: Partial<Stage> = {}): Stage {
+  return {
+    id: 's1',
+    competition_id: 'c1',
+    name: 'Final',
+    type: 'event',
+    is_attendance_required: true,
+    start_date: '2026-11-15T10:00:00.000Z',
+    end_date: '2026-11-15T11:00:00.000Z',
+    is_free: true,
+    price_idr: 0,
+    price_note: null,
+    sort_order: 0,
+    created_at: '2026-11-01T00:00:00.000Z',
+    ...overrides,
+  };
 }
 
-function computeIntervalConflicts(
-  aStages: StageInterval[],
-  bStages: StageInterval[]
-) {
-  const overlaps: { start: string; end: string }[] = [];
-
-  for (const sa of aStages.filter((s) => s.is_attendance_required)) {
-    for (const sb of bStages.filter((s) => s.is_attendance_required)) {
-      const aStart = new Date(sa.start_date).getTime();
-      const aEnd = new Date(sa.end_date).getTime();
-      const bStart = new Date(sb.start_date).getTime();
-      const bEnd = new Date(sb.end_date).getTime();
-
-      if (aEnd > aStart && bEnd > bStart) {
-        if (aStart < bEnd && bStart < aEnd) {
-          const overlapStart = Math.max(aStart, bStart);
-          const overlapEnd = Math.min(aEnd, bEnd);
-          if (overlapEnd > overlapStart) {
-            overlaps.push({
-              start: new Date(overlapStart).toISOString(),
-              end: new Date(overlapEnd).toISOString(),
-            });
-          }
-        }
-      }
-    }
-  }
-
-  return overlaps;
+function makeJoined(
+  id: string,
+  progressStatus: FollowStatus,
+  stages: Stage[]
+): JoinedCompetition {
+  return {
+    user_competition: {
+      id: `uc-${id}`,
+      user_id: 'u1',
+      competition_id: id,
+      registered_stage_id: null,
+      fee_paid_idr: null,
+      notes: null,
+      progress_status: progressStatus,
+      status_updated_at: null,
+      joined_at: '2026-11-01T00:00:00.000Z',
+    },
+    competition: {
+      id,
+      created_by: 'u1',
+      name: `Comp ${id}`,
+      slug: `comp-${id}`,
+      description: null,
+      category: 'hackathon',
+      level: 'national',
+      organizer: null,
+      website_url: null,
+      guidebook_url: null,
+      source_url: null,
+      instagram_url: null,
+      linkedin_url: null,
+      contact_url: null,
+      image_path: null,
+      prize_pool_idr: null,
+      prize_details: null,
+      team_size_min: null,
+      team_size_max: null,
+      visibility: 'public',
+      audience_workspace_ids: [],
+      status: 'ongoing',
+      created_at: '2026-11-01T00:00:00.000Z',
+      updated_at: '2026-11-01T00:00:00.000Z',
+      last_verified_at: null,
+    },
+    stages,
+    registered_stage: null,
+  };
 }
 
 describe('Time Conflict Detection Rules', () => {
-  it('detects genuine overlap between attendance stages', () => {
-    // A: 10:00 - 11:00 UTC
-    // B: 10:30 - 11:30 UTC
-    // Overlap: 10:30 - 11:00 UTC
-    const a = [
-      {
+  it('detects genuine overlap between attendance stages of active competitions', () => {
+    const a = makeJoined('a', 'registered', [
+      makeStage({
         id: 's1',
-        is_attendance_required: true,
+        competition_id: 'a',
         start_date: '2026-11-15T10:00:00.000Z',
         end_date: '2026-11-15T11:00:00.000Z',
-      },
-    ];
-    const b = [
-      {
+      }),
+    ]);
+    const b = makeJoined('b', 'preparing_submission', [
+      makeStage({
         id: 's2',
-        is_attendance_required: true,
+        competition_id: 'b',
         start_date: '2026-11-15T10:30:00.000Z',
         end_date: '2026-11-15T11:30:00.000Z',
-      },
-    ];
+      }),
+    ]);
 
-    const conflicts = computeIntervalConflicts(a, b);
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0].start).toBe('2026-11-15T10:30:00.000Z');
-    expect(conflicts[0].end).toBe('2026-11-15T11:00:00.000Z');
+    const result = computeTimeConflicts([a, b]);
+    expect(result.has_conflicts).toBe(true);
+    expect(result.conflicts).toHaveLength(1);
+    expect(result.conflicts[0].overlap_start).toBe('2026-11-15T10:30:00.000Z');
+    expect(result.conflicts[0].overlap_end).toBe('2026-11-15T11:00:00.000Z');
   });
 
-  it('does NOT count touching endpoints as conflict', () => {
-    // A: 10:00 - 11:00 UTC
-    // B: 11:00 - 12:00 UTC
-    const a = [
-      {
+  it('excludes done competitions (not_selected, won, withdrawn) from conflicts', () => {
+    const active = makeJoined('a', 'registered', [makeStage({ id: 's1', competition_id: 'a' })]);
+    const lost = makeJoined('b', 'not_selected', [makeStage({ id: 's2', competition_id: 'b' })]);
+    const won = makeJoined('c', 'won', [makeStage({ id: 's3', competition_id: 'c' })]);
+    const withdrawn = makeJoined('d', 'withdrawn', [makeStage({ id: 's4', competition_id: 'd' })]);
+
+    const result = computeTimeConflicts([active, lost, won, withdrawn]);
+    expect(result.has_conflicts).toBe(false);
+    expect(result.conflicts).toHaveLength(0);
+  });
+
+  it('does NOT count touching endpoints, zero-duration instants, or non-attendance stages as conflicts', () => {
+    const a = makeJoined('a', 'registered', [
+      makeStage({
         id: 's1',
-        is_attendance_required: true,
+        competition_id: 'a',
         start_date: '2026-11-15T10:00:00.000Z',
         end_date: '2026-11-15T11:00:00.000Z',
-      },
-    ];
-    const b = [
-      {
+      }),
+    ]);
+    const b = makeJoined('b', 'waiting_announcement', [
+      makeStage({
         id: 's2',
-        is_attendance_required: true,
+        competition_id: 'b',
         start_date: '2026-11-15T11:00:00.000Z',
-        end_date: '2026-11-15T12:00:00.000Z',
-      },
-    ];
-
-    const conflicts = computeIntervalConflicts(a, b);
-    expect(conflicts).toHaveLength(0);
-  });
-
-  it('ignores zero-duration instants (end_date === start_date)', () => {
-    const a = [
-      {
-        id: 's1',
-        is_attendance_required: true,
-        start_date: '2026-11-15T10:00:00.000Z',
-        end_date: '2026-11-15T12:00:00.000Z',
-      },
-    ];
-    const b = [
-      {
-        id: 's2',
-        is_attendance_required: true,
+        end_date: '2026-11-15T12:00:00.000Z', // touching endpoint
+      }),
+      makeStage({
+        id: 's3',
+        competition_id: 'b',
         start_date: '2026-11-15T10:30:00.000Z',
-        end_date: '2026-11-15T10:30:00.000Z', // instant inside A
-      },
-    ];
+        end_date: '2026-11-15T10:30:00.000Z', // zero-duration instant
+      }),
+      makeStage({
+        id: 's4',
+        competition_id: 'b',
+        is_attendance_required: false, // non-attendance
+        start_date: '2026-11-15T10:15:00.000Z',
+        end_date: '2026-11-15T10:45:00.000Z',
+      }),
+    ]);
 
-    const conflicts = computeIntervalConflicts(a, b);
-    expect(conflicts).toHaveLength(0);
-  });
-
-  it('ignores stages that do not require attendance', () => {
-    const a = [
-      {
-        id: 's1',
-        is_attendance_required: false, // registration
-        start_date: '2026-11-15T10:00:00.000Z',
-        end_date: '2026-11-15T11:00:00.000Z',
-      },
-    ];
-    const b = [
-      {
-        id: 's2',
-        is_attendance_required: true,
-        start_date: '2026-11-15T10:30:00.000Z',
-        end_date: '2026-11-15T11:30:00.000Z',
-      },
-    ];
-
-    const conflicts = computeIntervalConflicts(a, b);
-    expect(conflicts).toHaveLength(0);
+    const result = computeTimeConflicts([a, b]);
+    expect(result.has_conflicts).toBe(false);
+    expect(result.conflicts).toHaveLength(0);
   });
 });

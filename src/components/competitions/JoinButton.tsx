@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { BookmarkPlus, Check } from 'lucide-react';
-import type { CompetitionWithStages } from '@/types';
+import type { CompetitionWithStages, FollowStatus } from '@/types';
 import {
   JoinCompetitionModal,
   type JoinedSyncData,
@@ -14,6 +14,7 @@ interface JoinButtonProps {
   registeredStageId?: string | null;
   feePaidIdr?: number | null;
   notes?: string | null;
+  progressStatus?: FollowStatus;
   className?: string;
   size?: 'sm' | 'md' | 'lg';
 }
@@ -24,6 +25,7 @@ export function JoinButton({
   registeredStageId: initialStageId = null,
   feePaidIdr: initialFee = null,
   notes: initialNotes = null,
+  progressStatus: initialProgressStatus,
   className = '',
   size = 'md',
 }: JoinButtonProps) {
@@ -36,6 +38,7 @@ export function JoinButton({
     : initialStageId;
   const feePaidIdr = localSync ? localSync.feePaidIdr : initialFee;
   const notes = localSync ? localSync.notes : initialNotes;
+  const progressStatus = localSync ? localSync.progressStatus : initialProgressStatus;
 
   const sizeClasses = {
     sm: 'px-2.5 py-1 text-xs',
@@ -81,6 +84,7 @@ export function JoinButton({
         currentRegisteredStageId={registeredStageId}
         currentFeePaid={feePaidIdr}
         currentNotes={notes}
+        currentProgressStatus={progressStatus}
         onSuccess={handleSuccess}
       />
     </>
