@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod/v4';
 import {
   createTelegramDeepLink,
+  getTelegramLinkStatus,
   setTelegramReminders,
   unlinkTelegram,
 } from '@/lib/services/telegram';
@@ -13,6 +14,16 @@ const toggleSchema = z.object({ remindersEnabled: z.boolean() });
 function errorResponse(err: unknown) {
   const res = handleRouteError(err);
   return NextResponse.json(res.body, { status: res.status, headers: NO_STORE });
+}
+
+/** Return the caller's current Telegram link status. */
+export async function GET() {
+  try {
+    const status = await getTelegramLinkStatus();
+    return NextResponse.json({ success: true, status }, { headers: NO_STORE });
+  } catch (err: unknown) {
+    return errorResponse(err);
+  }
 }
 
 /** Issue a one-time deep link to connect the caller's Telegram chat. */
