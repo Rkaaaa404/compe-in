@@ -264,13 +264,13 @@ export function CalendarClient({
         </div>
 
         {/* View Switcher & Action buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
           {/* View Mode Toggle */}
-          <div className="flex items-center rounded-xl border border-border bg-surface p-1 text-xs font-medium">
+          <div className="flex w-full sm:w-auto items-center rounded-xl border border-border bg-surface p-1 text-xs font-medium">
             <button
               type="button"
               onClick={() => setSelectedViewMode('month')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
+              className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 transition-colors ${
                 viewMode === 'month'
                   ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
                   : 'text-muted hover:text-foreground'
@@ -282,7 +282,7 @@ export function CalendarClient({
             <button
               type="button"
               onClick={() => setSelectedViewMode('week')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
+              className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 transition-colors ${
                 viewMode === 'week'
                   ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
                   : 'text-muted hover:text-foreground'
@@ -294,7 +294,7 @@ export function CalendarClient({
             <button
               type="button"
               onClick={() => setSelectedViewMode('agenda')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
+              className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 transition-colors ${
                 viewMode === 'agenda'
                   ? 'bg-accent text-accent-foreground font-semibold shadow-xs'
                   : 'text-muted hover:text-foreground'
@@ -308,10 +308,10 @@ export function CalendarClient({
           {canCreateCompetition && (
             <Link
               href="/competitions/new"
-              className="flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover transition-colors shadow-xs"
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 min-h-[40px] sm:min-h-0 text-xs font-semibold text-primary-foreground hover:bg-primary-hover transition-colors shadow-xs"
             >
               <Plus size={15} />
-              <span className="hidden sm:inline">Tambah Kompetisi</span>
+              <span>Tambah Kompetisi</span>
             </Link>
           )}
         </div>

@@ -64,6 +64,20 @@ export default function Navbar() {
   const [canCreateCompetition, setCanCreateCompetition] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const supabase = useMemo(() => createClient(), []);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isMenuOpen]);
   useEffect(() => {
     if (!supabase) return;
 
@@ -169,7 +183,7 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop nav links */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden lg:flex items-center gap-1">
             {visibleLinks.map((link) => {
               const isActive =
                 pathname === link.href ||
@@ -195,63 +209,77 @@ export default function Navbar() {
             })}
           </div>
 
-          {/* Right side: user actions */}
-          <div className="flex items-center gap-3">
-            {user ? (
-              <div className="flex items-center gap-3">
-                {/* User avatar */}
-                <div className="hidden sm:flex items-center gap-2">
-                  {user.user_metadata?.avatar_url ? (
-                    <Image
-                      src={user.user_metadata.avatar_url}
-                      alt={user.user_metadata?.full_name ?? 'User'}
-                      width={32}
-                      height={32}
-                      className="h-8 w-8 rounded-full ring-2 ring-border object-cover"
-                      unoptimized
-                    />
-                  ) : (
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-accent-foreground text-sm font-bold">
-                      {(user.email?.[0] ?? 'U').toUpperCase()}
-                    </div>
-                  )}
-                  <span className="text-sm font-medium text-muted max-w-24 truncate">
-                    {user.user_metadata?.full_name?.split(' ')[0] ?? user.email?.split('@')[0]}
-                  </span>
+          {/* Right side: desktop user actions + mobile burger toggle */}
+          <div className="flex items-center gap-2">
+            <div className="hidden lg:flex items-center gap-3">
+              {user ? (
+                <div className="flex items-center gap-3">
+                  {/* User avatar */}
+                  <div className="flex items-center gap-2">
+                    {user.user_metadata?.avatar_url ? (
+                      <Image
+                        src={user.user_metadata.avatar_url}
+                        alt={user.user_metadata?.full_name ?? 'User'}
+                        width={32}
+                        height={32}
+                        className="h-8 w-8 rounded-full ring-2 ring-border object-cover"
+                        unoptimized
+                      />
+                    ) : (
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-accent-foreground text-sm font-bold">
+                        {(user.email?.[0] ?? 'U').toUpperCase()}
+                      </div>
+                    )}
+                    <span className="text-sm font-medium text-muted max-w-24 truncate">
+                      {user.user_metadata?.full_name?.split(' ')[0] ?? user.email?.split('@')[0]}
+                    </span>
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
+                    title="Logout"
+                  >
+                    <LogOut size={18} />
+                    <span>Keluar</span>
+                  </button>
                 </div>
-                <button
-                  onClick={handleLogout}
-                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
-                  title="Logout"
+              ) : (
+                <Link
+                  href={`/login?next=${encodeURIComponent(pathname || '/dashboard')}`}
+                  className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover transition-colors"
                 >
-                  <LogOut size={18} />
-                  <span className="hidden sm:inline">Keluar</span>
-                </button>
-              </div>
-            ) : (
-              <Link
-                href={`/login?next=${encodeURIComponent(pathname || '/dashboard')}`}
-                className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover transition-colors"
-              >
-                <LogIn size={18} />
-                Masuk
-              </Link>
-            )}
-            {/* Mobile menu toggle */}
+                  <LogIn size={18} />
+                  Masuk
+                </Link>
+              )}
+            </div>
+            {/* Mobile & tablet burger toggle */}
             <button
+              type="button"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="md:hidden rounded-lg p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
-              aria-label="Toggle menu"
+              className="lg:hidden rounded-lg p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
+              aria-label={isMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+              aria-expanded={isMenuOpen}
+              aria-controls="mobile-nav-menu"
             >
-              {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
+              {isMenuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Mobile menu */}
+      {/* Mobile & tablet burger drawer */}
       {isMenuOpen && (
-        <div className="md:hidden border-t border-border bg-surface shadow-lg">
+        <>
+          <div
+            className="lg:hidden fixed inset-x-0 top-16 bottom-0 z-40 bg-background/60 backdrop-blur-xs"
+            onClick={() => setIsMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            id="mobile-nav-menu"
+            className="lg:hidden relative z-50 border-t border-border bg-surface shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto"
+          >
           {user && (
             <div className="px-4 py-3 border-b border-border flex items-center gap-3 bg-surface-hover/50">
               {user.user_metadata?.avatar_url ? (
@@ -332,7 +360,8 @@ export default function Navbar() {
               </div>
             )}
           </div>
-        </div>
+          </div>
+        </>
       )}
     </nav>
   );

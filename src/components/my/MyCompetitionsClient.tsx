@@ -177,10 +177,10 @@ export function MyCompetitionsClient({
         </div>
 
         {/* Tab switcher */}
-        <div className="flex items-center rounded-xl border border-border bg-surface p-1 text-xs font-semibold">
+        <div className="flex w-full sm:w-auto items-center rounded-xl border border-border bg-surface p-1 text-xs font-semibold">
           <button
             onClick={() => setActiveTab('timeline')}
-            className={`flex items-center justify-center gap-1.5 rounded-lg px-3 sm:px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 transition-colors ${
+            className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg px-3 sm:px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 transition-colors ${
               activeTab === 'timeline'
                 ? 'bg-accent text-accent-foreground shadow-xs'
                 : 'text-muted hover:text-foreground'
@@ -191,7 +191,7 @@ export function MyCompetitionsClient({
           </button>
           <button
             onClick={() => setActiveTab('list')}
-            className={`flex items-center justify-center gap-1.5 rounded-lg px-3 sm:px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 transition-colors ${
+            className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg px-3 sm:px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 transition-colors ${
               activeTab === 'list'
                 ? 'bg-accent text-accent-foreground shadow-xs'
                 : 'text-muted hover:text-foreground'
@@ -318,7 +318,11 @@ export function MyCompetitionsClient({
       {sidePanel}
 
       {totalCompetitions > 0 && (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status keikutsertaan">
+        <div
+          className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-none touch-momentum"
+          role="group"
+          aria-label="Filter status keikutsertaan"
+        >
           {STATUS_FILTERS.map((f) => {
             const count =
               f.value === 'all'
@@ -332,7 +336,7 @@ export function MyCompetitionsClient({
                 type="button"
                 aria-pressed={statusFilter === f.value}
                 onClick={() => setStatusFilter(f.value)}
-                className={`min-h-[36px] rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                className={`shrink-0 min-h-[40px] sm:min-h-[36px] rounded-full border px-3.5 text-xs font-semibold transition-colors ${
                   statusFilter === f.value
                     ? 'border-accent bg-accent text-accent-foreground'
                     : 'border-border bg-surface text-muted hover:text-foreground'
@@ -342,7 +346,7 @@ export function MyCompetitionsClient({
               </button>
             );
           })}
-          {statusError && <span className="text-xs text-red-500">{statusError}</span>}
+          {statusError && <span className="shrink-0 text-xs text-red-500">{statusError}</span>}
         </div>
       )}
 

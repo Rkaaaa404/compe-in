@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import { APP_TIME_ZONE, formatDate, formatDateTime, formatIDR, daysUntil } from '@/lib/utils/dates';
@@ -64,7 +64,16 @@ export function GanttTimeline({
   savingStatusId,
 }: GanttTimelineProps) {
   const [selectedCompForEdit, setSelectedCompForEdit] = useState<JoinedCompetition | null>(null);
-  const [viewMode, setViewMode] = useState<'gantt' | 'agenda'>('gantt');
+  const [selectedViewMode, setSelectedViewMode] = useState<'gantt' | 'agenda' | null>(null);
+  const isMobile = useSyncExternalStore(
+    (onStoreChange) => {
+      window.addEventListener('resize', onStoreChange);
+      return () => window.removeEventListener('resize', onStoreChange);
+    },
+    () => window.innerWidth < 640,
+    () => false
+  );
+  const viewMode = selectedViewMode ?? (isMobile ? 'agenda' : 'gantt');
   const [filterActiveOnly, setFilterActiveOnly] = useState<boolean>(false);
   const [hoveredStage, setHoveredStage] = useState<{
     stage: Stage;
@@ -183,11 +192,11 @@ export function GanttTimeline({
       {/* Timeline Card */}
       <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden [--gantt-label-w:10rem] sm:[--gantt-label-w:18rem]">
         {/* Top header bar */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-border bg-surface-hover/40 px-6 py-4 gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-border bg-surface-hover/40 px-4 py-3.5 sm:px-6 sm:py-4 gap-3 sm:gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                <Calendar size={18} className="text-accent" />
+                <Calendar size={18} className="text-accent shrink-0" />
                 Linimasa & Agenda Tahapan
               </h3>
               {conflicts.length > 0 && (
@@ -204,11 +213,11 @@ export function GanttTimeline({
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
             {/* View Mode Toggle */}
-            <div className="flex items-center bg-background border border-border rounded-xl p-1 shadow-2xs">
+            <div className="flex w-full sm:w-auto items-center bg-background border border-border rounded-xl p-1 shadow-2xs">
               <button
                 type="button"
-                onClick={() => setViewMode('gantt')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                onClick={() => setSelectedViewMode('gantt')}
+                className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg font-semibold transition-all ${
                   viewMode === 'gantt'
                     ? 'bg-accent text-accent-foreground shadow-xs'
                     : 'text-muted hover:text-foreground'
@@ -219,8 +228,8 @@ export function GanttTimeline({
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('agenda')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                onClick={() => setSelectedViewMode('agenda')}
+                className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg font-semibold transition-all ${
                   viewMode === 'agenda'
                     ? 'bg-accent text-accent-foreground shadow-xs'
                     : 'text-muted hover:text-foreground'
