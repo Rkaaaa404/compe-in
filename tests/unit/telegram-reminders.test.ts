@@ -73,6 +73,12 @@ describe('buildReminderMessage', () => {
     expect(buildReminderMessage({ ...base, kind: 'registration' }, 'https://x.test')).toContain('Pendaftaran Ditutup');
   });
 
+  it('uses H-0 announcement copy for announcement reminders', () => {
+    const msg = buildReminderMessage({ ...base, kind: 'announcement' }, 'https://x.test');
+    expect(msg).toContain('Hari Ini Pengumuman (H-0)');
+    expect(msg).toContain('Jadwal:');
+  });
+
   it('escapes HTML metacharacters', () => {
     expect(escapeHtml('<a>&')).toBe('&lt;a&gt;&amp;');
   });

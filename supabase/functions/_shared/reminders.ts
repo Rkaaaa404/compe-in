@@ -7,7 +7,7 @@ export interface DueReminder {
   user_id: string;
   chat_id: number;
   stage_id: string;
-  kind: 'submission' | 'registration';
+  kind: 'submission' | 'registration' | 'announcement';
   stage_name: string;
   stage_end: string;
   competition_name: string;
@@ -52,17 +52,22 @@ export function buildReminderMessage(r: DueReminder, baseUrl: string): string {
   const headline =
     r.kind === 'submission'
       ? '⏰ <b>H-3 Deadline Submisi</b>'
-      : '📝 <b>H-3 Pendaftaran Ditutup</b>';
+      : r.kind === 'registration'
+        ? '📝 <b>H-3 Pendaftaran Ditutup</b>'
+        : '📢 <b>Hari Ini Pengumuman (H-0)</b>';
   const hint =
     r.kind === 'submission'
       ? 'Pastikan berkas submisi tim sudah siap. Setelah submit, ubah status di Compe-In menjadi "Sudah Submit" agar pengingat berhenti.'
-      : 'Anda masih berstatus "Tertarik". Daftar sebelum pendaftaran ditutup, lalu perbarui status di Compe-In.';
+      : r.kind === 'registration'
+        ? 'Anda masih berstatus "Tertarik". Daftar sebelum pendaftaran ditutup, lalu perbarui status di Compe-In.'
+        : 'Hari ini jadwal pengumuman kompetisi. Jangan lupa perbarui status keikutsertaan Anda di Compe-In (Lolos / Juara / Belum Lolos).';
+  const timeLabel = r.kind === 'announcement' ? 'Jadwal' : 'Batas';
   return [
     headline,
     '',
     `<b>${escapeHtml(r.competition_name)}</b>`,
     `Tahap: ${escapeHtml(r.stage_name)}`,
-    `Batas: ${escapeHtml(formatWib(r.stage_end))}`,
+    `${timeLabel}: ${escapeHtml(formatWib(r.stage_end))}`,
     '',
     escapeHtml(hint),
     '',

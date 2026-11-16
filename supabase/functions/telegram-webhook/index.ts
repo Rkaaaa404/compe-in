@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
         await sendTelegramMessage(
           chatId,
           name
-            ? `✅ Terhubung sebagai <b>${escapeHtml(String(name))}</b>.\nAnda akan menerima pengingat H-3 sebelum deadline submisi dan penutupan pendaftaran.`
+            ? `✅ Terhubung sebagai <b>${escapeHtml(String(name))}</b>.\nAnda akan menerima pengingat H-3 sebelum deadline submisi/pendaftaran serta H-0 pada hari pengumuman.`
             : '⚠️ Tautan tidak valid atau sudah kedaluwarsa. Buat tautan baru dari halaman Kompetisi Saya.'
         );
       }
