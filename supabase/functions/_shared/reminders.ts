@@ -12,6 +12,7 @@ export interface DueReminder {
   stage_end: string;
   competition_name: string;
   competition_slug: string;
+  days_remaining?: number;
 }
 
 /** Calendar date (YYYY-MM-DD) in WIB for the given instant. */
@@ -49,11 +50,13 @@ export function competitionUrl(baseUrl: string, slug: string): string {
 }
 
 export function buildReminderMessage(r: DueReminder, baseUrl: string): string {
+  const days = typeof r.days_remaining === 'number' ? r.days_remaining : 3;
+  const countdown = days <= 0 ? 'H-0 (Hari Ini!)' : `H-${days}`;
   const headline =
     r.kind === 'submission'
-      ? '⏰ <b>H-3 Deadline Submisi</b>'
+      ? `⏰ <b>${countdown} Deadline Submisi</b>`
       : r.kind === 'registration'
-        ? '📝 <b>H-3 Pendaftaran Ditutup</b>'
+        ? `📝 <b>${countdown} Pendaftaran Ditutup</b>`
         : '📢 <b>Hari Ini Pengumuman (H-0)</b>';
   const hint =
     r.kind === 'submission'

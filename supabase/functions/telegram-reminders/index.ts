@@ -27,13 +27,22 @@ Deno.serve(async (req) => {
   for (const reminder of due) {
     if (blockedChats.has(reminder.chat_id)) continue;
 
-    const result = await sendTelegramMessage(reminder.chat_id, buildReminderMessage(reminder, baseUrl));
+    const stageWib = wibDate(new Date(reminder.stage_end));
+    const daysRemaining = Math.max(
+      0,
+      Math.round((Date.parse(`${stageWib}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000)
+    );
+    const result = await sendTelegramMessage(
+      reminder.chat_id,
+      buildReminderMessage({ ...reminder, days_remaining: daysRemaining }, baseUrl)
+    );
     if (result.ok) {
-      // Log only after delivery so a failed send is retried on the next run that day.
-      const { error: logError } = await db.from('telegram_reminder_log').insert({
+      // Log per WIB day so reminders repeat daily (H-3..H-0) until status changes.
+      const { error: logError } = await db.from('telegram_daily_reminder_log').insert({
         user_id: reminder.user_id,
         stage_id: reminder.stage_id,
         kind: reminder.kind,
+        sent_on: today,
       });
       if (logError) console.error('reminder log insert failed', logError.message);
       sent++;

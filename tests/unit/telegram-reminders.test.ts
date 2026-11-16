@@ -70,7 +70,8 @@ describe('buildReminderMessage', () => {
   });
 
   it('uses registration copy for registration reminders', () => {
-    expect(buildReminderMessage({ ...base, kind: 'registration' }, 'https://x.test')).toContain('Pendaftaran Ditutup');
+    expect(buildReminderMessage({ ...base, kind: 'registration', days_remaining: 1 }, 'https://x.test')).toContain('H-1 Pendaftaran Ditutup');
+    expect(buildReminderMessage({ ...base, kind: 'registration', days_remaining: 0 }, 'https://x.test')).toContain('H-0 (Hari Ini!) Pendaftaran Ditutup');
   });
 
   it('uses H-0 announcement copy for announcement reminders', () => {

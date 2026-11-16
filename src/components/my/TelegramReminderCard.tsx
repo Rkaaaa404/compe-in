@@ -69,9 +69,9 @@ export function TelegramReminderCard({ status, botConfigured }: TelegramReminder
           <p className="mt-0.5 text-xs text-muted">
             {status.linked
               ? status.remindersEnabled
-                ? 'Aktif. Anda akan menerima pesan H-3 sebelum deadline submisi/pendaftaran dan H-0 di hari pengumuman.'
+                ? 'Aktif. Anda akan menerima pesan setiap hari mulai H-3 hingga hari-H deadline submisi/pendaftaran (sampai status diperbarui) dan H-0 di hari pengumuman.'
                 : 'Terhubung, tetapi pengingat sedang dimatikan.'
-              : 'Dapatkan pesan H-3 sebelum deadline submisi/pendaftaran (status Tertarik) dan H-0 di hari pengumuman.'}
+              : 'Dapatkan pesan harian mulai H-3 hingga hari-H deadline submisi/pendaftaran (sampai status diperbarui) dan H-0 di hari pengumuman.'}
           </p>
           {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
         </div>
