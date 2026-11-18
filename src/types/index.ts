@@ -41,9 +41,7 @@ export type UserRole = 'user' | 'admin';
 export const FOLLOW_STATUSES = [
   'interested',
   'registered',
-  'preparing_submission',
   'submitted',
-  'waiting_announcement',
   'advanced',
   'won',
   'not_selected',
@@ -210,29 +208,25 @@ export const STATUS_LABELS: Record<CompetitionStatus, string> = {
 
 export const FOLLOW_STATUS_LABELS: Record<FollowStatus, string> = {
   interested: 'Tertarik',
-  registered: 'Sudah Mendaftar',
-  preparing_submission: 'Menyiapkan Submisi',
+  registered: 'Terdaftar · Aktif',
   submitted: 'Sudah Submit',
-  waiting_announcement: 'Menunggu Pengumuman',
-  advanced: 'Lolos Babak Berikutnya',
+  advanced: 'Lolos Babak',
   won: 'Juara',
-  not_selected: 'Belum Lolos',
+  not_selected: 'Tidak Lolos',
   withdrawn: 'Mundur',
 };
 
 /** Groups used to filter /my: active work, waiting on organizers, finished. */
 export const FOLLOW_STATUS_GROUPS: Record<'active' | 'waiting' | 'done', FollowStatus[]> = {
-  active: ['interested', 'registered', 'preparing_submission', 'advanced'],
-  waiting: ['submitted', 'waiting_announcement'],
+  active: ['interested', 'registered', 'advanced'],
+  waiting: ['submitted'],
   done: ['won', 'not_selected', 'withdrawn'],
 };
 
 export const FOLLOW_STATUS_COLORS: Record<FollowStatus, string> = {
   interested: 'bg-slate-500/10 text-slate-600 border-slate-500/20 dark:text-slate-300',
   registered: 'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:text-blue-300',
-  preparing_submission: 'bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-300',
-  submitted: 'bg-teal-500/10 text-teal-700 border-teal-500/20 dark:text-teal-300',
-  waiting_announcement: 'bg-violet-500/10 text-violet-700 border-violet-500/20 dark:text-violet-300',
+  submitted: 'bg-violet-500/10 text-violet-700 border-violet-500/20 dark:text-violet-300',
   advanced: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-300',
   won: 'bg-yellow-500/15 text-yellow-700 border-yellow-500/30 dark:text-yellow-300',
   not_selected: 'bg-rose-500/10 text-rose-700 border-rose-500/20 dark:text-rose-300',

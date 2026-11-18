@@ -140,14 +140,14 @@ describe('Link hubs, follow status and Telegram reminders', () => {
       z.object({ progress_status: z.string(), status_updated_at: z.string().nullable() }).passthrough());
     expect(joined.progress_status).toBe('interested');
 
-    const updated = parsed(await editor.client.rpc('upsert_user_competition', { p_competition_id: competition.id, p_patch: { progress_status: 'waiting_announcement' } }),
+    const updated = parsed(await editor.client.rpc('upsert_user_competition', { p_competition_id: competition.id, p_patch: { progress_status: 'submitted' } }),
       z.object({ progress_status: z.string() }).passthrough());
-    expect(updated.progress_status).toBe('waiting_announcement');
+    expect(updated.progress_status).toBe('submitted');
 
     // Patching other fields keeps the status.
     const notes = parsed(await editor.client.rpc('upsert_user_competition', { p_competition_id: competition.id, p_patch: { notes: 'catatan' } }),
       z.object({ progress_status: z.string() }).passthrough());
-    expect(notes.progress_status).toBe('waiting_announcement');
+    expect(notes.progress_status).toBe('submitted');
 
     expect((await editor.client.rpc('upsert_user_competition', { p_competition_id: competition.id, p_patch: { progress_status: 'champion' } })).error?.message).toContain('Status keikutsertaan tidak valid');
   });
@@ -203,7 +203,7 @@ describe('Link hubs, follow status and Telegram reminders', () => {
     expect(await due()).toEqual([]);
 
     // Disabled reminders select nothing; unlink removes the row.
-    parsed(await editor.client.rpc('upsert_user_competition', { p_competition_id: competition.id, p_patch: { progress_status: 'preparing_submission' } }), idSchema);
+    parsed(await editor.client.rpc('upsert_user_competition', { p_competition_id: competition.id, p_patch: { progress_status: 'registered' } }), idSchema);
     expect((await editor.client.rpc('set_telegram_reminders', { p_enabled: false })).error).toBeNull();
     expect(await due()).toEqual([]);
     expect((await editor.client.rpc('unlink_telegram')).error).toBeNull();

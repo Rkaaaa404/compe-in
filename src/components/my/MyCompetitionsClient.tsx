@@ -38,9 +38,8 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
 
 const NEXT_STEP_STATUS: Partial<Record<FollowStatus, FollowStatus>> = {
   interested: 'registered',
-  registered: 'preparing_submission',
-  preparing_submission: 'submitted',
-  submitted: 'waiting_announcement',
+  registered: 'submitted',
+  advanced: 'submitted',
 };
 
 const DONE_SET = new Set<FollowStatus>(FOLLOW_STATUS_GROUPS.done);

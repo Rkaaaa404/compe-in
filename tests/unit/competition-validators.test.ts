@@ -258,7 +258,7 @@ describe('Competition & Stage Validators', () => {
 describe('joinCompetitionSchema progressStatus', () => {
   it('accepts known follow statuses and rejects others', () => {
     const id = '11111111-1111-4111-8111-111111111111';
-    expect(joinCompetitionSchema.safeParse({ competitionId: id, progressStatus: 'waiting_announcement' }).success).toBe(true);
+    expect(joinCompetitionSchema.safeParse({ competitionId: id, progressStatus: 'submitted' }).success).toBe(true);
     expect(joinCompetitionSchema.safeParse({ competitionId: id }).success).toBe(true);
     expect(joinCompetitionSchema.safeParse({ competitionId: id, progressStatus: 'done' }).success).toBe(false);
   });

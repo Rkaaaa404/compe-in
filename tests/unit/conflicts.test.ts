@@ -79,7 +79,7 @@ describe('Time Conflict Detection Rules', () => {
         end_date: '2026-11-15T11:00:00.000Z',
       }),
     ]);
-    const b = makeJoined('b', 'preparing_submission', [
+    const b = makeJoined('b', 'advanced', [
       makeStage({
         id: 's2',
         competition_id: 'b',
@@ -115,7 +115,7 @@ describe('Time Conflict Detection Rules', () => {
         end_date: '2026-11-15T11:00:00.000Z',
       }),
     ]);
-    const b = makeJoined('b', 'waiting_announcement', [
+    const b = makeJoined('b', 'submitted', [
       makeStage({
         id: 's2',
         competition_id: 'b',
