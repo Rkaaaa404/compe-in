@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
 /* ============================================================================
    Compe-In — Design System
    Pastel Watercolor palette with Light & Dark mode support.
@@ -38,30 +49,30 @@
    Light Mode — Soft Pearl & Watercolor Wash (default)
    -------------------------------------------------------------------------- */
 :root {
-  --background: #fbf9fd;
-  --foreground: #241f31;
+  --background: #faf8fc;
+  --foreground: #2a2438;
   --surface: #ffffff;
-  --surface-hover: #f3eef8;
+  --surface-hover: #f2edf7;
   --popover: #ffffff;
-  --popover-fg: #241f31;
-  --border-color: #e6def2;
-  --muted: #6c6480;
+  --popover-fg: #2a2438;
+  --border-color: #e5ddf0;
+  --muted: #6d6480;
 
-  --primary: #6d59a8;
-  --primary-hover: #5b4894;
+  --primary: #7c6ba8;
+  --primary-hover: #685796;
   --primary-fg: #ffffff;
-  --accent: #3aa79d;
-  --accent-hover: #2d8f86;
+  --accent: #5f9b93;
+  --accent-hover: #4e857d;
   --accent-fg: #ffffff;
 
-  --status-open: #10b981;
-  --status-closing: #f59e0b;
-  --status-ongoing: #6366f1;
-  --status-ended: #94a3b8;
+  --status-open: #4d9b7c;
+  --status-closing: #c98a3b;
+  --status-ongoing: #7c6ba8;
+  --status-ended: #948ca3;
 
-  --wc-wash-1: rgba(180, 165, 248, 0.22);
-  --wc-wash-2: rgba(110, 231, 216, 0.18);
-  --wc-wash-3: rgba(244, 151, 142, 0.14);
+  --wc-wash-1: rgba(182, 168, 230, 0.16);
+  --wc-wash-2: rgba(132, 189, 181, 0.14);
+  --wc-wash-3: rgba(232, 168, 160, 0.11);
 }
 
 /* --------------------------------------------------------------------------
@@ -69,58 +80,58 @@
    -------------------------------------------------------------------------- */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #12101b;
-    --foreground: #f2effa;
-    --surface: #1b1828;
-    --surface-hover: #252136;
-    --popover: #211d30;
-    --popover-fg: #f2effa;
-    --border-color: #332d4a;
-    --muted: #a89ec0;
+    --background: #14121d;
+    --foreground: #ece8f5;
+    --surface: #1d1a29;
+    --surface-hover: #272336;
+    --popover: #231f31;
+    --popover-fg: #ece8f5;
+    --border-color: #352f49;
+    --muted: #a39ab8;
 
-    --primary: #b4a5f8;
-    --primary-hover: #c9befa;
-    --primary-fg: #12101b;
-    --accent: #6ee7d8;
-    --accent-hover: #99f6ea;
-    --accent-fg: #12101b;
+    --primary: #b6a8e6;
+    --primary-hover: #c7bcf0;
+    --primary-fg: #14121d;
+    --accent: #84bdb5;
+    --accent-hover: #9bceca;
+    --accent-fg: #14121d;
 
-    --status-open: #6ee7b7;
-    --status-closing: #fcd34d;
-    --status-ongoing: #a5b4fc;
-    --status-ended: #64748b;
+    --status-open: #7ec2a6;
+    --status-closing: #e0b16a;
+    --status-ongoing: #b6a8e6;
+    --status-ended: #736b87;
 
-    --wc-wash-1: rgba(180, 165, 248, 0.12);
-    --wc-wash-2: rgba(110, 231, 216, 0.09);
-    --wc-wash-3: rgba(244, 151, 142, 0.08);
+    --wc-wash-1: rgba(182, 168, 230, 0.08);
+    --wc-wash-2: rgba(132, 189, 181, 0.06);
+    --wc-wash-3: rgba(232, 168, 160, 0.05);
   }
 }
 
 :root[data-theme="dark"] {
-  --background: #12101b;
-  --foreground: #f2effa;
-  --surface: #1b1828;
-  --surface-hover: #252136;
-  --popover: #211d30;
-  --popover-fg: #f2effa;
-  --border-color: #332d4a;
-  --muted: #a89ec0;
+  --background: #14121d;
+  --foreground: #ece8f5;
+  --surface: #1d1a29;
+  --surface-hover: #272336;
+  --popover: #231f31;
+  --popover-fg: #ece8f5;
+  --border-color: #352f49;
+  --muted: #a39ab8;
 
-  --primary: #b4a5f8;
-  --primary-hover: #c9befa;
-  --primary-fg: #12101b;
-  --accent: #6ee7d8;
-  --accent-hover: #99f6ea;
-  --accent-fg: #12101b;
+  --primary: #b6a8e6;
+  --primary-hover: #c7bcf0;
+  --primary-fg: #14121d;
+  --accent: #84bdb5;
+  --accent-hover: #9bceca;
+  --accent-fg: #14121d;
 
-  --status-open: #6ee7b7;
-  --status-closing: #fcd34d;
-  --status-ongoing: #a5b4fc;
-  --status-ended: #64748b;
+  --status-open: #7ec2a6;
+  --status-closing: #e0b16a;
+  --status-ongoing: #b6a8e6;
+  --status-ended: #736b87;
 
-  --wc-wash-1: rgba(180, 165, 248, 0.12);
-  --wc-wash-2: rgba(110, 231, 216, 0.09);
-  --wc-wash-3: rgba(244, 151, 142, 0.08);
+  --wc-wash-1: rgba(182, 168, 230, 0.08);
+  --wc-wash-2: rgba(132, 189, 181, 0.06);
+  --wc-wash-3: rgba(232, 168, 160, 0.05);
 }
 
 /* --------------------------------------------------------------------------

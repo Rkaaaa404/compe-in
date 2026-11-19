@@ -33,7 +33,7 @@ export function CalendarLegend() {
           {!isOpen && (
             <div className="hidden sm:flex items-center gap-3 text-[11px]">
               <span className="flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-blue-500" /> Registrasi
+                <span className="h-2 w-2 rounded-full bg-primary" /> Registrasi
               </span>
               <span className="flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-amber-500" /> Pengumpulan

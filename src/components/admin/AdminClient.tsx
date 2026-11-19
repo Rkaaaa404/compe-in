@@ -237,7 +237,7 @@ export function AdminClient({
         <div className="rounded-2xl border border-border bg-surface p-4.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted">Berjalan / Selesai</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/12 text-primary">
               <Clock size={16} />
             </span>
           </div>
@@ -428,7 +428,7 @@ export function AdminClient({
                               : comp.status === 'closing_soon'
                               ? 'bg-amber-500/15 text-amber-500 border border-amber-500/25'
                               : comp.status === 'ongoing'
-                              ? 'bg-blue-500/15 text-blue-500 border border-blue-500/25'
+                              ? 'bg-primary/15 text-primary border border-primary/25'
                               : comp.status === 'unscheduled'
                               ? 'bg-zinc-500/15 text-muted border border-border'
                               : 'bg-slate-500/15 text-slate-500 border border-slate-500/25'

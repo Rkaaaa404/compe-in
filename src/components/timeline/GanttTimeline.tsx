@@ -535,7 +535,7 @@ export function GanttTimeline({
                                     isStagePassed ? 'opacity-50' : ''
                                   } ${
                                     hasConflict
-                                      ? 'bg-amber-500/25 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/40 animate-pulse'
+                                      ? 'bg-amber-500/20 border-amber-500/70 text-amber-900 dark:text-amber-200 ring-1 ring-amber-500/30'
                                       : isMilestone
                                       ? 'bg-surface border-border text-foreground font-semibold hover:border-accent hover:shadow-sm'
                                       : stage.is_attendance_required

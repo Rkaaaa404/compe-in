@@ -191,7 +191,7 @@ export function StagesForm({
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                           stage.is_free === true
-                            ? 'bg-blue-500/15 text-blue-500 border-blue-500/25'
+                            ? 'bg-primary/15 text-primary border-primary/25'
                             : stage.is_free === false
                               ? 'bg-amber-500/15 text-amber-500 border-amber-500/25'
                               : 'bg-zinc-500/15 text-muted border-border'

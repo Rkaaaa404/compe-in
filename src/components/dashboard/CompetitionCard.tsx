@@ -77,19 +77,18 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
             {/* Status Pill */}
             <div className="shrink-0">
               <span
-                className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border inline-block whitespace-nowrap ${
-                  competition.status === 'upcoming'
+                className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border inline-block whitespace-nowrap ${competition.status === 'upcoming'
                     ? 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30'
                     : competition.status === 'open'
                       ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
                       : competition.status === 'closing_soon'
                         ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
                         : competition.status === 'ongoing'
-                          ? 'bg-blue-500/20 text-blue-400 border-blue-500/30'
+                          ? 'bg-primary/15 text-primary border-primary/30'
                           : competition.status === 'unscheduled'
                             ? 'bg-zinc-500/20 text-zinc-300 border-zinc-500/30'
                             : 'bg-slate-500/20 text-slate-400 border-slate-500/30'
-                }`}
+                  }`}
               >
                 ● {STATUS_LABELS[competition.status]}
               </span>
@@ -132,13 +131,12 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
           {/* Nearest Deadline Widget */}
           {competition.nearest_deadline && (
             <div
-              className={`rounded-xl p-2.5 border text-xs flex items-center justify-between gap-2 ${
-                daysRemaining !== null && daysRemaining <= 3
+              className={`rounded-xl p-2.5 border text-xs flex items-center justify-between gap-2 ${daysRemaining !== null && daysRemaining <= 3
                   ? 'bg-rose-500/10 border-rose-500/25 text-rose-500'
                   : daysRemaining !== null && daysRemaining <= 7
                     ? 'bg-amber-500/10 border-amber-500/25 text-amber-500'
                     : 'bg-background border-border text-foreground'
-              }`}
+                }`}
             >
               <div className="flex items-center gap-1.5 min-w-0 flex-1 truncate">
                 <Clock size={13} className="shrink-0" />

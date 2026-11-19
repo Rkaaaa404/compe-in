@@ -227,10 +227,10 @@ export const FOLLOW_STATUS_GROUPS: Record<'active' | 'waiting' | 'done', FollowS
 
 export const FOLLOW_STATUS_COLORS: Record<FollowStatus, string> = {
   interested: 'bg-slate-500/10 text-slate-600 border-slate-500/20 dark:text-slate-300',
-  registered: 'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:text-blue-300',
+  registered: 'bg-primary/10 text-primary border-primary/25',
   submitted: 'bg-violet-500/10 text-violet-700 border-violet-500/20 dark:text-violet-300',
   advanced: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-300',
-  won: 'bg-yellow-500/15 text-yellow-700 border-yellow-500/30 dark:text-yellow-300',
+  won: 'bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-300',
   not_selected: 'bg-rose-500/10 text-rose-700 border-rose-500/20 dark:text-rose-300',
   withdrawn: 'bg-zinc-500/10 text-zinc-600 border-zinc-500/20 dark:text-zinc-400',
 };
@@ -270,11 +270,11 @@ export const STAGE_TYPE_COLORS: Record<
   { bg: string; text: string; border: string; dot: string; pill: string }
 > = {
   registration: {
-    bg: 'bg-blue-500/10 dark:bg-blue-500/20',
-    text: 'text-blue-700 dark:text-blue-300',
-    border: 'border-blue-500/30',
-    dot: 'bg-blue-500',
-    pill: 'bg-blue-500 text-white',
+    bg: 'bg-primary/10 dark:bg-primary/15',
+    text: 'text-primary',
+    border: 'border-primary/30',
+    dot: 'bg-primary',
+    pill: 'bg-primary text-primary-foreground',
   },
   submission: {
     bg: 'bg-amber-500/10 dark:bg-amber-500/20',

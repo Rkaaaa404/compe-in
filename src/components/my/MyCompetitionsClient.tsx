@@ -320,7 +320,7 @@ export function MyCompetitionsClient({
             <span
               className={`flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl ${
                 totalConflicts > 0
-                  ? 'bg-amber-500/20 text-amber-500 animate-pulse'
+                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
                   : 'bg-surface-hover text-muted'
               }`}
             >
@@ -343,7 +343,7 @@ export function MyCompetitionsClient({
         <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted">Batas Terdekat</span>
-            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500">
+            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-primary/12 text-primary">
               <Clock size={15} />
             </span>
           </div>

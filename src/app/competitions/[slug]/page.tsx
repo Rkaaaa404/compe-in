@@ -207,7 +207,7 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
                     : competition.status === 'closing_soon'
                       ? 'bg-amber-500/15 text-amber-500 border border-amber-500/25'
                       : competition.status === 'ongoing'
-                        ? 'bg-blue-500/15 text-blue-500 border border-blue-500/25'
+                        ? 'bg-primary/15 text-primary border border-primary/25'
                         : competition.status === 'unscheduled'
                           ? 'bg-zinc-500/15 text-muted border border-border'
                           : 'bg-slate-500/15 text-slate-500 border border-slate-500/25'

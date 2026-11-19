@@ -20,7 +20,7 @@ export function UpcomingDeadlinesBar({ items }: UpcomingDeadlinesBarProps) {
     <div className="rounded-2xl border border-accent/25 bg-accent/[0.04] p-4 sm:p-5 space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-2">
-          <Flame size={16} className="text-amber-500 animate-pulse" />
+          <Flame size={16} className="text-amber-500" />
           <span>Batas Waktu Terdekat</span>
         </h3>
         <span className="text-[11px] text-muted hidden sm:inline">

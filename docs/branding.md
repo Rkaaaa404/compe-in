@@ -13,28 +13,28 @@ Compe-In memadukan produktivitas yang tenang dengan sentuhan **Pastel Watercolor
 ### Light Mode — *Soft Pearl & Watercolor Wash*
 | Token | Hex | Kegunaan |
 |---|---|---|
-| `--background` | `#fbf9fd` | Latar utama bernuansa pearl-lavender hangat |
+| `--background` | `#faf8fc` | Latar utama bernuansa pearl-lavender hangat |
 | `--surface` | `#ffffff` | Kartu, navbar, modal |
-| `--surface-hover` | `#f3eef8` | Hover state & area sekunder |
+| `--surface-hover` | `#f2edf7` | Hover state & area sekunder |
 | `--popover` | `#ffffff` | Tooltip & dropdown mengambang (100% solid) |
-| `--border-color` | `#e6def2` | Garis pemisah & border kartu |
-| `--foreground` | `#241f31` | Teks utama (plum-ink kontras tinggi) |
-| `--muted` | `#6c6480` | Teks sekunder & label |
-| `--primary` | `#6d59a8` | Aksen merek utama (Royal Iris Pastel) |
-| `--accent` | `#3aa79d` | Aksen interaktif & CTA (Seafoam Mint) |
+| `--border-color` | `#e5ddf0` | Garis pemisah & border kartu |
+| `--foreground` | `#2a2438` | Teks utama (plum-charcoal kontras tinggi) |
+| `--muted` | `#6d6480` | Teks sekunder & label |
+| `--primary` | `#7c6ba8` | Aksen merek utama (Dusty Lavender-Iris) |
+| `--accent` | `#5f9b93` | Aksen interaktif & CTA (Muted Sage-Eucalyptus) |
 
 ### Dark Mode — *Midnight Velvet & Aurora Wash*
 | Token | Hex | Kegunaan |
 |---|---|---|
-| `--background` | `#12101b` | Latar gelap plum-slate |
-| `--surface` | `#1b1828` | Kartu & panel terangkat |
-| `--surface-hover` | `#252136` | Hover state |
-| `--popover` | `#211d30` | Tooltip & dropdown mengambang (100% solid) |
-| `--border-color` | `#332d4a` | Garis pemisah gelap |
-| `--foreground` | `#f2effa` | Teks utama |
-| `--muted` | `#a89ec0` | Teks sekunder |
-| `--primary` | `#b4a5f8` | Aksen merek utama (Pastel Lavender) |
-| `--accent` | `#6ee7d8` | Aksen interaktif & CTA (Pastel Mint) |
+| `--background` | `#14121d` | Latar gelap plum-slate |
+| `--surface` | `#1d1a29` | Kartu & panel terangkat |
+| `--surface-hover` | `#272336` | Hover state |
+| `--popover` | `#231f31` | Tooltip & dropdown mengambang (100% solid) |
+| `--border-color` | `#352f49` | Garis pemisah gelap |
+| `--foreground` | `#ece8f5` | Teks utama |
+| `--muted` | `#a39ab8` | Teks sekunder |
+| `--primary` | `#b6a8e6` | Aksen merek utama (Soft Pastel Lavender) |
+| `--accent` | `#84bdb5` | Aksen interaktif & CTA (Dusty Sage-Mint) |
 
 ### Semantic Status Colors
 - **Open**: `#10b981` (Light) / `#6ee7b7` (Dark)
