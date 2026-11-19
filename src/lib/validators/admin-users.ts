@@ -11,6 +11,16 @@ export const adminSetUserRoleSchema = z.object({
   role: z.enum(['user', 'admin'], { message: 'Peran pengguna tidak valid' }),
 });
 
+export const adminSetUserBanSchema = z.object({
+  banned: z.boolean({ message: 'Status blokir tidak valid' }),
+  reason: z.string().trim().max(300, 'Alasan blokir maksimal 300 karakter').optional().nullable(),
+});
+
+export const adminUpdateUserSchema = z.union([
+  adminSetUserRoleSchema,
+  adminSetUserBanSchema,
+]);
+
 export const adminCreateTeamSchema = z.object({
   name: z
     .string()

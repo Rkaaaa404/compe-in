@@ -43,7 +43,9 @@ function LoginContent() {
 
   const errorMessage =
     loginError ||
-    (urlError === 'auth_unavailable'
+    (urlError === 'account_banned'
+      ? 'Akun Anda telah diblokir oleh administrator. Hubungi admin jika ini adalah kesalahan.'
+      : urlError === 'auth_unavailable'
       ? 'Layanan autentikasi belum dikonfigurasi atau tidak dapat diakses.'
       : urlError === 'auth_callback_failed'
       ? 'Gagal memproses masuk dari Google. Silakan coba lagi.'

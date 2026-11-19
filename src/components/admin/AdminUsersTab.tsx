@@ -1,7 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Search, ShieldCheck, ShieldOff, UserPlus, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  Ban,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Search,
+  ShieldCheck,
+  ShieldOff,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import type { AdminTeam, AdminUser, AdminUserTeam, GlobalRole, TeamMemberRole } from '@/types/admin';
 import { adminFetch, fetchAdminTeams, fetchAdminUsers, type UsersResponse } from './admin-api';
 
@@ -45,6 +57,9 @@ export function AdminUsersTab({ currentUserEmail }: { currentUserEmail?: string 
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [confirmRole, setConfirmRole] = useState<{ user: AdminUser; role: GlobalRole } | null>(null);
+  const [confirmBan, setConfirmBan] = useState<{ user: AdminUser; banned: boolean } | null>(null);
+  const [banReason, setBanReason] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState<AdminUser | null>(null);
   const [addTarget, setAddTarget] = useState<AdminUser | null>(null);
 
   const reload = () => setReloadToken((t) => t + 1);
@@ -67,6 +82,29 @@ export function AdminUsersTab({ currentUserEmail }: { currentUserEmail?: string 
     const { user, role } = confirmRole;
     setConfirmRole(null);
     void run(`role-${user.id}`, () => adminFetch(`/api/admin/users/${user.id}`, { method: 'PATCH', body: { role } }));
+  };
+
+  const toggleBanUser = () => {
+    if (!confirmBan) return;
+    const { user, banned } = confirmBan;
+    const reason = banned ? banReason.trim() || null : null;
+    setConfirmBan(null);
+    setBanReason('');
+    void run(`ban-${user.id}`, () =>
+      adminFetch(`/api/admin/users/${user.id}`, {
+        method: 'PATCH',
+        body: { banned, reason },
+      })
+    );
+  };
+
+  const deleteUserAccount = () => {
+    if (!confirmDelete) return;
+    const target = confirmDelete;
+    setConfirmDelete(null);
+    void run(`delete-${target.id}`, () =>
+      adminFetch(`/api/admin/users/${target.id}`, { method: 'DELETE' })
+    );
   };
 
   const setTeamRole = (user: AdminUser, team: AdminUserTeam, role: TeamMemberRole) =>
@@ -112,31 +150,47 @@ export function AdminUsersTab({ currentUserEmail }: { currentUserEmail?: string 
         </p>
       )}
 
-      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-x-auto">
+      <div className="celestial-card rounded-2xl overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-border bg-background/50 text-muted">
+          <thead className="border-b border-border bg-parchment/50 dark:bg-background/50 text-muted">
             <tr>
               <th className="px-4 py-3 font-semibold">Pengguna</th>
               <th className="px-4 py-3 font-semibold">Peran Global</th>
               <th className="px-4 py-3 font-semibold">Tim</th>
+              <th className="px-4 py-3 font-semibold text-right">Status &amp; Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {data?.users.length === 0 && (
               <tr>
-                <td colSpan={3} className="px-4 py-10 text-center text-muted">
+                <td colSpan={4} className="px-4 py-10 text-center text-muted">
                   Tidak ada pengguna yang cocok.
                 </td>
               </tr>
             )}
             {data?.users.map((u) => {
               const isSelf = !!currentUserEmail && u.email === currentUserEmail;
+              const isBanned = Boolean(u.banned_at);
               const roleBusy = busyKey === `role-${u.id}`;
+              const banBusy = busyKey === `ban-${u.id}`;
+              const deleteBusy = busyKey === `delete-${u.id}`;
               return (
-                <tr key={u.id} className="align-top">
+                <tr key={u.id} className={`align-top ${isBanned ? 'bg-rose-500/[0.04]' : ''}`}>
                   <td className="px-4 py-3">
-                    <p className="font-semibold text-foreground">{u.full_name || '—'}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-foreground">{u.full_name || '—'}</p>
+                      {isBanned && (
+                        <span className="rounded-full bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">
+                          Diblokir
+                        </span>
+                      )}
+                    </div>
                     <p className="text-muted">{u.email}</p>
+                    {isBanned && u.ban_reason && (
+                      <p className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">
+                        Alasan: {u.ban_reason}
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     <div className="flex items-center gap-2">
@@ -219,6 +273,45 @@ export function AdminUsersTab({ currentUserEmail }: { currentUserEmail?: string 
                       </button>
                     </div>
                   </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-right">
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      {isBanned ? (
+                        <button
+                          type="button"
+                          disabled={isSelf || banBusy || deleteBusy}
+                          onClick={() => setConfirmBan({ user: u, banned: false })}
+                          className="interactive-press inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-40"
+                        >
+                          {banBusy ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+                          Buka Blokir
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isSelf || banBusy || deleteBusy}
+                          title={isSelf ? 'Anda tidak dapat memblokir akun sendiri' : 'Blokir akun pengguna'}
+                          onClick={() => {
+                            setBanReason('');
+                            setConfirmBan({ user: u, banned: true });
+                          }}
+                          className="interactive-press inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-500/20 disabled:opacity-40"
+                        >
+                          {banBusy ? <Loader2 size={12} className="animate-spin" /> : <Ban size={12} />}
+                          Blokir
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isSelf || deleteBusy || banBusy}
+                        title={isSelf ? 'Anda tidak dapat menghapus akun sendiri' : 'Hapus akun permanen'}
+                        onClick={() => setConfirmDelete(u)}
+                        className="interactive-press inline-flex items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 disabled:opacity-40"
+                      >
+                        {deleteBusy ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                        Hapus
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               );
             })}
@@ -276,6 +369,87 @@ export function AdminUsersTab({ currentUserEmail }: { currentUserEmail?: string 
                 className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground hover:bg-accent-hover"
               >
                 Ya, Lanjutkan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmBan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" className="celestial-card-ornate animate-scale-in w-full max-w-sm rounded-2xl !bg-popover p-6 shadow-2xl space-y-4">
+            <h3 className="font-display text-lg font-bold text-foreground">
+              {confirmBan.banned ? 'Blokir Akun Pengguna?' : 'Buka Blokir Akun?'}
+            </h3>
+            <p className="text-xs text-muted leading-relaxed">
+              <strong className="text-foreground">{confirmBan.user.full_name || confirmBan.user.email}</strong>{' '}
+              {confirmBan.banned
+                ? 'akan langsung dikeluarkan dari semua sesi aktif dan tidak dapat masuk lagi dengan Google hingga blokir dibuka.'
+                : 'akan diizinkan masuk kembali ke Compe-In.'}
+            </p>
+            {confirmBan.banned && (
+              <div className="space-y-1.5">
+                <label htmlFor="admin-ban-reason" className="block text-[11px] font-semibold text-foreground">
+                  Alasan blokir (opsional)
+                </label>
+                <input
+                  id="admin-ban-reason"
+                  type="text"
+                  maxLength={300}
+                  value={banReason}
+                  onChange={(e) => setBanReason(e.target.value)}
+                  placeholder="Misal: Akun tidak dikenal / akses tidak diizinkan"
+                  className={inputClass}
+                />
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setConfirmBan(null)}
+                className="interactive-press rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted hover:bg-surface-hover hover:text-foreground"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={toggleBanUser}
+                className={`interactive-press rounded-xl px-4 py-2 text-xs font-semibold ${
+                  confirmBan.banned
+                    ? 'bg-amber-600 text-white hover:bg-amber-700'
+                    : 'bg-accent text-accent-foreground hover:bg-accent-hover'
+                }`}
+              >
+                {confirmBan.banned ? 'Ya, Blokir' : 'Buka Blokir'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" className="celestial-card-ornate animate-scale-in w-full max-w-sm rounded-2xl !bg-popover p-6 shadow-2xl space-y-4">
+            <h3 className="font-display text-lg font-bold text-rose-700 dark:text-rose-300">
+              Hapus Akun Permanen?
+            </h3>
+            <p className="text-xs text-muted leading-relaxed">
+              Akun <strong className="text-foreground">{confirmDelete.full_name || confirmDelete.email}</strong> beserta sesi login, daftar kompetisi pribadinya, dan keanggotaan tim akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                className="interactive-press rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted hover:bg-surface-hover hover:text-foreground"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={deleteUserAccount}
+                className="interactive-press rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                Hapus Permanen
               </button>
             </div>
           </div>

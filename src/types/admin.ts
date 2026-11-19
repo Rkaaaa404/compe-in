@@ -14,6 +14,8 @@ export interface AdminUser {
   avatar_url: string | null;
   role: GlobalRole;
   created_at: string;
+  banned_at: string | null;
+  ban_reason: string | null;
   teams: AdminUserTeam[];
 }
 

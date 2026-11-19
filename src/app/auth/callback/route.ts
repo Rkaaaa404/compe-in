@@ -14,16 +14,30 @@ export async function GET(request: Request) {
   const next = safeReturnPath(searchParams.get('next'));
 
   if (!code || providerError) {
+    const isBanned = /ban/i.test(providerError || '');
+    const errParam = isBanned ? 'account_banned' : 'auth_callback_failed';
     return NextResponse.redirect(
-      `${origin}/login?error=auth_callback_failed&next=${encodeURIComponent(next)}`
+      `${origin}/login?error=${errParam}&next=${encodeURIComponent(next)}`
     );
   }
 
   try {
     const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
+      if (data?.user) {
+        const { data: profile } = await supabase
+          .from('users')
+          .select('banned_at')
+          .eq('id', data.user.id)
+          .maybeSingle();
+
+        if (profile?.banned_at) {
+          await supabase.auth.signOut().catch(() => {});
+          return NextResponse.redirect(`${origin}/login?error=account_banned`);
+        }
+      }
       return NextResponse.redirect(`${origin}${next}`);
     }
   } catch {

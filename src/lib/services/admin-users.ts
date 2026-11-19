@@ -28,6 +28,25 @@ export function adminSetUserRole(userId: string, role: GlobalRole) {
   });
 }
 
+export function adminSetUserBan(userId: string, banned: boolean, reason?: string | null) {
+  return callRpc<{
+    success: boolean;
+    banned: boolean;
+    banned_at: string | null;
+    ban_reason: string | null;
+  }>('admin_set_user_ban', {
+    p_user_id: userId,
+    p_banned: banned,
+    p_reason: reason?.trim() || null,
+  });
+}
+
+export function adminDeleteUser(userId: string) {
+  return callRpc<{ success: boolean }>('admin_delete_user', {
+    p_user_id: userId,
+  });
+}
+
 export async function adminListTeams(search: string): Promise<AdminTeam[]> {
   const raw = await callRpc<AdminTeam[] | null>('admin_list_teams', { p_search: search || null });
   return raw ?? [];

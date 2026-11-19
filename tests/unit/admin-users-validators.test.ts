@@ -3,7 +3,9 @@ import {
   adminCreateTeamSchema,
   adminSearchSchema,
   adminSetTeamMemberSchema,
+  adminSetUserBanSchema,
   adminSetUserRoleSchema,
+  adminUpdateUserSchema,
 } from '@/lib/validators/admin-users';
 
 const uuid = '0b6f7c1e-3a2d-4c8b-9f1e-2d3c4b5a6f70';
@@ -27,5 +29,17 @@ describe('admin user management validators', () => {
     expect(adminCreateTeamSchema.safeParse({ name: '   ', ownerId: uuid }).success).toBe(false);
     expect(adminCreateTeamSchema.safeParse({ name: 'x'.repeat(121), ownerId: uuid }).success).toBe(false);
     expect(adminCreateTeamSchema.safeParse({ name: 'Tim', ownerId: 'nope' }).success).toBe(false);
+  });
+
+  it('validates ban/unban and union user update payloads', () => {
+    expect(adminSetUserBanSchema.parse({ banned: true, reason: '  Spam  ' })).toEqual({
+      banned: true,
+      reason: 'Spam',
+    });
+    expect(adminSetUserBanSchema.safeParse({ banned: false }).success).toBe(true);
+    expect(adminSetUserBanSchema.safeParse({ banned: true, reason: 'x'.repeat(301) }).success).toBe(false);
+    expect(adminUpdateUserSchema.safeParse({ role: 'admin' }).success).toBe(true);
+    expect(adminUpdateUserSchema.safeParse({ banned: true }).success).toBe(true);
+    expect(adminUpdateUserSchema.safeParse({}).success).toBe(false);
   });
 });

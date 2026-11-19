@@ -43,6 +43,25 @@ export async function requireUser(): Promise<VerifiedUserSession> {
       );
     }
 
+    // Enforce admin ban immediately on every server request
+    if (typeof supabase.from === 'function') {
+      const { data: profile } = await supabase
+        .from('users')
+        .select('banned_at')
+        .eq('id', data.user.id)
+        .maybeSingle();
+
+      if (profile?.banned_at) {
+        if (typeof supabase.auth.signOut === 'function') {
+          await supabase.auth.signOut().catch(() => {});
+        }
+        throw new ServiceError(
+          403,
+          'Akun Anda telah diblokir oleh administrator.'
+        );
+      }
+    }
+
     return { user: data.user, supabase };
   } catch (err: unknown) {
     if (err instanceof ServiceError) throw err;
@@ -52,7 +71,8 @@ export async function requireUser(): Promise<VerifiedUserSession> {
 
 /**
  * Server-page specific auth gate.
- * Calls requireUser(), redirects 401 to /login?next=..., and rethrows other failures.
+ * Calls requireUser(), redirects 401 to /login?next=..., redirects banned 403 to /login?error=account_banned,
+ * and rethrows other failures.
  */
 export async function requirePageUser(returnPath: string): Promise<VerifiedUserSession> {
   try {
@@ -60,6 +80,9 @@ export async function requirePageUser(returnPath: string): Promise<VerifiedUserS
   } catch (err: unknown) {
     if (err instanceof ServiceError && err.status === 401) {
       redirect(`/login?next=${encodeURIComponent(safeReturnPath(returnPath))}`);
+    }
+    if (err instanceof ServiceError && err.status === 403 && err.message.includes('diblokir')) {
+      redirect('/login?error=account_banned');
     }
     throw err;
   }
