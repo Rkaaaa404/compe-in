@@ -266,25 +266,26 @@ function JoinCompetitionDialog({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-surface p-6 shadow-2xl transition-all space-y-5"
+        className="celestial-card-ornate relative w-full max-h-[90vh] overflow-y-auto rounded-2xl !bg-popover p-6 shadow-2xl transition-all space-y-5"
       >
         {/* Header */}
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent mb-1.5">
-              <BookmarkPlus size={13} />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-parchment dark:bg-primary/15 border border-gold-soft/50 px-2.5 py-0.5 text-[11px] font-semibold text-primary mb-1.5">
+              <BookmarkPlus size={12} className="text-gold" />
               {isAlreadyJoined ? 'Kelola Pendaftaran' : 'Ikuti Kompetisi'}
             </span>
-            <h3 id="join-modal-title" className="text-xl font-bold text-foreground">
+            <h3 id="join-modal-title" className="font-display text-2xl font-semibold text-foreground leading-snug">
               {competition.name}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
+            aria-label="Tutup modal"
+            className="genshin-close-btn shrink-0"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 

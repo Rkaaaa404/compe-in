@@ -48,12 +48,14 @@ export function ThemeToggle({ showLabel = false }: { showLabel?: boolean }) {
       onClick={toggle}
       aria-label={theme === 'dark' ? 'Aktifkan Light Mode' : 'Aktifkan Dark Mode'}
       title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-      className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface/80 px-2.5 py-2 text-xs font-medium text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
+      className={`inline-flex items-center justify-center gap-2 rounded-full border border-gold-soft/60 bg-parchment/80 dark:bg-surface/90 ${
+        showLabel ? 'px-3.5 py-2' : 'h-9 w-9'
+      } text-xs font-medium text-foreground hover:border-gold hover:shadow-[var(--glow-gold)] transition-all`}
     >
       {theme === 'dark' ? (
-        <Sun size={16} className="text-amber-300 shrink-0" />
+        <Sun size={15} className="text-gold shrink-0" />
       ) : (
-        <Moon size={16} className="text-primary shrink-0" />
+        <Moon size={15} className="text-primary shrink-0" />
       )}
       {showLabel && (
         <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>

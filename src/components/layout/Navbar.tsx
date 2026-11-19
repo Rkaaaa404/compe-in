@@ -168,7 +168,7 @@ export default function Navbar() {
   });
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-border bg-surface/80 backdrop-blur-xl">
+    <nav className="sticky top-0 z-50 border-b border-gold-soft/40 bg-surface/80 backdrop-blur-xl shadow-[0_4px_24px_-12px_rgba(91,85,148,0.16)]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between">
           {/* Logo */}
@@ -180,7 +180,7 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop nav links */}
-          <div className="hidden lg:flex items-center gap-1">
+          <div className="hidden lg:flex items-center gap-1 h-full">
             {visibleLinks.map((link) => {
               const isActive =
                 pathname === link.href ||
@@ -190,15 +190,18 @@ export default function Navbar() {
                   key={link.href}
                   href={link.href}
                   className={`
-                    flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium
-                    transition-colors duration-150
+                    relative flex items-center gap-2 rounded-t-xl px-3.5 h-full text-sm font-medium
+                    transition-all duration-200
                     ${
                       isActive
-                        ? 'bg-accent/10 text-accent'
-                        : 'text-muted hover:bg-surface-hover hover:text-foreground'
+                        ? 'celestial-tab-active font-semibold text-foreground'
+                        : 'text-muted hover:bg-surface-hover/70 hover:text-foreground'
                     }
                   `}
                 >
+                  {isActive && (
+                    <span className="text-[10px] text-gold" aria-hidden="true">✦</span>
+                  )}
                   {link.icon}
                   {link.label}
                 </Link>
@@ -220,11 +223,11 @@ export default function Navbar() {
                         alt={user.user_metadata?.full_name ?? 'User'}
                         width={32}
                         height={32}
-                        className="h-8 w-8 rounded-full ring-2 ring-border object-cover"
+                        className="h-8 w-8 rounded-full ring-2 ring-gold-soft/70 object-cover"
                         unoptimized
                       />
                     ) : (
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-accent-foreground text-sm font-bold">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-cta text-cta-foreground ring-2 ring-gold-soft/60 text-sm font-bold">
                         {(user.email?.[0] ?? 'U').toUpperCase()}
                       </div>
                     )}
@@ -234,19 +237,19 @@ export default function Navbar() {
                   </div>
                   <button
                     onClick={handleLogout}
-                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
+                    className="flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
                     title="Logout"
                   >
-                    <LogOut size={18} />
+                    <LogOut size={16} />
                     <span>Keluar</span>
                   </button>
                 </div>
               ) : (
                 <Link
                   href={`/login?next=${encodeURIComponent(pathname || '/dashboard')}`}
-                  className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover transition-colors"
+                  className="genshin-pill-btn px-4 py-2 text-sm font-semibold"
                 >
-                  <LogIn size={18} />
+                  <LogIn size={16} />
                   Masuk
                 </Link>
               )}
@@ -255,12 +258,12 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="lg:hidden rounded-lg p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center text-muted hover:bg-surface-hover hover:text-foreground transition-colors"
+              className="lg:hidden rounded-full border border-gold-soft/50 bg-parchment/70 dark:bg-surface p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center text-foreground hover:border-gold transition-colors"
               aria-label={isMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
               aria-expanded={isMenuOpen}
               aria-controls="mobile-nav-menu"
             >
-              {isMenuOpen ? <X size={22} /> : <Menu size={22} />}
+              {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
@@ -276,21 +279,21 @@ export default function Navbar() {
           />
           <div
             id="mobile-nav-menu"
-            className="lg:hidden relative z-50 border-t border-border bg-surface shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto"
+            className="lg:hidden relative z-50 border-t border-gold-soft/40 bg-popover shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto"
           >
           {user && (
-            <div className="px-4 py-3 border-b border-border flex items-center gap-3 bg-surface-hover/50">
+            <div className="px-4 py-3 border-b border-border flex items-center gap-3 bg-parchment/60 dark:bg-surface-hover/50">
               {user.user_metadata?.avatar_url ? (
                 <Image
                   src={user.user_metadata.avatar_url}
                   alt={user.user_metadata?.full_name ?? 'User'}
                   width={36}
                   height={36}
-                  className="h-9 w-9 rounded-full ring-2 ring-border object-cover shrink-0"
+                  className="h-9 w-9 rounded-full ring-2 ring-gold-soft/70 object-cover shrink-0"
                   unoptimized
                 />
               ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-accent-foreground text-sm font-bold shrink-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-cta text-cta-foreground ring-2 ring-gold-soft/60 text-sm font-bold shrink-0">
                   {(user.email?.[0] ?? 'U').toUpperCase()}
                 </div>
               )}
@@ -300,7 +303,7 @@ export default function Navbar() {
                 </div>
                 <div className="text-xs text-muted truncate">{user.email}</div>
               </div>
-              <span className="shrink-0 text-xs font-medium px-2 py-0.5 rounded-full bg-accent/10 text-accent border border-accent/20">
+              <span className="shrink-0 text-xs font-medium px-2.5 py-0.5 rounded-full bg-parchment dark:bg-primary/15 text-primary border border-gold-soft/50">
                 {role === 'admin' ? 'Admin' : 'Peserta'}
               </span>
             </div>
@@ -321,11 +324,12 @@ export default function Navbar() {
                     transition-colors
                     ${
                       isActive
-                        ? 'bg-accent/10 text-accent font-semibold'
+                        ? 'bg-parchment dark:bg-surface-hover text-foreground font-semibold border border-gold-soft/50'
                         : 'text-muted hover:bg-surface-hover hover:text-foreground'
                     }
                   `}
                 >
+                  {isActive && <span className="text-xs text-gold" aria-hidden="true">✦</span>}
                   {link.icon}
                   {link.label}
                 </Link>
@@ -343,7 +347,7 @@ export default function Navbar() {
                     setIsMenuOpen(false);
                     void handleLogout();
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium min-h-[44px] text-rose-500 hover:bg-rose-500/10 transition-colors"
+                  className="w-full flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium min-h-[44px] text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 transition-colors"
                 >
                   <LogOut size={18} />
                   Keluar
@@ -352,7 +356,7 @@ export default function Navbar() {
                 <Link
                   href={`/login?next=${encodeURIComponent(pathname || '/dashboard')}`}
                   onClick={() => setIsMenuOpen(false)}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl px-3.5 py-3 text-sm font-semibold min-h-[44px] bg-accent text-accent-foreground hover:bg-accent-hover transition-colors"
+                  className="genshin-pill-btn w-full px-4 py-3 text-sm font-semibold min-h-[44px]"
                 >
                   <LogIn size={18} />
                   Masuk

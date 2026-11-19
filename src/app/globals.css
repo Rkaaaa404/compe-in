@@ -4,6 +4,7 @@
   &:where([data-theme="dark"], [data-theme="dark"] *) {
     @slot;
   }
+
   @media (prefers-color-scheme: dark) {
     &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
       @slot;
@@ -12,8 +13,9 @@
 }
 
 /* ============================================================================
-   Compe-In — Design System
-   Pastel Watercolor palette with Light & Dark mode support.
+   Compe-In — Pastel Celestial (Genshin-Inspired) Design System
+   Light Mode: Daylight Parchment & Pastel Watercolor
+   Dark Mode: Celestial Twilight Indigo-Plum & Warm Ivory Contrast
    ============================================================================ */
 
 @theme inline {
@@ -21,18 +23,23 @@
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
+  --color-parchment: var(--parchment);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-fg);
   --color-border: var(--border-color);
   --color-muted: var(--muted);
 
-  /* Brand */
+  /* Brand & Celestial Ornaments */
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-fg);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-foreground: var(--accent-fg);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-cta: var(--cta-bg);
+  --color-cta-foreground: var(--cta-fg);
 
   /* Status */
   --color-status-open: var(--status-open);
@@ -41,112 +48,146 @@
   --color-status-ended: var(--status-ended);
 
   /* Fonts */
-  --font-sans: var(--font-geist-sans), "Inter", system-ui, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-jakarta), "Inter", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 /* --------------------------------------------------------------------------
-   Light Mode — Soft Pearl & Watercolor Wash (default)
+   Light Mode — Daylight Parchment & Pastel Watercolor (default)
    -------------------------------------------------------------------------- */
 :root {
-  --background: #faf7fc;
-  --foreground: #231d30;
-  --surface: #ffffff;
-  --surface-hover: #f1eaf8;
-  --popover: #ffffff;
-  --popover-fg: #231d30;
-  --border-color: #dcd0ec;
-  --muted: #514963;
+  --background: #faf6ee;
+  --foreground: #2e3346;
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-hover: #f3ece0;
+  --parchment: #f4ede0;
+  --popover: #fffdf9;
+  --popover-fg: #2e3346;
+  --border-color: rgba(184, 148, 79, 0.28);
+  --muted: #585d73;
 
-  --primary: #5b478e;
-  --primary-hover: #4a3878;
+  --primary: #5b5594;
+  --primary-hover: #4a447d;
   --primary-fg: #ffffff;
-  --accent: #2b756c;
-  --accent-hover: #216058;
+  --accent: #2c7a62;
+  --accent-hover: #22634f;
   --accent-fg: #ffffff;
 
-  --status-open: #15803d;
-  --status-closing: #b45309;
-  --status-ongoing: #5b478e;
-  --status-ended: #64748b;
+  --gold: #9a7635;
+  --gold-soft: #d6c08a;
+  --cta-bg: #3e455b;
+  --cta-fg: #f7f4ec;
 
-  --wc-wash-1: rgba(196, 181, 245, 0.42);
-  --wc-wash-2: rgba(145, 222, 211, 0.36);
-  --wc-wash-3: rgba(247, 194, 186, 0.30);
-  --wc-wash-4: rgba(248, 226, 178, 0.26);
+  --status-open: #246b55;
+  --status-closing: #8c5c19;
+  --status-ongoing: #5b5594;
+  --status-ended: #646a80;
+
+  --wc-wash-1: rgba(199, 184, 240, 0.36);
+  --wc-wash-2: rgba(244, 194, 215, 0.32);
+  --wc-wash-3: rgba(168, 222, 192, 0.30);
+  --wc-wash-4: rgba(186, 216, 245, 0.32);
+
+  --shadow-celestial: 0 8px 28px -8px rgba(91, 85, 148, 0.12), 0 2px 8px -2px rgba(184, 148, 79, 0.10);
+  --shadow-popover: 0 14px 36px -8px rgba(46, 51, 70, 0.18), 0 0 0 1px rgba(184, 148, 79, 0.30);
+  --glow-gold: 0 0 22px rgba(214, 192, 138, 0.38);
+  --tab-glow: rgba(214, 192, 138, 0.36);
 }
 
 /* --------------------------------------------------------------------------
-   Dark Mode — Midnight Velvet & Aurora Wash
+   Dark Mode — Celestial Twilight Indigo-Plum & Warm Ivory
    -------------------------------------------------------------------------- */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #14121d;
-    --foreground: #ece8f5;
-    --surface: #1d1a29;
-    --surface-hover: #272336;
-    --popover: #231f31;
-    --popover-fg: #ece8f5;
-    --border-color: #352f49;
-    --muted: #a39ab8;
+    --background: #1c1a29;
+    --foreground: #f7f4ec;
+    --surface: rgba(42, 37, 61, 0.82);
+    --surface-hover: #312b48;
+    --parchment: #2a253d;
+    --popover: #262238;
+    --popover-fg: #f7f4ec;
+    --border-color: rgba(230, 212, 167, 0.22);
+    --muted: #b8b2cc;
 
-    --primary: #b6a8e6;
-    --primary-hover: #c7bcf0;
-    --primary-fg: #14121d;
-    --accent: #84bdb5;
-    --accent-hover: #9bceca;
-    --accent-fg: #14121d;
+    --primary: #b1a8ed;
+    --primary-hover: #c5bef5;
+    --primary-fg: #1c1a29;
+    --accent: #97d8c4;
+    --accent-hover: #b2e5d5;
+    --accent-fg: #1c1a29;
 
-    --status-open: #7ec2a6;
-    --status-closing: #e0b16a;
-    --status-ongoing: #b6a8e6;
-    --status-ended: #736b87;
+    --gold: #e6d4a7;
+    --gold-soft: rgba(230, 212, 167, 0.45);
+    --cta-bg: #ece5d8;
+    --cta-fg: #2e3346;
 
-    --wc-wash-1: rgba(182, 168, 230, 0.14);
-    --wc-wash-2: rgba(132, 189, 181, 0.11);
-    --wc-wash-3: rgba(232, 168, 160, 0.09);
-    --wc-wash-4: rgba(240, 212, 160, 0.06);
+    --status-open: #97d8c4;
+    --status-closing: #f0d799;
+    --status-ongoing: #b1a8ed;
+    --status-ended: #8c85a3;
+
+    --wc-wash-1: rgba(139, 126, 200, 0.18);
+    --wc-wash-2: rgba(212, 140, 176, 0.11);
+    --wc-wash-3: rgba(116, 184, 168, 0.13);
+    --wc-wash-4: rgba(130, 174, 224, 0.14);
+
+    --shadow-celestial: 0 12px 32px -10px rgba(8, 7, 16, 0.55);
+    --shadow-popover: 0 16px 40px -8px rgba(6, 5, 14, 0.72), 0 0 0 1px rgba(230, 212, 167, 0.30);
+    --glow-gold: 0 0 26px rgba(255, 244, 202, 0.28);
+    --tab-glow: rgba(255, 244, 202, 0.28);
   }
 }
 
 :root[data-theme="dark"] {
-  --background: #14121d;
-  --foreground: #ece8f5;
-  --surface: #1d1a29;
-  --surface-hover: #272336;
-  --popover: #231f31;
-  --popover-fg: #ece8f5;
-  --border-color: #352f49;
-  --muted: #a39ab8;
+  --background: #1c1a29;
+  --foreground: #f7f4ec;
+  --surface: rgba(42, 37, 61, 0.82);
+  --surface-hover: #312b48;
+  --parchment: #2a253d;
+  --popover: #262238;
+  --popover-fg: #f7f4ec;
+  --border-color: rgba(230, 212, 167, 0.22);
+  --muted: #b8b2cc;
 
-  --primary: #b6a8e6;
-  --primary-hover: #c7bcf0;
-  --primary-fg: #14121d;
-  --accent: #84bdb5;
-  --accent-hover: #9bceca;
-  --accent-fg: #14121d;
+  --primary: #b1a8ed;
+  --primary-hover: #c5bef5;
+  --primary-fg: #1c1a29;
+  --accent: #97d8c4;
+  --accent-hover: #b2e5d5;
+  --accent-fg: #1c1a29;
 
-  --status-open: #7ec2a6;
-  --status-closing: #e0b16a;
-  --status-ongoing: #b6a8e6;
-  --status-ended: #736b87;
+  --gold: #e6d4a7;
+  --gold-soft: rgba(230, 212, 167, 0.45);
+  --cta-bg: #ece5d8;
+  --cta-fg: #2e3346;
 
-  --wc-wash-1: rgba(182, 168, 230, 0.14);
-  --wc-wash-2: rgba(132, 189, 181, 0.11);
-  --wc-wash-3: rgba(232, 168, 160, 0.09);
-  --wc-wash-4: rgba(240, 212, 160, 0.06);
+  --status-open: #97d8c4;
+  --status-closing: #f0d799;
+  --status-ongoing: #b1a8ed;
+  --status-ended: #8c85a3;
+
+  --wc-wash-1: rgba(139, 126, 200, 0.18);
+  --wc-wash-2: rgba(212, 140, 176, 0.11);
+  --wc-wash-3: rgba(116, 184, 168, 0.13);
+  --wc-wash-4: rgba(130, 174, 224, 0.14);
+
+  --shadow-celestial: 0 12px 32px -10px rgba(8, 7, 16, 0.55);
+  --shadow-popover: 0 16px 40px -8px rgba(6, 5, 14, 0.72), 0 0 0 1px rgba(230, 212, 167, 0.30);
+  --glow-gold: 0 0 26px rgba(255, 244, 202, 0.28);
+  --tab-glow: rgba(255, 244, 202, 0.28);
 }
 
 /* --------------------------------------------------------------------------
-   Base
+   Base & Atmospheric Pastel Watercolor Backdrop
    -------------------------------------------------------------------------- */
 body {
   background-color: var(--background);
   background-image:
-    radial-gradient(52rem 38rem at 8% 4%, var(--wc-wash-1), transparent 68%),
-    radial-gradient(46rem 34rem at 92% 10%, var(--wc-wash-2), transparent 68%),
-    radial-gradient(42rem 32rem at 20% 72%, var(--wc-wash-3), transparent 70%),
-    radial-gradient(44rem 34rem at 84% 88%, var(--wc-wash-4), transparent 70%);
+    radial-gradient(ellipse 56% 44% at 10% 6%, var(--wc-wash-1), transparent 70%),
+    radial-gradient(ellipse 50% 42% at 90% 10%, var(--wc-wash-2), transparent 68%),
+    radial-gradient(ellipse 52% 48% at 84% 88%, var(--wc-wash-3), transparent 70%),
+    radial-gradient(ellipse 48% 44% at 14% 84%, var(--wc-wash-4), transparent 70%);
   background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans);
@@ -157,6 +198,115 @@ body {
   transition-property: background-color, border-color, color;
   transition-duration: 150ms;
   transition-timing-function: ease-in-out;
+}
+
+/* --------------------------------------------------------------------------
+   Signature Pastel Celestial / Genshin UI Motifs
+   -------------------------------------------------------------------------- */
+.celestial-card {
+  position: relative;
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-celestial);
+}
+
+.celestial-card-ornate {
+  position: relative;
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-celestial);
+}
+
+.celestial-card-ornate::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.celestial-popover {
+  background: var(--popover);
+  color: var(--popover-fg);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-popover);
+}
+
+.celestial-tab-active {
+  color: var(--foreground);
+  box-shadow:
+    inset 0 -2px 0 var(--gold),
+    inset 0 -26px 22px -22px var(--tab-glow);
+}
+
+.genshin-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  border: 1px solid var(--gold-soft);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), var(--shadow-celestial);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, opacity 180ms ease;
+}
+
+.genshin-pill-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), var(--glow-gold);
+}
+
+.genshin-close-btn {
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 9999px;
+  background: var(--parchment);
+  color: var(--foreground);
+  border: 1.5px solid var(--gold-soft);
+  box-shadow: 0 0 0 3px rgba(214, 192, 138, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.genshin-close-btn:hover {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 4px rgba(214, 192, 138, 0.32);
+}
+
+.celestial-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.celestial-divider::before,
+.celestial-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, var(--border-color), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .genshin-pill-btn,
+  .genshin-close-btn {
+    transition: none;
+  }
+
+  .genshin-pill-btn:hover:not(:disabled),
+  .genshin-close-btn:hover {
+    transform: none;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -177,7 +327,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--muted);
+  background: var(--gold-soft);
 }
 
 /* --------------------------------------------------------------------------
@@ -188,7 +338,7 @@ body {
 }
 
 .focus-ring:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
   border-radius: 4px;
 }

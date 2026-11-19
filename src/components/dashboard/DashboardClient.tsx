@@ -168,13 +168,20 @@ export function DashboardClient({
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       {/* Hero Header */}
-      <div className="text-center max-w-2xl mx-auto space-y-2">
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
-          Temukan & Pantau <span className="text-accent">Kompetisi</span>
+      <div className="text-center max-w-2xl mx-auto space-y-3 pt-1">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-soft/60 bg-parchment/80 dark:bg-surface/90 px-3.5 py-1 text-[11px] font-semibold tracking-[0.14em] uppercase text-primary shadow-2xs">
+          <span className="text-gold" aria-hidden="true">✦</span>
+          Katalog Kompetisi
+        </span>
+        <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-wide text-foreground leading-tight">
+          Temukan &amp; Pantau <span className="italic text-primary">Kompetisi</span>
         </h1>
-        <p className="text-sm sm:text-base text-muted">
+        <p className="text-sm sm:text-base text-muted max-w-xl mx-auto">
           Pusat informasi terlengkap hackathon, CTF, UI/UX, dan perlombaan teknologi dengan pelacakan jadwal terpadu.
         </p>
+        <div className="celestial-divider max-w-xs mx-auto pt-1" role="separator">
+          <span className="text-xs text-gold select-none" aria-hidden="true">✦</span>
+        </div>
       </div>
 
       {/* Upcoming Deadlines Highlight Bar */}
@@ -183,25 +190,25 @@ export function DashboardClient({
       )}
 
       {/* Search & Filter Controls */}
-      <div className="space-y-4">
+      <div className="celestial-card rounded-2xl p-4 sm:p-5 space-y-4">
         {/* Search Input Bar */}
         <div className="relative max-w-3xl mx-auto">
           <Search
             size={18}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-gold"
           />
           <input
             type="text"
             placeholder="Cari berdasarkan nama lomba, penyelenggara, atau topik..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-2xl border border-border bg-surface py-3.5 pl-11 pr-11 text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent shadow-sm"
+            className="w-full rounded-full border border-gold-soft/50 bg-parchment/60 dark:bg-background/70 py-3 pl-11 pr-11 text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-gold focus:shadow-[var(--glow-gold)] transition-all"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-muted hover:text-foreground p-1"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground p-1"
             >
               <X size={16} />
             </button>
@@ -209,7 +216,7 @@ export function DashboardClient({
         </div>
 
         {/* Category Pills (Horizontal Scroll on Mobile) */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none touch-momentum -mx-4 px-4 sm:mx-0 sm:px-0 justify-start sm:justify-center">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none touch-momentum -mx-1 px-1 sm:mx-0 sm:px-0 justify-start sm:justify-center">
           {categoriesList.map((cat) => {
             const count = categoryCounts[cat.id] || 0;
             const isSelected = selectedCategory === cat.id;
@@ -221,17 +228,17 @@ export function DashboardClient({
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 rounded-full text-xs font-semibold transition-all ${
                   isSelected
-                    ? 'bg-accent text-accent-foreground shadow-sm'
-                    : 'bg-surface border border-border text-muted hover:text-foreground hover:bg-surface-hover'
+                    ? 'bg-cta text-cta-foreground border border-gold-soft shadow-[var(--glow-gold)]'
+                    : 'bg-parchment/70 dark:bg-background/60 border border-border text-muted hover:text-foreground hover:border-gold-soft'
                 }`}
               >
                 <span>{cat.label}</span>
                 {count > 0 && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums ${
                       isSelected
-                        ? 'bg-black/20 text-accent-foreground'
-                        : 'bg-background text-muted'
+                        ? 'bg-white/20 dark:bg-black/15 text-cta-foreground'
+                        : 'bg-surface text-muted'
                     }`}
                   >
                     {count}
@@ -243,7 +250,7 @@ export function DashboardClient({
         </div>
 
         {/* Sub-Filters: Status, Price, Level, Sort */}
-        <div className="space-y-2 pt-2 border-t border-border/70 text-xs">
+        <div className="space-y-2 pt-3 border-t border-border/70 text-xs">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
               {/* Status Selector */}

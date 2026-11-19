@@ -33,11 +33,11 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
   return (
     <Link
       href={`/competitions/${competition.slug}`}
-      className="group relative flex min-w-0 flex-col justify-between rounded-2xl border border-border bg-surface hover:border-accent/50 hover:shadow-lg transition-all duration-200 overflow-hidden focus-visible:outline-2 focus-visible:outline-accent"
+      className="celestial-card group relative flex min-w-0 flex-col justify-between rounded-2xl hover:border-gold hover:shadow-[var(--glow-gold)] hover:-translate-y-0.5 transition-all duration-200 overflow-hidden focus-visible:outline-2 focus-visible:outline-gold"
     >
-      {/* Top Banner & Badges */}
+      {/* Top Banner & Badges — Genshin / Project Amber curved bottom-right cutout */}
       <div>
-        <div className="relative h-36 sm:h-40 w-full overflow-hidden bg-background">
+        <div className="relative h-36 sm:h-40 w-full overflow-hidden bg-parchment rounded-br-[28px] border-b border-border/60">
           {posterUrl ? (
             <Image
               src={posterUrl}
@@ -47,28 +47,28 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
               unoptimized
             />
           ) : (
-            <div className="h-full w-full bg-gradient-to-br from-primary/30 via-accent/15 to-primary/10 flex items-center justify-center">
-              <Trophy size={40} className="text-accent/40 group-hover:scale-110 transition-transform duration-300" />
+            <div className="h-full w-full bg-gradient-to-br from-primary/20 via-gold-soft/20 to-accent/15 flex items-center justify-center">
+              <Trophy size={38} className="text-gold/60 group-hover:scale-110 transition-transform duration-300" />
             </div>
           )}
 
-          {/* Gradient Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/30" />
+          {/* Soft Scrim Overlay */}
+          <div className="absolute inset-0 bg-gradient-to-t from-background/70 via-transparent to-black/25" />
 
           {/* Top Badges Overlay */}
           <div className="absolute top-2.5 inset-x-2.5 sm:top-3 sm:inset-x-3 flex items-start justify-between gap-1.5 pointer-events-none">
             {/* Category, Level, & Team Badges */}
             <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-              <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-surface/90 backdrop-blur-md text-foreground border border-border/80 shadow-sm shrink-0">
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-popover/95 backdrop-blur-md text-foreground border border-gold-soft/50 shadow-xs shrink-0">
                 {CATEGORY_LABELS[competition.category]}
               </span>
               {competition.level && (
-                <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-black/40 backdrop-blur-md text-white border border-white/20 shrink-0">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/45 backdrop-blur-md text-white border border-white/20 shrink-0">
                   {LEVEL_LABELS[competition.level]}
                 </span>
               )}
               {competition.visibility === 'teams' && (
-                <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-surface/95 text-accent border border-accent/30 shadow-sm shrink-0">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-popover/95 text-accent border border-accent/35 shadow-xs shrink-0">
                   Khusus tim
                 </span>
               )}
@@ -78,29 +78,29 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
             <div className="shrink-0">
               <span
                 className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border inline-block whitespace-nowrap ${competition.status === 'upcoming'
-                    ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30'
+                    ? 'bg-popover/90 text-indigo-700 dark:text-indigo-300 border-indigo-500/35'
                     : competition.status === 'open'
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                      ? 'bg-popover/90 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
                       : competition.status === 'closing_soon'
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                        ? 'bg-popover/90 text-amber-800 dark:text-amber-300 border-amber-500/35'
                         : competition.status === 'ongoing'
-                          ? 'bg-primary/15 text-primary border-primary/30'
+                          ? 'bg-popover/90 text-primary border-primary/35'
                           : competition.status === 'unscheduled'
-                            ? 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/30'
-                            : 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30'
+                            ? 'bg-popover/90 text-zinc-700 dark:text-zinc-300 border-zinc-500/35'
+                            : 'bg-popover/90 text-slate-700 dark:text-slate-300 border-slate-500/35'
                   }`}
               >
-                ● {STATUS_LABELS[competition.status]}
+                ✦ {STATUS_LABELS[competition.status]}
               </span>
             </div>
           </div>
         </div>
 
         {/* Content Body */}
-        <div className="p-3.5 sm:p-5 space-y-2.5 sm:space-y-3">
+        <div className="p-4 sm:p-5 space-y-2.5 sm:space-y-3">
           {/* Title */}
           <div>
-            <h3 className="font-bold text-base text-foreground line-clamp-2 group-hover:text-accent transition-colors leading-snug">
+            <h3 className="font-bold text-base text-foreground line-clamp-2 group-hover:text-primary transition-colors leading-snug">
               {competition.name}
             </h3>
             {competition.organizer && (

@@ -209,17 +209,18 @@ export function GanttTimeline({
   return (
     <div className="space-y-4">
       {/* Timeline Card */}
-      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden [--gantt-label-w:10rem] sm:[--gantt-label-w:18rem]">
+      <div className="celestial-card rounded-2xl overflow-hidden [--gantt-label-w:10rem] sm:[--gantt-label-w:18rem]">
         {/* Top header bar */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-border bg-surface-hover/40 px-4 py-3.5 sm:px-6 sm:py-4 gap-3 sm:gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-border bg-parchment/50 dark:bg-surface-hover/40 px-4 py-3.5 sm:px-6 sm:py-4 gap-3 sm:gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                <Calendar size={18} className="text-accent shrink-0" />
-                Linimasa & Agenda Tahapan
+                <span className="text-gold text-xs" aria-hidden="true">✦</span>
+                <Calendar size={17} className="text-primary shrink-0" />
+                Linimasa &amp; Agenda Tahapan
               </h3>
               {conflicts.length > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/35 flex items-center gap-1">
                   <AlertTriangle size={12} />
                   {conflicts.length} Bentrok Jadwal
                 </span>
@@ -232,13 +233,13 @@ export function GanttTimeline({
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
             {/* View Mode Toggle */}
-            <div className="flex w-full sm:w-auto items-center bg-background border border-border rounded-xl p-1 shadow-2xs">
+            <div className="flex w-full sm:w-auto items-center bg-parchment/70 dark:bg-background border border-gold-soft/45 rounded-full p-1 shadow-2xs">
               <button
                 type="button"
                 onClick={() => setSelectedViewMode('gantt')}
-                className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg font-semibold transition-all ${
+                className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full font-semibold transition-all ${
                   viewMode === 'gantt'
-                    ? 'bg-accent text-accent-foreground shadow-xs'
+                    ? 'bg-cta text-cta-foreground shadow-xs'
                     : 'text-muted hover:text-foreground'
                 }`}
               >
@@ -248,9 +249,9 @@ export function GanttTimeline({
               <button
                 type="button"
                 onClick={() => setSelectedViewMode('agenda')}
-                className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg font-semibold transition-all ${
+                className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-full font-semibold transition-all ${
                   viewMode === 'agenda'
-                    ? 'bg-accent text-accent-foreground shadow-xs'
+                    ? 'bg-cta text-cta-foreground shadow-xs'
                     : 'text-muted hover:text-foreground'
                 }`}
               >
@@ -753,7 +754,7 @@ export function GanttTimeline({
                 ? { top: `${hoveredStage.rect.bottom + 8}px` }
                 : { bottom: `${window.innerHeight - hoveredStage.rect.top + 8}px` }),
             }}
-            className="fixed z-50 pointer-events-none flex flex-col rounded-xl border border-border bg-popover text-popover-foreground p-3 shadow-2xl text-xs text-left"
+            className="celestial-popover fixed z-50 pointer-events-none flex flex-col rounded-xl border-gold-soft/55 p-3 text-xs text-left"
           >
             <div className="flex items-center justify-between gap-1.5 mb-1">
               <span className="font-bold text-foreground text-xs truncate">

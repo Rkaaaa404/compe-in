@@ -247,24 +247,28 @@ export function MyCompetitionsClient({
   return (
     <div className="space-y-8">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-            <Trophy className="text-accent h-7 w-7" />
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-soft/60 bg-parchment/80 dark:bg-surface/90 px-3 py-0.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-primary">
+            <span className="text-gold" aria-hidden="true">✦</span>
+            Ruang Kompetisi
+          </span>
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-wide text-foreground flex items-center gap-2.5">
+            <Trophy className="text-gold h-7 w-7 shrink-0" />
             Kompetisi Saya
           </h1>
-          <p className="text-sm text-muted mt-1">
+          <p className="text-sm text-muted">
             Pantau status keikutsertaan, linimasa tahapan, dan bentrok jadwal kompetisi yang Anda ikuti.
           </p>
         </div>
 
         {/* Tab switcher */}
-        <div className="flex w-full sm:w-auto items-center rounded-xl border border-border bg-surface p-1 text-xs font-semibold">
+        <div className="flex w-full sm:w-auto items-center rounded-full border border-gold-soft/50 bg-parchment/70 dark:bg-surface p-1 text-xs font-semibold">
           <button
             onClick={() => setActiveTab('timeline')}
-            className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg px-3 sm:px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 transition-colors ${
+            className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 transition-all ${
               activeTab === 'timeline'
-                ? 'bg-accent text-accent-foreground shadow-xs'
+                ? 'bg-cta text-cta-foreground shadow-xs'
                 : 'text-muted hover:text-foreground'
             }`}
           >
@@ -273,9 +277,9 @@ export function MyCompetitionsClient({
           </button>
           <button
             onClick={() => setActiveTab('list')}
-            className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg px-3 sm:px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 transition-colors ${
+            className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 transition-all ${
               activeTab === 'list'
-                ? 'bg-accent text-accent-foreground shadow-xs'
+                ? 'bg-cta text-cta-foreground shadow-xs'
                 : 'text-muted hover:text-foreground'
             }`}
           >
@@ -288,48 +292,48 @@ export function MyCompetitionsClient({
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Total Diikuti */}
-        <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4.5 shadow-xs">
+        <div className="celestial-card-ornate rounded-2xl p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted">Kompetisi Diikuti</span>
-            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-accent/10 text-accent">
+            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-parchment dark:bg-primary/15 border border-gold-soft/50 text-gold">
               <Trophy size={15} />
             </span>
           </div>
-          <p className="text-xl sm:text-2xl font-bold text-foreground mt-1.5 sm:mt-2">{totalCompetitions}</p>
+          <p className="text-xl sm:text-2xl font-bold text-foreground mt-2 tabular-nums">{totalCompetitions}</p>
           <p className="text-[10px] sm:text-[11px] text-muted mt-0.5 truncate">Program aktif tersimpan</p>
         </div>
 
         {/* Total Biaya Pendaftaran */}
-        <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4.5 shadow-xs">
+        <div className="celestial-card-ornate rounded-2xl p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted">Total Biaya Masuk</span>
-            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
+            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
               <DollarSign size={15} />
             </span>
           </div>
-          <p className="text-xl sm:text-2xl font-bold text-foreground mt-1.5 sm:mt-2 truncate">
+          <p className="text-xl sm:text-2xl font-bold text-foreground mt-2 truncate tabular-nums">
             {totalFees > 0 ? formatIDR(totalFees) : 'Rp 0'}
           </p>
           <p className="text-[10px] sm:text-[11px] text-muted mt-0.5 truncate">Akumulasi registrasi</p>
         </div>
 
         {/* Bentrok Jadwal Terdeteksi */}
-        <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4.5 shadow-xs">
+        <div className="celestial-card-ornate rounded-2xl p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted">Bentrok Jadwal</span>
             <span
-              className={`flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl ${
+              className={`flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full ${
                 totalConflicts > 0
-                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
-                  : 'bg-surface-hover text-muted'
+                  ? 'bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300'
+                  : 'bg-parchment dark:bg-surface-hover border border-border text-muted'
               }`}
             >
               <AlertTriangle size={15} />
             </span>
           </div>
           <p
-            className={`text-xl sm:text-2xl font-bold mt-1.5 sm:mt-2 ${
-              totalConflicts > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground'
+            className={`text-xl sm:text-2xl font-bold mt-2 tabular-nums ${
+              totalConflicts > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-foreground'
             }`}
           >
             {totalConflicts}
@@ -340,14 +344,14 @@ export function MyCompetitionsClient({
         </div>
 
         {/* Deadline Terdekat */}
-        <div className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4.5 shadow-xs">
+        <div className="celestial-card-ornate rounded-2xl p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted">Batas Terdekat</span>
-            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-primary/12 text-primary">
+            <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-primary/12 border border-primary/25 text-primary">
               <Clock size={15} />
             </span>
           </div>
-          <p className="text-xl sm:text-2xl font-bold text-foreground mt-1.5 sm:mt-2 truncate">
+          <p className="text-xl sm:text-2xl font-bold text-foreground mt-2 truncate tabular-nums">
             {nearestDeadline
               ? nearestDeadline.daysRemaining === 0
                 ? 'Hari Ini!'

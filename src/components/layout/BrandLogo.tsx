@@ -7,7 +7,7 @@ interface BrandLogoProps {
 }
 
 export function BrandLogo({
-  size = 30,
+  size = 34,
   showWordmark = true,
   className = '',
 }: BrandLogoProps) {
@@ -18,48 +18,97 @@ export function BrandLogo({
       <svg
         width={size}
         height={size}
-        viewBox="0 0 36 36"
+        viewBox="0 0 40 40"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
         className="shrink-0 drop-shadow-xs"
       >
         <defs>
-          <linearGradient id={`${gradId}-bg`} x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#9b8af0" />
-            <stop offset="55%" stopColor="#5cc9be" />
-            <stop offset="100%" stopColor="#f4a8a0" />
+          <linearGradient
+            id={`${gradId}-wash`}
+            x1="4"
+            y1="4"
+            x2="36"
+            y2="36"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#9f90e8" />
+            <stop offset="52%" stopColor="#e8a7c4" />
+            <stop offset="100%" stopColor="#82c9b4" />
+          </linearGradient>
+          <linearGradient
+            id={`${gradId}-gold`}
+            x1="4"
+            y1="4"
+            x2="36"
+            y2="36"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#efe0b6" />
+            <stop offset="50%" stopColor="#d6bc7c" />
+            <stop offset="100%" stopColor="#b8944f" />
           </linearGradient>
         </defs>
-        <rect x="2" y="2" width="32" height="32" rx="10" fill={`url(#${gradId}-bg)`} />
-        {/* Stylized ascending trophy cup + spark */}
+
+        {/* Outer champagne-gold celestial ring */}
+        <circle
+          cx="20"
+          cy="20"
+          r="18.2"
+          stroke={`url(#${gradId}-gold)`}
+          strokeWidth="1.4"
+          strokeOpacity="0.92"
+        />
+
+        {/* Pastel watercolor medallion */}
+        <circle cx="20" cy="20" r="15.6" fill={`url(#${gradId}-wash)`} />
+
+        {/* Subtle inner hairline ring */}
+        <circle
+          cx="20"
+          cy="20"
+          r="13.4"
+          stroke="#fffdf7"
+          strokeWidth="0.8"
+          strokeOpacity="0.55"
+        />
+
+        {/* 4-point celestial star crown */}
         <path
-          d="M12.5 11.5h11v4.2a5.5 5.5 0 0 1-11 0v-4.2Z"
-          stroke="#ffffff"
-          strokeWidth="2.1"
+          d="M20 7.5L21 10.3L23.8 11.3L21 12.3L20 15.1L19 12.3L16.2 11.3L19 10.3L20 7.5Z"
+          fill="#fffdf7"
+          fillOpacity="0.96"
+        />
+
+        {/* Minimalist trophy chalice */}
+        <path
+          d="M14.8 16.4h10.4v3.4a5.2 5.2 0 0 1-10.4 0v-3.4Z"
+          stroke="#fffdf7"
+          strokeWidth="1.9"
           strokeLinejoin="round"
         />
         <path
-          d="M12.5 13h-2a1.8 1.8 0 0 0-1.8 1.8v.4a2.8 2.8 0 0 0 2.8 2.8h1M23.5 13h2a1.8 1.8 0 0 1 1.8 1.8v.4a2.8 2.8 0 0 1-2.8 2.8h-1"
-          stroke="#ffffff"
-          strokeWidth="1.9"
+          d="M14.8 17.6h-1.8a1.6 1.6 0 0 0-1.6 1.6v.3a2.4 2.4 0 0 0 2.4 2.4h1M25.2 17.6h1.8a1.6 1.6 0 0 1 1.6 1.6v.3a2.4 2.4 0 0 1-2.4 2.4h-1"
+          stroke="#fffdf7"
+          strokeWidth="1.65"
           strokeLinecap="round"
         />
         <path
-          d="M18 21.2v3.8M14.2 25.5h7.6"
-          stroke="#ffffff"
-          strokeWidth="2.1"
+          d="M20 25v3.1M16.5 28.6h7"
+          stroke="#fffdf7"
+          strokeWidth="1.9"
           strokeLinecap="round"
         />
-        <circle cx="26.5" cy="9" r="1.6" fill="#ffffff" fillOpacity="0.92" />
       </svg>
 
       {showWordmark && (
-        <span className="font-bold text-lg tracking-tight leading-none">
-          <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">
-            Compe
-          </span>
+        <span className="font-display font-bold text-2xl tracking-wide leading-none flex items-baseline">
+          <span className="text-primary">Compe</span>
           <span className="text-foreground">-In</span>
+          <span className="ml-1 text-[10px] text-gold align-super" aria-hidden="true">
+            ✦
+          </span>
         </span>
       )}
     </span>
