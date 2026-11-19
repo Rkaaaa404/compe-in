@@ -14,8 +14,12 @@ export async function GET(request: Request) {
   const next = safeReturnPath(searchParams.get('next'));
 
   if (!code || providerError) {
-    const isBanned = /ban/i.test(providerError || '');
-    const errParam = isBanned ? 'account_banned' : 'auth_callback_failed';
+    const desc = providerError || '';
+    const errParam = /ban/i.test(desc)
+      ? 'account_banned'
+      : /invite_only|undangan|saving new user/i.test(desc)
+      ? 'invite_required'
+      : 'auth_callback_failed';
     return NextResponse.redirect(
       `${origin}/login?error=${errParam}&next=${encodeURIComponent(next)}`
     );

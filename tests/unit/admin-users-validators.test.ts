@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
+  adminAddAllowedEmailSchema,
   adminCreateTeamSchema,
+  adminInviteOnlySchema,
+  adminRemoveAllowedEmailSchema,
   adminSearchSchema,
   adminSetTeamMemberSchema,
   adminSetUserBanSchema,
@@ -41,5 +44,17 @@ describe('admin user management validators', () => {
     expect(adminUpdateUserSchema.safeParse({ role: 'admin' }).success).toBe(true);
     expect(adminUpdateUserSchema.safeParse({ banned: true }).success).toBe(true);
     expect(adminUpdateUserSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('validates invite-only and email allowlist payloads', () => {
+    expect(adminInviteOnlySchema.parse({ inviteOnly: true })).toEqual({ inviteOnly: true });
+    expect(adminInviteOnlySchema.safeParse({ inviteOnly: 'yes' }).success).toBe(false);
+    expect(
+      adminAddAllowedEmailSchema.parse({ email: '  User@Example.COM ', note: '  Tim A ' })
+    ).toEqual({ email: 'user@example.com', note: 'Tim A' });
+    expect(adminAddAllowedEmailSchema.safeParse({ email: 'not-an-email' }).success).toBe(false);
+    expect(adminRemoveAllowedEmailSchema.parse({ email: ' USER@example.com ' })).toEqual({
+      email: 'user@example.com',
+    });
   });
 });

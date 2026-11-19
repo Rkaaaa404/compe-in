@@ -45,6 +45,8 @@ function LoginContent() {
     loginError ||
     (urlError === 'account_banned'
       ? 'Akun Anda telah diblokir oleh administrator. Hubungi admin jika ini adalah kesalahan.'
+      : urlError === 'invite_required'
+      ? 'Akses Compe-In saat ini khusus undangan (invite-only). Hubungi administrator untuk mendaftarkan email Google Anda.'
       : urlError === 'auth_unavailable'
       ? 'Layanan autentikasi belum dikonfigurasi atau tidak dapat diakses.'
       : urlError === 'auth_callback_failed'

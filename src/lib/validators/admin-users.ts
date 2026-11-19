@@ -33,3 +33,21 @@ export const adminCreateTeamSchema = z.object({
 export const adminSetTeamMemberSchema = z.object({
   role: z.enum(['editor', 'viewer'], { message: 'Peran anggota tidak valid' }),
 });
+
+export const adminInviteOnlySchema = z.object({
+  inviteOnly: z.boolean({ message: 'Status mode invite-only tidak valid' }),
+});
+
+export const adminAddAllowedEmailSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email('Format email tidak valid')
+    .max(254, 'Email terlalu panjang'),
+  note: z.string().trim().max(200, 'Catatan maksimal 200 karakter').optional().nullable(),
+});
+
+export const adminRemoveAllowedEmailSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Format email tidak valid'),
+});

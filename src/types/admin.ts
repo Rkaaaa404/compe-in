@@ -33,3 +33,15 @@ export interface AdminTeam {
   revision: number;
   created_at: string;
 }
+
+export interface AllowedEmailEntry {
+  email: string;
+  note: string | null;
+  created_at: string;
+  has_account: boolean;
+}
+
+export interface AdminAccessSettings {
+  invite_only: boolean;
+  allowed_emails: AllowedEmailEntry[];
+}

@@ -1,4 +1,4 @@
-import type { AdminTeam, AdminUserPage } from '@/types/admin';
+import type { AdminAccessSettings, AdminTeam, AdminUserPage } from '@/types/admin';
 
 /** Small fetch wrapper for /api/admin/*: throws the API error message on failure. */
 export async function adminFetch<T = Record<string, unknown>>(
@@ -28,4 +28,8 @@ export function fetchAdminTeams(q = '', signal?: AbortSignal) {
 
 export function fetchAdminUsers(q: string, page: number, signal?: AbortSignal) {
   return adminFetch<UsersResponse>(`/api/admin/users?q=${encodeURIComponent(q)}&page=${page}`, { signal });
+}
+
+export function fetchAdminAccessSettings(signal?: AbortSignal) {
+  return adminFetch<AdminAccessSettings>('/api/admin/access', { signal });
 }

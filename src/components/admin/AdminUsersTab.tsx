@@ -7,6 +7,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
+  Lock,
+  LockOpen,
+  MailPlus,
   Search,
   ShieldCheck,
   ShieldOff,
@@ -14,8 +17,21 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import type { AdminTeam, AdminUser, AdminUserTeam, GlobalRole, TeamMemberRole } from '@/types/admin';
-import { adminFetch, fetchAdminTeams, fetchAdminUsers, type UsersResponse } from './admin-api';
+import type {
+  AdminAccessSettings,
+  AdminTeam,
+  AdminUser,
+  AdminUserTeam,
+  GlobalRole,
+  TeamMemberRole,
+} from '@/types/admin';
+import {
+  adminFetch,
+  fetchAdminAccessSettings,
+  fetchAdminTeams,
+  fetchAdminUsers,
+  type UsersResponse,
+} from './admin-api';
 
 const inputClass =
   'w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/40';
@@ -122,7 +138,10 @@ export function AdminUsersTab({ currentUserEmail }: { currentUserEmail?: string 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <AccessAllowlistCard currentUserEmail={currentUserEmail} />
+
+      <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
         <div className="relative w-full sm:max-w-sm">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -466,6 +485,224 @@ export function AdminUsersTab({ currentUserEmail }: { currentUserEmail?: string 
           }}
         />
       )}
+      </div>
+    </div>
+  );
+}
+
+function AccessAllowlistCard({ currentUserEmail }: { currentUserEmail?: string | null }) {
+  const [settings, setSettings] = useState<AdminAccessSettings | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [toggling, setToggling] = useState(false);
+  const [emailInput, setEmailInput] = useState('');
+  const [noteInput, setNoteInput] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [removingEmail, setRemovingEmail] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setLoading(true);
+    fetchAdminAccessSettings(ctrl.signal)
+      .then((res) => {
+        setSettings(res);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setError(err instanceof Error ? err.message : 'Gagal memuat pengaturan akses');
+      })
+      .finally(() => setLoading(false));
+    return () => ctrl.abort();
+  }, [reloadToken]);
+
+  const handleToggleInviteOnly = async () => {
+    if (!settings || toggling) return;
+    setToggling(true);
+    setError(null);
+    try {
+      const next = !settings.invite_only;
+      await adminFetch('/api/admin/access', { method: 'PATCH', body: { inviteOnly: next } });
+      setReloadToken((t) => t + 1);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal mengubah mode invite-only');
+    } finally {
+      setToggling(false);
+    }
+  };
+
+  const handleAddEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = emailInput.trim();
+    if (!trimmed || adding) return;
+    setAdding(true);
+    setError(null);
+    try {
+      await adminFetch('/api/admin/access', {
+        method: 'POST',
+        body: { email: trimmed, note: noteInput.trim() || null },
+      });
+      setEmailInput('');
+      setNoteInput('');
+      setReloadToken((t) => t + 1);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal menambahkan email ke allowlist');
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleRemoveEmail = async (email: string) => {
+    setRemovingEmail(email);
+    setError(null);
+    try {
+      await adminFetch('/api/admin/access', { method: 'DELETE', body: { email } });
+      setReloadToken((t) => t + 1);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus email dari allowlist');
+    } finally {
+      setRemovingEmail(null);
+    }
+  };
+
+  const inviteOnly = settings?.invite_only ?? false;
+  const normalizedSelf = currentUserEmail?.trim().toLowerCase() ?? null;
+
+  return (
+    <div className="celestial-card-ornate rounded-2xl p-5 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            {inviteOnly ? (
+              <Lock size={16} className="text-primary shrink-0" />
+            ) : (
+              <LockOpen size={16} className="text-amber-600 dark:text-amber-300 shrink-0" />
+            )}
+            <h2 className="font-display text-sm sm:text-base font-bold text-foreground">
+              Akses Pendaftaran (Invite-Only &amp; Email Allowlist)
+            </h2>
+            {settings && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border ${
+                  inviteOnly
+                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                    : 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/30'
+                }`}
+              >
+                {inviteOnly ? 'Invite-Only Aktif' : 'Terbuka'}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-muted">
+            Saat aktif, hanya akun Google yang email-nya terdaftar di bawah ini yang dapat membuat akun baru di Compe-In.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={!settings || toggling}
+          onClick={handleToggleInviteOnly}
+          className={`interactive-press shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold border disabled:opacity-50 ${
+            inviteOnly
+              ? 'bg-parchment/80 dark:bg-surface border-gold-soft/60 text-foreground hover:border-gold'
+              : 'bg-cta text-cta-foreground border-gold-soft'
+          }`}
+        >
+          {toggling && <Loader2 size={13} className="animate-spin" />}
+          {inviteOnly ? 'Nonaktifkan Invite-Only' : 'Aktifkan Invite-Only'}
+        </button>
+      </div>
+
+      {error && (
+        <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+          {error}
+        </p>
+      )}
+
+      {/* Add Email Form */}
+      <form onSubmit={handleAddEmail} className="flex flex-col sm:flex-row gap-2">
+        <input
+          type="email"
+          required
+          value={emailInput}
+          onChange={(e) => setEmailInput(e.target.value)}
+          placeholder="email-teman@gmail.com"
+          aria-label="Email Google yang diizinkan"
+          className={`${inputClass} sm:flex-1`}
+        />
+        <input
+          type="text"
+          maxLength={200}
+          value={noteInput}
+          onChange={(e) => setNoteInput(e.target.value)}
+          placeholder="Catatan opsional (misal: Tim CTF)"
+          aria-label="Catatan email undangan"
+          className={`${inputClass} sm:w-56`}
+        />
+        <button
+          type="submit"
+          disabled={adding || !emailInput.trim()}
+          className="interactive-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-cta px-4 py-2 text-xs font-semibold text-cta-foreground border border-gold-soft/60 hover:shadow-[var(--glow-gold)] disabled:opacity-50 shrink-0"
+        >
+          {adding ? <Loader2 size={13} className="animate-spin" /> : <MailPlus size={13} />}
+          Tambah Email
+        </button>
+      </form>
+
+      {/* Allowed Emails List */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-[11px] text-muted">
+          <span>
+            Daftar email diizinkan ({settings?.allowed_emails.length ?? 0})
+          </span>
+          {loading && <Loader2 size={12} className="animate-spin" />}
+        </div>
+
+        {settings && settings.allowed_emails.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border px-3 py-4 text-center text-xs text-muted">
+            Belum ada email di daftar undangan.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
+            {settings?.allowed_emails.map((entry) => {
+              const isSelf = normalizedSelf === entry.email.toLowerCase();
+              const isRemoving = removingEmail === entry.email;
+              return (
+                <span
+                  key={entry.email}
+                  className="inline-flex items-center gap-2 rounded-full border border-border bg-parchment/70 dark:bg-background/60 px-3 py-1.5 text-xs"
+                >
+                  <span className="font-medium text-foreground">{entry.email}</span>
+                  {entry.note && (
+                    <span className="text-[10px] text-muted hidden sm:inline">· {entry.note}</span>
+                  )}
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                      entry.has_account
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-primary/12 text-primary'
+                    }`}
+                  >
+                    {entry.has_account ? 'Terdaftar' : 'Menunggu'}
+                  </span>
+                  {!isSelf && (
+                    <button
+                      type="button"
+                      disabled={isRemoving}
+                      onClick={() => void handleRemoveEmail(entry.email)}
+                      aria-label={`Hapus ${entry.email} dari daftar undangan`}
+                      className="text-muted hover:text-rose-600 dark:hover:text-rose-300 disabled:opacity-40"
+                    >
+                      {isRemoving ? <Loader2 size={12} className="animate-spin" /> : <X size={12} />}
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
