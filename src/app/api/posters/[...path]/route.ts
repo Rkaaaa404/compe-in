@@ -3,7 +3,9 @@ import { requireUser } from '@/lib/supabase/auth';
 import { isPosterObjectKey } from '@/lib/utils/posters';
 import { ServiceError, handleRouteError } from '@/lib/services/errors';
 
-const privateHeaders = { 'Cache-Control': 'private, no-store' };
+const privateErrorHeaders = { 'Cache-Control': 'private, no-store' };
+// Poster object keys are immutable UUIDs (<userId>/<uuid>.<ext>), so safe to cache privately in browser.
+const privateImageHeaders = { 'Cache-Control': 'private, max-age=31536000, immutable' };
 
 export async function GET(
   _request: Request,
@@ -32,7 +34,7 @@ export async function GET(
 
     return new Response(data, {
       headers: {
-        ...privateHeaders,
+        ...privateImageHeaders,
         'Content-Type': data.type || 'application/octet-stream',
         'X-Content-Type-Options': 'nosniff',
       },
@@ -41,7 +43,7 @@ export async function GET(
     const response = handleRouteError(err);
     return NextResponse.json(response.body, {
       status: response.status,
-      headers: privateHeaders,
+      headers: privateErrorHeaders,
     });
   }
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
 import { getPosterUrl, isPosterObjectKey } from '@/lib/utils/posters';
+import { compressPosterImage } from '@/lib/utils/image-compression';
 import {
   CATEGORY_LABELS,
   LEVEL_LABELS,
@@ -232,7 +233,7 @@ export function CompetitionForm({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const allowedMimes: Record<string, string> = {
+    const allowedMimes: Record<string, 'jpg' | 'png' | 'webp' | 'gif'> = {
       'image/jpeg': 'jpg',
       'image/png': 'png',
       'image/webp': 'webp',
@@ -265,12 +266,14 @@ export function CompetitionForm({
         throw new Error('Anda harus masuk terlebih dahulu untuk mengunggah poster.');
       }
 
-      const filePath = `${user.id}/${crypto.randomUUID()}.${ext}`;
+      // Auto-resize (max 1200px) & compress to WebP (< ~350 KB) before upload
+      const compressed = await compressPosterImage(file, ext);
+      const filePath = `${user.id}/${crypto.randomUUID()}.${compressed.ext}`;
 
       const { data: uploadData, error: uploadErr } = await supabase.storage
         .from('competition-posters')
-        .upload(filePath, file, {
-          contentType: file.type,
+        .upload(filePath, compressed.blob, {
+          contentType: compressed.contentType,
           upsert: false,
         });
 
