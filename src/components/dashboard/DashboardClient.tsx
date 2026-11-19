@@ -9,7 +9,6 @@ import {
   type CompetitionCard as CompetitionCardType,
   type CompetitionCategory,
   type CompetitionLevel,
-  type CompetitionStatus,
   type Competition,
   type Stage,
 } from '@/types';
@@ -21,6 +20,16 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
+
+type DashboardStatusFilter = 'all' | 'registration_open' | 'upcoming' | 'ongoing' | 'ended';
+
+const DASHBOARD_STATUS_OPTIONS: { value: DashboardStatusFilter; label: string }[] = [
+  { value: 'all', label: 'Semua Status' },
+  { value: 'registration_open', label: 'Pendaftaran Dibuka' },
+  { value: 'upcoming', label: STATUS_LABELS.upcoming },
+  { value: 'ongoing', label: STATUS_LABELS.ongoing },
+  { value: 'ended', label: STATUS_LABELS.ended },
+];
 
 interface UpcomingItem {
   competition: Competition;
@@ -42,9 +51,7 @@ export function DashboardClient({
   const [selectedCategory, setSelectedCategory] = useState<
     CompetitionCategory | 'all'
   >('all');
-  const [selectedStatus, setSelectedStatus] = useState<
-    CompetitionStatus | 'all'
-  >('all');
+  const [selectedStatus, setSelectedStatus] = useState<DashboardStatusFilter>('all');
   const [selectedLevel, setSelectedLevel] = useState<
     CompetitionLevel | 'all'
   >('all');
@@ -82,7 +89,11 @@ export function DashboardClient({
     }
 
     // Status filter
-    if (selectedStatus !== 'all') {
+    if (selectedStatus === 'registration_open') {
+      result = result.filter(
+        (c) => c.status === 'open' || c.status === 'closing_soon'
+      );
+    } else if (selectedStatus !== 'all') {
       result = result.filter((c) => c.status === selectedStatus);
     }
 
@@ -239,14 +250,13 @@ export function DashboardClient({
               <select
                 value={selectedStatus}
                 onChange={(e) =>
-                  setSelectedStatus(e.target.value as CompetitionStatus | 'all')
+                  setSelectedStatus(e.target.value as DashboardStatusFilter)
                 }
                 className="w-full sm:w-auto px-3 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
               >
-                <option value="all">Semua Status</option>
-                {Object.entries(STATUS_LABELS).map(([val, label]) => (
-                  <option key={val} value={val}>
-                    {label}
+                {DASHBOARD_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
