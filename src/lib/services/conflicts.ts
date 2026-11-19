@@ -18,8 +18,10 @@ const DONE_STATUS_SET = new Set<string>(FOLLOW_STATUS_GROUPS.done);
 
 export function computeTimeConflicts(
   joined: JoinedCompetition[],
-  newCompetition?: CompetitionWithStages | null
+  newCompetition?: CompetitionWithStages | null,
+  now: Date = new Date()
 ): ConflictCheckResult {
+  const nowMs = now.getTime();
   interface CompStages {
     id: string;
     name: string;
@@ -73,7 +75,7 @@ export function computeTimeConflicts(
               const overlapStartMs = Math.max(aStartMs, bStartMs);
               const overlapEndMs = Math.min(aEndMs, bEndMs);
 
-              if (overlapEndMs > overlapStartMs) {
+              if (overlapEndMs > overlapStartMs && overlapEndMs >= nowMs) {
                 conflicts.push({
                   competition_a: { id: a.id, name: a.name, slug: a.slug },
                   competition_b: { id: b.id, name: b.name, slug: b.slug },
