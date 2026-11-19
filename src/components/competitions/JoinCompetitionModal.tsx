@@ -433,7 +433,7 @@ function JoinCompetitionDialog({
             {competition.stages.length > 1 && (
               <div className="space-y-1">
                 <label htmlFor="join-current-stage" className="text-xs font-semibold text-foreground flex items-center justify-between">
-                  <span>Tahap / Babak Saat Ini</span>
+                  <span>Babak Aktif Saat Ini</span>
                   <span className="text-[11px] text-muted font-normal">Opsional</span>
                 </label>
                 <select
@@ -442,7 +442,7 @@ function JoinCompetitionDialog({
                   onChange={(e) => setActiveStageId(e.target.value)}
                   className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:border-accent focus:outline-none"
                 >
-                  <option value="">Belum ditentukan</option>
+                  <option value="">Pilih babak saat ini</option>
                   {[...competition.stages]
                     .sort((a, b) => a.sort_order - b.sort_order)
                     .map((st) => (
@@ -451,6 +451,11 @@ function JoinCompetitionDialog({
                       </option>
                     ))}
                 </select>
+                {progressStatus === 'advanced' && (
+                  <p className="text-[11px] text-muted">
+                    Pilih babak tujuan yang berhasil dimasuki (mis. Top 60, Semifinal, Final).
+                  </p>
+                )}
               </div>
             )}
 

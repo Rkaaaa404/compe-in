@@ -139,3 +139,39 @@ export function isDataStale(
   const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
   return now.getTime() - verifiedMs > thirtyDaysMs;
 }
+
+/**
+ * Determine the next active round/stage when a participant advances from their
+ * current stage (skips pure `announcement` milestones to land on the actual
+ * qualifying round, e.g. Top 60 training, Semifinal, or Final).
+ */
+export function getNextStageAfter(
+  stages: Stage[],
+  currentStageId: string | null
+): Stage | null {
+  if (!stages || stages.length === 0) return null;
+
+  const sorted = [...stages].sort((a, b) => a.sort_order - b.sort_order);
+
+  if (currentStageId) {
+    const cur = sorted.find((s) => s.id === currentStageId);
+    if (cur) {
+      const after = sorted.filter((s) => s.sort_order > cur.sort_order);
+      if (after.length === 0) return null;
+      return after.find((s) => s.type !== 'announcement') ?? after[0];
+    }
+  }
+
+  // No current stage recorded yet: advance past the initial submission (or
+  // registration if no submission stage exists) and any announcement milestone.
+  const firstSubIdx = sorted.findIndex((s) => s.type === 'submission');
+  const firstRegIdx = sorted.findIndex((s) => s.type === 'registration');
+  const baseIdx = firstSubIdx >= 0 ? firstSubIdx : firstRegIdx;
+  const candidates = baseIdx >= 0 ? sorted.slice(baseIdx + 1) : sorted;
+  return (
+    candidates.find((s) => s.type !== 'announcement' && s.type !== 'registration') ??
+    candidates.find((s) => s.type !== 'announcement') ??
+    candidates[0] ??
+    null
+  );
+}

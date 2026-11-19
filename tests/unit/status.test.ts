@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeStatus, isDataStale, getNearestDeadline } from '@/lib/utils/status';
+import { computeStatus, isDataStale, getNearestDeadline, getNextStageAfter } from '@/lib/utils/status';
 import type { Stage } from '@/types';
 
 function createStage(overrides: Partial<Stage>): Stage {
@@ -181,6 +181,26 @@ describe('Competition Status & Staleness Computation', () => {
       });
       const nearest = getNearestDeadline([exactEndStage], frozenNow);
       expect(nearest).toBeNull();
+    });
+  });
+
+  describe('getNextStageAfter', () => {
+    const multiStages: Stage[] = [
+      createStage({ id: 'reg', name: 'Pendaftaran', type: 'registration', sort_order: 0 }),
+      createStage({ id: 'sub', name: 'Seleksi Substansi', type: 'submission', sort_order: 1 }),
+      createStage({ id: 'ann', name: 'Pengumuman Top 60', type: 'announcement', sort_order: 2 }),
+      createStage({ id: 'top60', name: 'Essential Training (60 Tim)', type: 'event', sort_order: 3 }),
+      createStage({ id: 'final', name: 'Grand Final', type: 'event', sort_order: 4 }),
+    ];
+
+    it('advances from current submission stage past announcement to next qualifying round', () => {
+      expect(getNextStageAfter(multiStages, 'sub')?.id).toBe('top60');
+      expect(getNextStageAfter(multiStages, 'top60')?.id).toBe('final');
+      expect(getNextStageAfter(multiStages, 'final')).toBeNull();
+    });
+
+    it('picks first post-selection round when currentStageId is null', () => {
+      expect(getNextStageAfter(multiStages, null)?.id).toBe('top60');
     });
   });
 });

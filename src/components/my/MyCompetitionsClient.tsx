@@ -18,6 +18,7 @@ import {
 import type { JoinedCompetition, TimeConflict, FollowStatus } from '@/types';
 import { GanttTimeline } from '@/components/timeline/GanttTimeline';
 import { formatIDR, formatDate, daysUntil } from '@/lib/utils/dates';
+import { getNextStageAfter } from '@/lib/utils/status';
 import {
   CATEGORY_LABELS,
   FOLLOW_STATUSES,
@@ -146,6 +147,54 @@ export function MyCompetitionsClient({
         return copy;
       });
       setStatusError(err instanceof Error ? err.message : 'Gagal memperbarui tahap');
+    } finally {
+      setSavingStatusId(null);
+    }
+  };
+
+  const handleAdvanceStage = async (item: JoinedCompetition) => {
+    const compId = item.competition.id;
+    const curStageId = stageOf(item);
+    const nextStage = getNextStageAfter(item.stages, curStageId);
+    const prevStatus = statusOverrides[compId];
+    const hadStageOverride = compId in stageOverrides;
+    const prevStage = stageOverrides[compId];
+
+    setStatusOverrides((cur) => ({ ...cur, [compId]: 'advanced' }));
+    if (nextStage) {
+      setStageOverrides((cur) => ({ ...cur, [compId]: nextStage.id }));
+    }
+    setSavingStatusId(compId);
+    setStatusError(null);
+    try {
+      const res = await fetch('/api/my/competitions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          competitionId: compId,
+          progressStatus: 'advanced',
+          ...(nextStage ? { currentStageId: nextStage.id } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Gagal memperbarui progres');
+      router.refresh();
+    } catch (err: unknown) {
+      setStatusOverrides((cur) => {
+        const copy = { ...cur };
+        if (prevStatus) copy[compId] = prevStatus;
+        else delete copy[compId];
+        return copy;
+      });
+      if (nextStage) {
+        setStageOverrides((cur) => {
+          const copy = { ...cur };
+          if (hadStageOverride) copy[compId] = prevStage ?? null;
+          else delete copy[compId];
+          return copy;
+        });
+      }
+      setStatusError(err instanceof Error ? err.message : 'Gagal memperbarui progres');
     } finally {
       setSavingStatusId(null);
     }
@@ -498,14 +547,37 @@ export function MyCompetitionsClient({
                           <span>→ {FOLLOW_STATUS_LABELS[NEXT_STEP_STATUS[statusOf(item)]!]}</span>
                         </button>
                       )}
+
+                      {statusOf(item) === 'submitted' && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={savingStatusId === comp.id}
+                            onClick={() => handleAdvanceStage(item)}
+                            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 transition-colors hover:bg-emerald-500/20 disabled:opacity-60"
+                            title="Konfirmasi lolos dan lanjut ke babak berikutnya"
+                          >
+                            <span>✓ Lolos</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingStatusId === comp.id}
+                            onClick={() => handleStatusChange(comp.id, 'not_selected')}
+                            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-border bg-surface-hover/50 px-2 text-[11px] font-medium text-muted transition-colors hover:border-rose-500/40 hover:text-rose-500 disabled:opacity-60"
+                            title="Tandai belum lolos"
+                          >
+                            <span>✗ Belum Lolos</span>
+                          </button>
+                        </>
+                      )}
                     </div>
 
                     {item.stages.length > 1 && (
-                      <div className="pt-0.5">
+                      <div className="pt-0.5 space-y-1">
                         <label className="flex items-center gap-2 text-xs">
-                          <span className="text-[11px] text-muted shrink-0">Tahap:</span>
+                          <span className="text-[11px] text-muted shrink-0">Babak Aktif:</span>
                           <select
-                            aria-label="Tahap atau babak saat ini"
+                            aria-label="Babak atau tahap aktif saat ini"
                             value={stageOf(item) ?? ''}
                             disabled={savingStatusId === comp.id}
                             onChange={(e) =>
@@ -513,7 +585,7 @@ export function MyCompetitionsClient({
                             }
                             className="min-h-[30px] flex-1 min-w-0 rounded-lg border border-border bg-surface px-2 text-[11px] font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60"
                           >
-                            <option value="">Belum ditentukan</option>
+                            <option value="">Pilih babak saat ini</option>
                             {item.stages.map((st) => (
                               <option key={st.id} value={st.id}>
                                 {st.name}
@@ -521,6 +593,11 @@ export function MyCompetitionsClient({
                             ))}
                           </select>
                         </label>
+                        {statusOf(item) === 'advanced' && (
+                          <p className="text-[10px] text-muted leading-tight">
+                            Pilih babak tujuan yang berhasil dimasuki (mis. Top 60 / Semifinal / Final).
+                          </p>
+                        )}
                       </div>
                     )}
 

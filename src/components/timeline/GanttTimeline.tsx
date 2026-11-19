@@ -441,8 +441,9 @@ export function GanttTimeline({
 
                           {onStageChange && item.stages.length > 1 && (
                             <label className="mt-1 block">
-                              <span className="sr-only">Tahap saat ini</span>
+                              <span className="sr-only">Babak aktif saat ini</span>
                               <select
+                                aria-label="Babak atau tahap aktif saat ini"
                                 value={currentStageId ?? ''}
                                 disabled={savingStatusId === comp.id}
                                 onChange={(e) =>
@@ -450,7 +451,7 @@ export function GanttTimeline({
                                 }
                                 className="w-full rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] font-medium text-muted focus:outline-none focus:ring-1 focus:ring-accent/40 disabled:opacity-60"
                               >
-                                <option value="">Tahap: Belum dipilih</option>
+                                <option value="">Babak Aktif: Belum dipilih</option>
                                 {item.stages.map((st) => (
                                   <option key={st.id} value={st.id}>
                                     {st.name}
