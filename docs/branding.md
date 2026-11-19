@@ -13,15 +13,15 @@ Compe-In memadukan produktivitas yang tenang dengan sentuhan **Pastel Watercolor
 ### Light Mode — *Soft Pearl & Watercolor Wash*
 | Token | Hex | Kegunaan |
 |---|---|---|
-| `--background` | `#faf8fc` | Latar utama bernuansa pearl-lavender hangat |
+| `--background` | `#faf7fc` | Latar utama bernuansa pearl-lavender hangat |
 | `--surface` | `#ffffff` | Kartu, navbar, modal |
-| `--surface-hover` | `#f2edf7` | Hover state & area sekunder |
+| `--surface-hover` | `#f1eaf8` | Hover state & area sekunder |
 | `--popover` | `#ffffff` | Tooltip & dropdown mengambang (100% solid) |
-| `--border-color` | `#e5ddf0` | Garis pemisah & border kartu |
-| `--foreground` | `#2a2438` | Teks utama (plum-charcoal kontras tinggi) |
-| `--muted` | `#6d6480` | Teks sekunder & label |
-| `--primary` | `#7c6ba8` | Aksen merek utama (Dusty Lavender-Iris) |
-| `--accent` | `#5f9b93` | Aksen interaktif & CTA (Muted Sage-Eucalyptus) |
+| `--border-color` | `#dcd0ec` | Garis pemisah & border kartu |
+| `--foreground` | `#231d30` | Teks utama (plum-charcoal kontras tinggi) |
+| `--muted` | `#514963` | Teks sekunder & label (WCAG AA) |
+| `--primary` | `#5b478e` | Aksen merek utama (Deep Dusty Iris) |
+| `--accent` | `#2b756c` | Aksen interaktif & CTA (Deep Sage-Eucalyptus) |
 
 ### Dark Mode — *Midnight Velvet & Aurora Wash*
 | Token | Hex | Kegunaan |

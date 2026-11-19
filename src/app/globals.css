@@ -49,30 +49,31 @@
    Light Mode — Soft Pearl & Watercolor Wash (default)
    -------------------------------------------------------------------------- */
 :root {
-  --background: #faf8fc;
-  --foreground: #2a2438;
+  --background: #faf7fc;
+  --foreground: #231d30;
   --surface: #ffffff;
-  --surface-hover: #f2edf7;
+  --surface-hover: #f1eaf8;
   --popover: #ffffff;
-  --popover-fg: #2a2438;
-  --border-color: #e5ddf0;
-  --muted: #6d6480;
+  --popover-fg: #231d30;
+  --border-color: #dcd0ec;
+  --muted: #514963;
 
-  --primary: #7c6ba8;
-  --primary-hover: #685796;
+  --primary: #5b478e;
+  --primary-hover: #4a3878;
   --primary-fg: #ffffff;
-  --accent: #5f9b93;
-  --accent-hover: #4e857d;
+  --accent: #2b756c;
+  --accent-hover: #216058;
   --accent-fg: #ffffff;
 
-  --status-open: #4d9b7c;
-  --status-closing: #c98a3b;
-  --status-ongoing: #7c6ba8;
-  --status-ended: #948ca3;
+  --status-open: #15803d;
+  --status-closing: #b45309;
+  --status-ongoing: #5b478e;
+  --status-ended: #64748b;
 
-  --wc-wash-1: rgba(182, 168, 230, 0.16);
-  --wc-wash-2: rgba(132, 189, 181, 0.14);
-  --wc-wash-3: rgba(232, 168, 160, 0.11);
+  --wc-wash-1: rgba(196, 181, 245, 0.42);
+  --wc-wash-2: rgba(145, 222, 211, 0.36);
+  --wc-wash-3: rgba(247, 194, 186, 0.30);
+  --wc-wash-4: rgba(248, 226, 178, 0.26);
 }
 
 /* --------------------------------------------------------------------------
@@ -101,9 +102,10 @@
     --status-ongoing: #b6a8e6;
     --status-ended: #736b87;
 
-    --wc-wash-1: rgba(182, 168, 230, 0.08);
-    --wc-wash-2: rgba(132, 189, 181, 0.06);
-    --wc-wash-3: rgba(232, 168, 160, 0.05);
+    --wc-wash-1: rgba(182, 168, 230, 0.14);
+    --wc-wash-2: rgba(132, 189, 181, 0.11);
+    --wc-wash-3: rgba(232, 168, 160, 0.09);
+    --wc-wash-4: rgba(240, 212, 160, 0.06);
   }
 }
 
@@ -129,9 +131,10 @@
   --status-ongoing: #b6a8e6;
   --status-ended: #736b87;
 
-  --wc-wash-1: rgba(182, 168, 230, 0.08);
-  --wc-wash-2: rgba(132, 189, 181, 0.06);
-  --wc-wash-3: rgba(232, 168, 160, 0.05);
+  --wc-wash-1: rgba(182, 168, 230, 0.14);
+  --wc-wash-2: rgba(132, 189, 181, 0.11);
+  --wc-wash-3: rgba(232, 168, 160, 0.09);
+  --wc-wash-4: rgba(240, 212, 160, 0.06);
 }
 
 /* --------------------------------------------------------------------------
@@ -140,9 +143,10 @@
 body {
   background-color: var(--background);
   background-image:
-    radial-gradient(46rem 34rem at 6% -6%, var(--wc-wash-1), transparent 70%),
-    radial-gradient(40rem 30rem at 94% 4%, var(--wc-wash-2), transparent 70%),
-    radial-gradient(36rem 28rem at 52% 104%, var(--wc-wash-3), transparent 72%);
+    radial-gradient(52rem 38rem at 8% 4%, var(--wc-wash-1), transparent 68%),
+    radial-gradient(46rem 34rem at 92% 10%, var(--wc-wash-2), transparent 68%),
+    radial-gradient(42rem 32rem at 20% 72%, var(--wc-wash-3), transparent 70%),
+    radial-gradient(44rem 34rem at 84% 88%, var(--wc-wash-4), transparent 70%);
   background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans);

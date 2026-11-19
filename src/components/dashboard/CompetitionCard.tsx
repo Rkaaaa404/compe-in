@@ -78,16 +78,16 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
             <div className="shrink-0">
               <span
                 className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border inline-block whitespace-nowrap ${competition.status === 'upcoming'
-                    ? 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30'
+                    ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30'
                     : competition.status === 'open'
-                      ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                       : competition.status === 'closing_soon'
-                        ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
                         : competition.status === 'ongoing'
                           ? 'bg-primary/15 text-primary border-primary/30'
                           : competition.status === 'unscheduled'
-                            ? 'bg-zinc-500/20 text-zinc-300 border-zinc-500/30'
-                            : 'bg-slate-500/20 text-slate-400 border-slate-500/30'
+                            ? 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/30'
+                            : 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30'
                   }`}
               >
                 ● {STATUS_LABELS[competition.status]}
