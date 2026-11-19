@@ -115,11 +115,18 @@ function JoinCompetitionDialog({
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.conflicts) {
-          const relevant = data.conflicts.filter(
-            (c: TimeConflict) =>
-              c.competition_a.id === competition.id ||
-              c.competition_b.id === competition.id
-          );
+          const relevant = data.conflicts
+            .filter(
+              (c: TimeConflict) =>
+                c.competition_a.id === competition.id ||
+                c.competition_b.id === competition.id
+            )
+            .sort((a: TimeConflict, b: TimeConflict) => {
+              const startA = new Date(a.overlap_start).getTime();
+              const startB = new Date(b.overlap_start).getTime();
+              if (startA !== startB) return startA - startB;
+              return new Date(a.overlap_end).getTime() - new Date(b.overlap_end).getTime();
+            });
           setConflicts(relevant);
         } else {
           setConflictError(data.error || 'Pemeriksaan bentrok tidak dapat diselesaikan');
@@ -327,7 +334,7 @@ function JoinCompetitionDialog({
                 <p className="text-[11px] opacity-90">
                   Tahapan wajib hadir pada kompetisi ini bersinggungan dengan kompetisi lain yang sudah Anda ikuti:
                 </p>
-                <div className="space-y-1 pt-1">
+                <div className="space-y-1.5 pt-1">
                   {conflicts.map((c) => {
                     // The API orders pairs arbitrarily; show this competition's stage first.
                     const isA = c.competition_a.id === competition.id;
@@ -337,10 +344,17 @@ function JoinCompetitionDialog({
                     return (
                       <div
                         key={`${ownStage.id}-${otherStage.id}`}
-                        className="rounded-md bg-amber-500/10 border border-amber-500/20 p-2 text-[11px]"
+                        className="rounded-lg bg-amber-500/10 border border-amber-500/20 p-2.5 text-[11px] space-y-1"
                       >
-                        <span className="font-semibold">{ownStage.name}</span> bersinggungan dengan{' '}
-                        <span className="font-semibold">{otherStage.name}</span> ({otherCompetition.name})
+                        <div className="flex items-center justify-between text-muted gap-2">
+                          <span className="font-semibold text-foreground truncate">{ownStage.name}</span>
+                          <span className="text-[10px] shrink-0 font-medium">
+                            {formatDate(c.overlap_start)} - {formatDate(c.overlap_end)}
+                          </span>
+                        </div>
+                        <div className="text-muted truncate">
+                          Bersinggungan dengan <strong className="text-foreground">{otherStage.name}</strong> ({otherCompetition.name})
+                        </div>
                       </div>
                     );
                   })}

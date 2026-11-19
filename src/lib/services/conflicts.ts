@@ -104,6 +104,26 @@ export function computeTimeConflicts(
     }
   }
 
+  // Sort conflicts chronologically by closest schedule to today:
+  // 1. Earlier overlap_start (ongoing or nearest upcoming) comes first
+  // 2. Tie-break by overlap_end ascending
+  // 3. Deterministic tie-break by competition and stage names
+  conflicts.sort((a, b) => {
+    const startA = new Date(a.overlap_start).getTime();
+    const startB = new Date(b.overlap_start).getTime();
+    if (startA !== startB) {
+      return startA - startB;
+    }
+    const endA = new Date(a.overlap_end).getTime();
+    const endB = new Date(b.overlap_end).getTime();
+    if (endA !== endB) {
+      return endA - endB;
+    }
+    const compOrder = a.competition_a.name.localeCompare(b.competition_a.name);
+    if (compOrder !== 0) return compOrder;
+    return a.stage_a.name.localeCompare(b.stage_a.name);
+  });
+
   return {
     has_conflicts: conflicts.length > 0,
     conflicts,

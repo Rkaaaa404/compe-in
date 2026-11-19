@@ -191,4 +191,134 @@ describe('Time Conflict Detection Rules', () => {
     expect(result.has_conflicts).toBe(false);
     expect(result.conflicts).toHaveLength(0);
   });
+
+  it('sorts conflicts chronologically from nearest to furthest from now regardless of evaluation order', () => {
+    const now = new Date('2026-11-19T00:00:00.000Z');
+
+    // Comp 1 and Comp 2: distant future (May 2027)
+    // Comp 1 and Comp 3: nearest future (Nov 21, 2026)
+    // Comp 2 and Comp 3: medium future (Dec 15, 2026)
+    // Comp 3 and Comp 4: active today (Nov 19, 2026)
+    const c1 = makeJoined('c1', 'registered', [
+      makeStage({
+        id: 'c1-distant',
+        competition_id: 'c1',
+        start_date: '2027-05-01T10:00:00.000Z',
+        end_date: '2027-05-01T12:00:00.000Z',
+      }),
+      makeStage({
+        id: 'c1-near',
+        competition_id: 'c1',
+        start_date: '2026-11-21T10:00:00.000Z',
+        end_date: '2026-11-21T12:00:00.000Z',
+      }),
+    ]);
+
+    const c2 = makeJoined('c2', 'registered', [
+      makeStage({
+        id: 'c2-distant',
+        competition_id: 'c2',
+        start_date: '2027-05-01T11:00:00.000Z',
+        end_date: '2027-05-01T13:00:00.000Z',
+      }),
+      makeStage({
+        id: 'c2-medium',
+        competition_id: 'c2',
+        start_date: '2026-12-15T09:00:00.000Z',
+        end_date: '2026-12-15T11:00:00.000Z',
+      }),
+    ]);
+
+    const c3 = makeJoined('c3', 'registered', [
+      makeStage({
+        id: 'c3-near',
+        competition_id: 'c3',
+        start_date: '2026-11-21T11:00:00.000Z',
+        end_date: '2026-11-21T13:00:00.000Z',
+      }),
+      makeStage({
+        id: 'c3-medium',
+        competition_id: 'c3',
+        start_date: '2026-12-15T10:00:00.000Z',
+        end_date: '2026-12-15T12:00:00.000Z',
+      }),
+      makeStage({
+        id: 'c3-today',
+        competition_id: 'c3',
+        start_date: '2026-11-19T08:00:00.000Z',
+        end_date: '2026-11-19T14:00:00.000Z',
+      }),
+    ]);
+
+    const c4 = makeJoined('c4', 'registered', [
+      makeStage({
+        id: 'c4-today',
+        competition_id: 'c4',
+        start_date: '2026-11-19T10:00:00.000Z',
+        end_date: '2026-11-19T16:00:00.000Z',
+      }),
+    ]);
+
+    const result = computeTimeConflicts([c1, c2, c3, c4], null, now);
+    expect(result.has_conflicts).toBe(true);
+    expect(result.conflicts).toHaveLength(4);
+
+    // 1st: today (Nov 19)
+    expect(result.conflicts[0].overlap_start).toBe('2026-11-19T10:00:00.000Z');
+    expect(result.conflicts[0].stage_a.id).toBe('c3-today');
+    expect(result.conflicts[0].stage_b.id).toBe('c4-today');
+
+    // 2nd: nearest future (Nov 21)
+    expect(result.conflicts[1].overlap_start).toBe('2026-11-21T11:00:00.000Z');
+    expect(result.conflicts[1].stage_a.id).toBe('c1-near');
+    expect(result.conflicts[1].stage_b.id).toBe('c3-near');
+
+    // 3rd: medium future (Dec 15)
+    expect(result.conflicts[2].overlap_start).toBe('2026-12-15T10:00:00.000Z');
+    expect(result.conflicts[2].stage_a.id).toBe('c2-medium');
+    expect(result.conflicts[2].stage_b.id).toBe('c3-medium');
+
+    // 4th: distant future (May 2027)
+    expect(result.conflicts[3].overlap_start).toBe('2027-05-01T11:00:00.000Z');
+    expect(result.conflicts[3].stage_a.id).toBe('c1-distant');
+    expect(result.conflicts[3].stage_b.id).toBe('c2-distant');
+  });
+
+  it('tie-breaks conflicts sharing the same overlap_start by overlap_end ascending', () => {
+    const now = new Date('2026-11-19T00:00:00.000Z');
+
+    const c1 = makeJoined('c1', 'registered', [
+      makeStage({
+        id: 's-long',
+        competition_id: 'c1',
+        start_date: '2026-11-25T10:00:00.000Z',
+        end_date: '2026-11-25T18:00:00.000Z',
+      }),
+      makeStage({
+        id: 's-short',
+        competition_id: 'c1',
+        start_date: '2026-11-25T10:00:00.000Z',
+        end_date: '2026-11-25T12:00:00.000Z',
+      }),
+    ]);
+
+    const c2 = makeJoined('c2', 'registered', [
+      makeStage({
+        id: 's2',
+        competition_id: 'c2',
+        start_date: '2026-11-25T09:00:00.000Z',
+        end_date: '2026-11-25T20:00:00.000Z',
+      }),
+    ]);
+
+    const result = computeTimeConflicts([c1, c2], null, now);
+    expect(result.has_conflicts).toBe(true);
+    expect(result.conflicts).toHaveLength(2);
+
+    // Both start at 10:00, but s-short ends at 12:00 while s-long ends at 18:00
+    expect(result.conflicts[0].overlap_start).toBe('2026-11-25T10:00:00.000Z');
+    expect(result.conflicts[0].overlap_end).toBe('2026-11-25T12:00:00.000Z');
+    expect(result.conflicts[1].overlap_start).toBe('2026-11-25T10:00:00.000Z');
+    expect(result.conflicts[1].overlap_end).toBe('2026-11-25T18:00:00.000Z');
+  });
 });

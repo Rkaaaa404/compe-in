@@ -46,6 +46,35 @@ const NEXT_STEP_STATUS: Partial<Record<FollowStatus, FollowStatus>> = {
 const DONE_SET = new Set<FollowStatus>(FOLLOW_STATUS_GROUPS.done);
 const WAITING_SET = new Set<FollowStatus>(FOLLOW_STATUS_GROUPS.waiting);
 
+function getConflictUrgency(overlapStart: string, overlapEnd: string) {
+  const now = new Date();
+  const start = new Date(overlapStart);
+  const end = new Date(overlapEnd);
+  if (start <= now && now <= end) {
+    return {
+      text: 'Sedang Berlangsung',
+      badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+    };
+  }
+  const days = daysUntil(overlapStart, now);
+  if (days <= 0) {
+    return {
+      text: 'Hari ini',
+      badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    };
+  }
+  if (days === 1) {
+    return {
+      text: 'Besok',
+      badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    };
+  }
+  return {
+    text: `${days} hari lagi`,
+    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
+  };
+}
+
 interface MyCompetitionsClientProps {
   initialCompetitions: JoinedCompetition[];
   initialConflicts: TimeConflict[];
@@ -206,7 +235,23 @@ export function MyCompetitionsClient({
     (sum, item) => sum + (item.user_competition.fee_paid_idr || 0),
     0
   );
-  const totalConflicts = initialConflicts.length;
+
+  // Memoize sorted conflicts defensively to guarantee closest-schedule-first order
+  const sortedConflicts = useMemo(() => {
+    return [...initialConflicts].sort((a, b) => {
+      const startA = new Date(a.overlap_start).getTime();
+      const startB = new Date(b.overlap_start).getTime();
+      if (startA !== startB) return startA - startB;
+      const endA = new Date(a.overlap_end).getTime();
+      const endB = new Date(b.overlap_end).getTime();
+      if (endA !== endB) return endA - endB;
+      const compOrder = a.competition_a.name.localeCompare(b.competition_a.name);
+      if (compOrder !== 0) return compOrder;
+      return a.stage_a.name.localeCompare(b.stage_a.name);
+    });
+  }, [initialConflicts]);
+
+  const totalConflicts = sortedConflicts.length;
 
   // Find nearest upcoming deadline across active/waiting competitions
   const nearestDeadline = useMemo(() => {
@@ -372,27 +417,35 @@ export function MyCompetitionsClient({
           </p>
 
           <div className="grid gap-2 sm:grid-cols-2">
-            {initialConflicts.map((c, i) => (
-              <div
-                key={i}
-                className="rounded-xl border border-amber-500/30 bg-surface/70 p-3 text-xs space-y-1 shadow-xs"
-              >
-                <div className="flex items-center justify-between font-semibold text-foreground">
-                  <span className="text-amber-600 dark:text-amber-400 font-bold">Bentrok #{i + 1}</span>
-                  <span className="text-[10px] text-muted">
-                    {formatDate(c.overlap_start)} - {formatDate(c.overlap_end)}
-                  </span>
+            {sortedConflicts.map((c, i) => {
+              const urgency = getConflictUrgency(c.overlap_start, c.overlap_end);
+              return (
+                <div
+                  key={`${c.competition_a.id}-${c.competition_b.id}-${c.stage_a.id}-${c.stage_b.id}`}
+                  className="rounded-xl border border-amber-500/30 bg-surface/70 p-3 text-xs space-y-1.5 shadow-xs"
+                >
+                  <div className="flex items-center justify-between font-semibold text-foreground gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-amber-600 dark:text-amber-400 font-bold shrink-0">Bentrok #{i + 1}</span>
+                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border shrink-0 ${urgency.badgeClass}`}>
+                        {urgency.text}
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-muted shrink-0">
+                      {formatDate(c.overlap_start)} - {formatDate(c.overlap_end)}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-muted space-y-0.5">
+                    <p className="truncate">
+                      • <strong className="text-foreground">{c.stage_a.name}</strong> ({c.competition_a.name})
+                    </p>
+                    <p className="truncate">
+                      • <strong className="text-foreground">{c.stage_b.name}</strong> ({c.competition_b.name})
+                    </p>
+                  </div>
                 </div>
-                <div className="text-[11px] text-muted">
-                  <p>
-                    • <strong className="text-foreground">{c.stage_a.name}</strong> ({c.competition_a.name})
-                  </p>
-                  <p>
-                    • <strong className="text-foreground">{c.stage_b.name}</strong> ({c.competition_b.name})
-                  </p>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -469,7 +522,7 @@ export function MyCompetitionsClient({
         /* Gantt Timeline View */
         <GanttTimeline
           competitions={visibleCompetitions}
-          conflicts={initialConflicts}
+          conflicts={sortedConflicts}
           statusOf={statusOf}
           onStatusChange={handleStatusChange}
           stageOf={stageOf}
