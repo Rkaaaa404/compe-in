@@ -52,28 +52,19 @@ function LoginContent() {
       : null);
   return (
     <div className="flex min-h-[85vh] items-center justify-center px-4 py-10">
-      <div className="celestial-card-ornate w-full max-w-md rounded-3xl p-8 sm:p-10 space-y-7 text-center">
+      <div className="celestial-card-ornate animate-fade-up w-full max-w-md rounded-3xl p-8 sm:p-10 space-y-7 text-center">
         {/* Logo & Emblem */}
         <div className="space-y-3">
           <div className="flex justify-center">
-            <BrandLogo size={56} showWordmark={false} />
+            <BrandLogo size={54} showWordmark={false} />
           </div>
-          <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-soft/60 bg-parchment/80 dark:bg-background/60 px-3 py-0.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-primary">
-              <span className="text-gold" aria-hidden="true">✦</span>
-              Selamat Datang
-            </span>
-            <h1 className="font-display text-4xl font-semibold tracking-wide">
-              <span className="text-primary">Compe</span>
-              <span className="text-foreground">-In</span>
-            </h1>
-          </div>
+          <h1 className="font-display text-3xl font-bold tracking-tight">
+            <span className="text-primary">Compe</span>
+            <span className="text-foreground">-In</span>
+          </h1>
           <p className="text-muted text-sm max-w-xs mx-auto">
             Temukan, kelola, dan lacak jadwal kompetisi dalam satu ruang yang tenang dan terpadu.
           </p>
-          <div className="celestial-divider max-w-[180px] mx-auto pt-1" role="separator">
-            <span className="text-xs text-gold select-none" aria-hidden="true">✦</span>
-          </div>
         </div>
 
         {/* Error message */}
@@ -97,7 +88,7 @@ function LoginContent() {
         <button
           onClick={handleLogin}
           disabled={!supabase || isSubmitting}
-          className="w-full flex items-center justify-center gap-3 rounded-full bg-parchment/90 dark:bg-cta border border-gold-soft/70 px-6 py-3.5 text-sm font-semibold text-foreground dark:text-cta-foreground hover:border-gold hover:shadow-[var(--glow-gold)] hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed transition-all min-h-[46px]"
+          className="interactive-press w-full flex items-center justify-center gap-3 rounded-full bg-parchment/90 dark:bg-cta border border-gold-soft/70 px-6 py-3.5 text-sm font-semibold text-foreground dark:text-cta-foreground hover:border-gold hover:shadow-[var(--glow-gold)] hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed min-h-[46px]"
         >
           {/* Google icon */}
           <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">

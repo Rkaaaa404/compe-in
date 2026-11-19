@@ -245,15 +245,11 @@ export function MyCompetitionsClient({
   }, [initialCompetitions, statusOverrides]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 animate-fade-up">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-soft/60 bg-parchment/80 dark:bg-surface/90 px-3 py-0.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-primary">
-            <span className="text-gold" aria-hidden="true">✦</span>
-            Ruang Kompetisi
-          </span>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-wide text-foreground flex items-center gap-2.5">
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
             <Trophy className="text-gold h-7 w-7 shrink-0" />
             Kompetisi Saya
           </h1>
@@ -266,7 +262,7 @@ export function MyCompetitionsClient({
         <div className="flex w-full sm:w-auto items-center rounded-full border border-gold-soft/50 bg-parchment/70 dark:bg-surface p-1 text-xs font-semibold">
           <button
             onClick={() => setActiveTab('timeline')}
-            className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 transition-all ${
+            className={`interactive-press flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 ${
               activeTab === 'timeline'
                 ? 'bg-cta text-cta-foreground shadow-xs'
                 : 'text-muted hover:text-foreground'
@@ -277,7 +273,7 @@ export function MyCompetitionsClient({
           </button>
           <button
             onClick={() => setActiveTab('list')}
-            className={`flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 transition-all ${
+            className={`interactive-press flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 ${
               activeTab === 'list'
                 ? 'bg-cta text-cta-foreground shadow-xs'
                 : 'text-muted hover:text-foreground'

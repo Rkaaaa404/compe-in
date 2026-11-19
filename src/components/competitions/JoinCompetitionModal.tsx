@@ -266,7 +266,7 @@ function JoinCompetitionDialog({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="celestial-card-ornate relative w-full max-h-[90vh] overflow-y-auto rounded-2xl !bg-popover p-6 shadow-2xl transition-all space-y-5"
+        className="celestial-card-ornate animate-scale-in relative w-full max-h-[90vh] overflow-y-auto rounded-2xl !bg-popover p-6 shadow-2xl space-y-5"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3">

@@ -19,12 +19,11 @@ export function UpcomingDeadlinesBar({ items }: UpcomingDeadlinesBarProps) {
   return (
     <div className="celestial-card-ornate rounded-2xl p-5 sm:p-6 space-y-3.5">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-2">
-          <span className="text-gold" aria-hidden="true">✦</span>
-          <Flame size={15} className="text-amber-600 dark:text-amber-300" />
-          <span className="tracking-wide">Batas Waktu Terdekat</span>
+        <h3 className="font-display text-sm sm:text-base font-semibold text-foreground flex items-center gap-2">
+          <Flame size={16} className="text-amber-600 dark:text-amber-300" />
+          <span>Batas Waktu Terdekat</span>
         </h3>
-        <span className="text-[11px] text-muted hidden sm:inline italic font-display text-sm">
+        <span className="text-xs text-muted hidden sm:inline">
           Jangan sampai terlewat jadwal registrasi
         </span>
       </div>
@@ -38,7 +37,7 @@ export function UpcomingDeadlinesBar({ items }: UpcomingDeadlinesBarProps) {
             <Link
               key={stage.id}
               href={`/competitions/${competition.slug}`}
-              className="flex items-center justify-between p-3.5 rounded-xl bg-parchment/60 dark:bg-background/60 border border-border hover:border-gold hover:shadow-[var(--glow-gold)] transition-all group"
+              className="interactive-press flex items-center justify-between p-3.5 rounded-xl bg-parchment/60 dark:bg-background/60 border border-border hover:border-gold hover:shadow-[var(--glow-gold)] group"
             >
               <div className="min-w-0 flex-1 mr-2">
                 <h4 className="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">

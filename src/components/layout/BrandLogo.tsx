@@ -18,7 +18,7 @@ export function BrandLogo({
       <svg
         width={size}
         height={size}
-        viewBox="0 0 40 40"
+        viewBox="0 0 36 36"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
@@ -26,89 +26,56 @@ export function BrandLogo({
       >
         <defs>
           <linearGradient
-            id={`${gradId}-wash`}
-            x1="4"
-            y1="4"
-            x2="36"
-            y2="36"
+            id={`${gradId}-bg`}
+            x1="2"
+            y1="2"
+            x2="34"
+            y2="34"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0%" stopColor="#9f90e8" />
-            <stop offset="52%" stopColor="#e8a7c4" />
-            <stop offset="100%" stopColor="#82c9b4" />
-          </linearGradient>
-          <linearGradient
-            id={`${gradId}-gold`}
-            x1="4"
-            y1="4"
-            x2="36"
-            y2="36"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0%" stopColor="#efe0b6" />
-            <stop offset="50%" stopColor="#d6bc7c" />
-            <stop offset="100%" stopColor="#b8944f" />
+            <stop offset="0%" stopColor="#8a7de0" />
+            <stop offset="52%" stopColor="#cf92b8" />
+            <stop offset="100%" stopColor="#7dc4b2" />
           </linearGradient>
         </defs>
 
-        {/* Outer champagne-gold celestial ring */}
-        <circle
-          cx="20"
-          cy="20"
-          r="18.2"
-          stroke={`url(#${gradId}-gold)`}
-          strokeWidth="1.4"
-          strokeOpacity="0.92"
-        />
+        {/* Soft-squircle pastel emblem */}
+        <rect x="2" y="2" width="32" height="32" rx="10" fill={`url(#${gradId}-bg)`} />
 
-        {/* Pastel watercolor medallion */}
-        <circle cx="20" cy="20" r="15.6" fill={`url(#${gradId}-wash)`} />
-
-        {/* Subtle inner hairline ring */}
-        <circle
-          cx="20"
-          cy="20"
-          r="13.4"
+        {/* Subtle warm ivory inner hairline frame */}
+        <rect
+          x="4.25"
+          y="4.25"
+          width="27.5"
+          height="27.5"
+          rx="7.75"
           stroke="#fffdf7"
-          strokeWidth="0.8"
-          strokeOpacity="0.55"
+          strokeOpacity="0.45"
+          strokeWidth="0.9"
         />
 
-        {/* 4-point celestial star crown */}
+        {/* Geometric ascending crest / minimalist trophy-ribbon */}
         <path
-          d="M20 7.5L21 10.3L23.8 11.3L21 12.3L20 15.1L19 12.3L16.2 11.3L19 10.3L20 7.5Z"
-          fill="#fffdf7"
-          fillOpacity="0.96"
-        />
-
-        {/* Minimalist trophy chalice */}
-        <path
-          d="M14.8 16.4h10.4v3.4a5.2 5.2 0 0 1-10.4 0v-3.4Z"
+          d="M11.5 23.5L15 13.5L18 17.5L21 12L24.5 23.5"
           stroke="#fffdf7"
-          strokeWidth="1.9"
+          strokeWidth="2.2"
+          strokeLinecap="round"
           strokeLinejoin="round"
         />
         <path
-          d="M14.8 17.6h-1.8a1.6 1.6 0 0 0-1.6 1.6v.3a2.4 2.4 0 0 0 2.4 2.4h1M25.2 17.6h1.8a1.6 1.6 0 0 1 1.6 1.6v.3a2.4 2.4 0 0 1-2.4 2.4h-1"
+          d="M12.5 26.2H23.5"
           stroke="#fffdf7"
-          strokeWidth="1.65"
+          strokeWidth="2"
           strokeLinecap="round"
+          strokeOpacity="0.9"
         />
-        <path
-          d="M20 25v3.1M16.5 28.6h7"
-          stroke="#fffdf7"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-        />
+        <circle cx="21" cy="9.2" r="1.4" fill="#fffdf7" fillOpacity="0.95" />
       </svg>
 
       {showWordmark && (
-        <span className="font-display font-bold text-2xl tracking-wide leading-none flex items-baseline">
+        <span className="font-display font-bold text-xl tracking-tight leading-none">
           <span className="text-primary">Compe</span>
           <span className="text-foreground">-In</span>
-          <span className="ml-1 text-[10px] text-gold align-super" aria-hidden="true">
-            ✦
-          </span>
         </span>
       )}
     </span>

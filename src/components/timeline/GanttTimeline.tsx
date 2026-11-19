@@ -214,8 +214,7 @@ export function GanttTimeline({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-border bg-parchment/50 dark:bg-surface-hover/40 px-4 py-3.5 sm:px-6 sm:py-4 gap-3 sm:gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                <span className="text-gold text-xs" aria-hidden="true">✦</span>
+              <h3 className="font-display text-base font-semibold text-foreground flex items-center gap-2">
                 <Calendar size={17} className="text-primary shrink-0" />
                 Linimasa &amp; Agenda Tahapan
               </h3>
@@ -754,7 +753,7 @@ export function GanttTimeline({
                 ? { top: `${hoveredStage.rect.bottom + 8}px` }
                 : { bottom: `${window.innerHeight - hoveredStage.rect.top + 8}px` }),
             }}
-            className="celestial-popover fixed z-50 pointer-events-none flex flex-col rounded-xl border-gold-soft/55 p-3 text-xs text-left"
+            className="celestial-popover animate-scale-in fixed z-50 pointer-events-none flex flex-col rounded-xl border-gold-soft/55 p-3 text-xs text-left"
           >
             <div className="flex items-center justify-between gap-1.5 mb-1">
               <span className="font-bold text-foreground text-xs truncate">

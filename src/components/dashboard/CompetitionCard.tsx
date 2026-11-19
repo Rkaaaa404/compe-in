@@ -33,7 +33,7 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
   return (
     <Link
       href={`/competitions/${competition.slug}`}
-      className="celestial-card group relative flex min-w-0 flex-col justify-between rounded-2xl hover:border-gold hover:shadow-[var(--glow-gold)] hover:-translate-y-0.5 transition-all duration-200 overflow-hidden focus-visible:outline-2 focus-visible:outline-gold"
+      className="celestial-card interactive-press group relative flex min-w-0 flex-col justify-between rounded-2xl hover:border-gold hover:shadow-[var(--glow-gold)] hover:-translate-y-0.5 overflow-hidden focus-visible:outline-2 focus-visible:outline-gold"
     >
       {/* Top Banner & Badges — Genshin / Project Amber curved bottom-right cutout */}
       <div>
@@ -77,7 +77,7 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
             {/* Status Pill */}
             <div className="shrink-0">
               <span
-                className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border inline-block whitespace-nowrap ${competition.status === 'upcoming'
+                className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide backdrop-blur-md border inline-flex items-center gap-1.5 whitespace-nowrap ${competition.status === 'upcoming'
                     ? 'bg-popover/90 text-indigo-700 dark:text-indigo-300 border-indigo-500/35'
                     : competition.status === 'open'
                       ? 'bg-popover/90 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
@@ -90,7 +90,8 @@ export function CompetitionCard({ competition }: CompetitionCardProps) {
                             : 'bg-popover/90 text-slate-700 dark:text-slate-300 border-slate-500/35'
                   }`}
               >
-                ✦ {STATUS_LABELS[competition.status]}
+                <span className="h-1.5 w-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
+                {STATUS_LABELS[competition.status]}
               </span>
             </div>
           </div>

@@ -190,8 +190,7 @@ export default function Navbar() {
                   key={link.href}
                   href={link.href}
                   className={`
-                    relative flex items-center gap-2 rounded-t-xl px-3.5 h-full text-sm font-medium
-                    transition-all duration-200
+                    interactive-press relative flex items-center gap-2 rounded-t-xl px-3.5 h-full text-sm font-medium
                     ${
                       isActive
                         ? 'celestial-tab-active font-semibold text-foreground'
@@ -199,9 +198,6 @@ export default function Navbar() {
                     }
                   `}
                 >
-                  {isActive && (
-                    <span className="text-[10px] text-gold" aria-hidden="true">✦</span>
-                  )}
                   {link.icon}
                   {link.label}
                 </Link>
@@ -279,7 +275,7 @@ export default function Navbar() {
           />
           <div
             id="mobile-nav-menu"
-            className="lg:hidden relative z-50 border-t border-gold-soft/40 bg-popover shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto"
+            className="animate-fade-in lg:hidden relative z-50 border-t border-gold-soft/40 bg-popover shadow-lg max-h-[calc(100dvh-4rem)] overflow-y-auto"
           >
           {user && (
             <div className="px-4 py-3 border-b border-border flex items-center gap-3 bg-parchment/60 dark:bg-surface-hover/50">
@@ -320,8 +316,7 @@ export default function Navbar() {
                   href={link.href}
                   onClick={() => setIsMenuOpen(false)}
                   className={`
-                    flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium min-h-[44px]
-                    transition-colors
+                    interactive-press flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium min-h-[44px]
                     ${
                       isActive
                         ? 'bg-parchment dark:bg-surface-hover text-foreground font-semibold border border-gold-soft/50'
@@ -329,7 +324,6 @@ export default function Navbar() {
                     }
                   `}
                 >
-                  {isActive && <span className="text-xs text-gold" aria-hidden="true">✦</span>}
                   {link.icon}
                   {link.label}
                 </Link>
