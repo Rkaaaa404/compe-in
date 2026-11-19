@@ -2,7 +2,7 @@
 
 /* ============================================================================
    Compe-In — Design System
-   Deep navy + teal accent palette with dark mode support.
+   Pastel Watercolor palette with Light & Dark mode support.
    ============================================================================ */
 
 @theme inline {
@@ -10,6 +10,8 @@
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-fg);
   --color-border: var(--border-color);
   --color-muted: var(--muted);
 
@@ -33,60 +35,104 @@
 }
 
 /* --------------------------------------------------------------------------
-   Light Mode (default)
+   Light Mode — Soft Pearl & Watercolor Wash (default)
    -------------------------------------------------------------------------- */
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #fbf9fd;
+  --foreground: #241f31;
   --surface: #ffffff;
-  --surface-hover: #f1f5f9;
-  --border-color: #e2e8f0;
-  --muted: #64748b;
+  --surface-hover: #f3eef8;
+  --popover: #ffffff;
+  --popover-fg: #241f31;
+  --border-color: #e6def2;
+  --muted: #6c6480;
 
-  --primary: #1e3a5f;
-  --primary-hover: #2a4a73;
+  --primary: #6d59a8;
+  --primary-hover: #5b4894;
   --primary-fg: #ffffff;
-  --accent: #14b8a6;
-  --accent-hover: #0d9488;
+  --accent: #3aa79d;
+  --accent-hover: #2d8f86;
   --accent-fg: #ffffff;
 
-  --status-open: #059669;
-  --status-closing: #d97706;
-  --status-ongoing: #2563eb;
+  --status-open: #10b981;
+  --status-closing: #f59e0b;
+  --status-ongoing: #6366f1;
   --status-ended: #94a3b8;
+
+  --wc-wash-1: rgba(180, 165, 248, 0.22);
+  --wc-wash-2: rgba(110, 231, 216, 0.18);
+  --wc-wash-3: rgba(244, 151, 142, 0.14);
 }
 
 /* --------------------------------------------------------------------------
-   Dark Mode
+   Dark Mode — Midnight Velvet & Aurora Wash
    -------------------------------------------------------------------------- */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0b1120;
-    --foreground: #e2e8f0;
-    --surface: #1a2332;
-    --surface-hover: #243044;
-    --border-color: #2d3f56;
-    --muted: #94a3b8;
+  :root:not([data-theme="light"]) {
+    --background: #12101b;
+    --foreground: #f2effa;
+    --surface: #1b1828;
+    --surface-hover: #252136;
+    --popover: #211d30;
+    --popover-fg: #f2effa;
+    --border-color: #332d4a;
+    --muted: #a89ec0;
 
-    --primary: #38bdf8;
-    --primary-hover: #7dd3fc;
-    --primary-fg: #0b1120;
-    --accent: #2dd4bf;
-    --accent-hover: #5eead4;
-    --accent-fg: #0b1120;
+    --primary: #b4a5f8;
+    --primary-hover: #c9befa;
+    --primary-fg: #12101b;
+    --accent: #6ee7d8;
+    --accent-hover: #99f6ea;
+    --accent-fg: #12101b;
 
-    --status-open: #34d399;
-    --status-closing: #fbbf24;
-    --status-ongoing: #60a5fa;
+    --status-open: #6ee7b7;
+    --status-closing: #fcd34d;
+    --status-ongoing: #a5b4fc;
     --status-ended: #64748b;
+
+    --wc-wash-1: rgba(180, 165, 248, 0.12);
+    --wc-wash-2: rgba(110, 231, 216, 0.09);
+    --wc-wash-3: rgba(244, 151, 142, 0.08);
   }
+}
+
+:root[data-theme="dark"] {
+  --background: #12101b;
+  --foreground: #f2effa;
+  --surface: #1b1828;
+  --surface-hover: #252136;
+  --popover: #211d30;
+  --popover-fg: #f2effa;
+  --border-color: #332d4a;
+  --muted: #a89ec0;
+
+  --primary: #b4a5f8;
+  --primary-hover: #c9befa;
+  --primary-fg: #12101b;
+  --accent: #6ee7d8;
+  --accent-hover: #99f6ea;
+  --accent-fg: #12101b;
+
+  --status-open: #6ee7b7;
+  --status-closing: #fcd34d;
+  --status-ongoing: #a5b4fc;
+  --status-ended: #64748b;
+
+  --wc-wash-1: rgba(180, 165, 248, 0.12);
+  --wc-wash-2: rgba(110, 231, 216, 0.09);
+  --wc-wash-3: rgba(244, 151, 142, 0.08);
 }
 
 /* --------------------------------------------------------------------------
    Base
    -------------------------------------------------------------------------- */
 body {
-  background: var(--background);
+  background-color: var(--background);
+  background-image:
+    radial-gradient(46rem 34rem at 6% -6%, var(--wc-wash-1), transparent 70%),
+    radial-gradient(40rem 30rem at 94% 4%, var(--wc-wash-2), transparent 70%),
+    radial-gradient(36rem 28rem at 52% 104%, var(--wc-wash-3), transparent 72%);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans);
 }

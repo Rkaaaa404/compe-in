@@ -14,9 +14,10 @@ import {
   Shield,
   Menu,
   X,
-  Trophy,
   Users,
 } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
+import { ThemeToggle } from './ThemeToggle';
 import { createClient } from '@/lib/supabase/client';
 import type { User } from '@supabase/supabase-js';
 import type { UserRole } from '@/types';
@@ -173,13 +174,9 @@ export default function Navbar() {
           {/* Logo */}
           <Link
             href="/dashboard"
-            className="flex items-center gap-2 font-bold text-lg tracking-tight"
+            className="flex items-center"
           >
-            <Trophy size={24} className="text-accent shrink-0" />
-            <span>
-              <span className="text-accent">Compe</span>
-              <span className="text-foreground">-In</span>
-            </span>
+            <BrandLogo />
           </Link>
 
           {/* Desktop nav links */}
@@ -211,7 +208,8 @@ export default function Navbar() {
 
           {/* Right side: desktop user actions + mobile burger toggle */}
           <div className="flex items-center gap-2">
-            <div className="hidden lg:flex items-center gap-3">
+            <div className="hidden lg:flex items-center gap-2.5">
+              <ThemeToggle />
               {user ? (
                 <div className="flex items-center gap-3">
                   {/* User avatar */}
@@ -334,8 +332,12 @@ export default function Navbar() {
               );
             })}
 
-            {user ? (
-              <div className="pt-2 mt-1 border-t border-border">
+            <div className="pt-2 mt-1 border-t border-border space-y-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-medium text-muted">Tema Tampilan</span>
+                <ThemeToggle showLabel />
+              </div>
+              {user ? (
                 <button
                   onClick={() => {
                     setIsMenuOpen(false);
@@ -346,9 +348,7 @@ export default function Navbar() {
                   <LogOut size={18} />
                   Keluar
                 </button>
-              </div>
-            ) : (
-              <div className="pt-2 mt-1 border-t border-border">
+              ) : (
                 <Link
                   href={`/login?next=${encodeURIComponent(pathname || '/dashboard')}`}
                   onClick={() => setIsMenuOpen(false)}
@@ -357,8 +357,8 @@ export default function Navbar() {
                   <LogIn size={18} />
                   Masuk
                 </Link>
-              </div>
-            )}
+              )}
+            </div>
           </div>
           </div>
         </>

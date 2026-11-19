@@ -69,6 +69,11 @@ graph TB
 15. `015_follow_status_and_telegram.sql`: `user_competitions.progress_status` lifecycle, Telegram account linking (`telegram_links`, hashed one-time `telegram_link_tokens`), reminder selection (`due_telegram_reminders`), dedup log, and the daily `pg_cron` job `telegram-reminders`.
 16. `016_competition_link_hubs.sql`: `link_hubs` (one per workspace + competition) and `link_hub_items`, with member-read / editor-write RLS gated by `can_view_competition`.
 17. `017_admin_user_management.sql`: Admin-only definer RPCs (`admin_list_users`, `admin_set_user_role`, `admin_list_teams`, `admin_create_team`, `admin_set_team_member`, `admin_remove_team_member`). Each re-checks `is_admin()`; self-demotion and last-admin demotion are refused; team owners cannot be changed or removed here.
+18. `018_telegram_announcement_reminders.sql`: Extends Telegram reminders to send H-0 alerts on `announcement` start dates (`Asia/Jakarta`) for non-finished competitions.
+19. `019_telegram_daily_countdown_reminders.sql`: Introduces `telegram_daily_reminder_log` (keyed by `(user_id, stage_id, kind, sent_on)`) for daily H-3..H-0 countdowns on `submission`/`registration` until `progress_status` advances.
+20. `020_refine_follow_statuses.sql`: Consolidates `user_competitions.progress_status` from 9 values to 7 distinct lifecycle stages (`interested`, `registered`, `submitted`, `advanced`, `won`, `not_selected`, `withdrawn`) and updates `upsert_user_competition` + `due_telegram_reminders`.
+21. `021_user_competition_current_stage.sql`: Adds `user_competitions.current_stage_id` (`FK -> stages.id`) for multi-round progress tracking, validates it in `check_user_competition_stage()`, supports it in `upsert_user_competition`, and skips earlier stages in `due_telegram_reminders`.
+22. `022_fix_check_user_competition_stage_security.sql`: Marks `check_user_competition_stage()` `SECURITY DEFINER` (`set search_path = ''`) so `SELECT ... FOR SHARE` on `public.stages` succeeds without table-level `UPDATE` grants on `authenticated`.
 ```mermaid
     users {
         uuid id PK "references auth.users(id)"
@@ -125,9 +130,10 @@ graph TB
         uuid user_id FK "→ users.id"
         uuid competition_id FK "→ competitions.id"
         uuid registered_stage_id FK "→ stages(id, competition_id)"
+        uuid current_stage_id FK "→ stages.id"
         integer fee_paid_idr "nullable (actual paid)"
         text notes "max 5000 chars"
-        text progress_status "interested | registered | preparing_submission | submitted | waiting_announcement | advanced | won | not_selected | withdrawn"
+        text progress_status "interested | registered | submitted | advanced | won | not_selected | withdrawn"
         timestamptz status_updated_at
         timestamptz joined_at
     }
@@ -185,10 +191,11 @@ graph TB
         timestamptz used_at
     }
 
-    telegram_reminder_log {
+    telegram_daily_reminder_log {
         uuid user_id PK,FK "→ users.id"
         uuid stage_id PK,FK "→ stages.id"
-        text kind PK "submission | registration"
+        text kind PK "submission | registration | announcement"
+        date sent_on PK "WIB date"
         timestamptz sent_at
     }
 
@@ -209,7 +216,7 @@ graph TB
     competitions ||--o{ link_hubs : "collected_in"
     link_hubs ||--o{ link_hub_items : "contains"
     users ||--o| telegram_links : "linked_chat"
-    stages ||--o{ telegram_reminder_log : "reminded"
+    stages ||--o{ telegram_daily_reminder_log : "reminded"
     competitions ||--o{ competition_poster_bindings : "binds_posters"
 ```
 
@@ -262,7 +269,7 @@ Computed on the fly from the competition's stages:
 
 ### Telegram reminders
 - Linking: `create_telegram_link_token()` returns a 48-hex token (stored as SHA-256, 15-minute expiry, one live token per user). The web app opens `t.me/<bot>?start=<token>`; the `telegram-webhook` Edge Function (Telegram `secret_token` header) calls service-role-only `consume_telegram_link_token`. Only private chats can link.
-- Dispatch: `pg_cron` runs `invoke_telegram_reminders()` at 01:00 UTC (08:00 WIB). It reads the function URL and shared secret from Vault and `net.http_post`s the `telegram-reminders` Edge Function, which calls `due_telegram_reminders(<WIB date>)`: submission/registration stages whose WIB end date is exactly today + 3, filtered by follow status (submission: not yet submitted; registration: still `interested`) and by `can_user_view_competition`. A `telegram_reminder_log` row is written only after Telegram confirms delivery; HTTP 403 (bot blocked) disables reminders for that chat.
+- Dispatch: `pg_cron` runs `invoke_telegram_reminders()` at 01:00 UTC (08:00 WIB). It reads the function URL and shared secret from Vault and `net.http_post`s the `telegram-reminders` Edge Function, which calls `due_telegram_reminders(<WIB date>)`: daily H-3..H-0 countdowns for `submission` (until status leaves `interested`/`registered`/`advanced`) and `registration` (while `interested`), plus H-0 alerts on `announcement` start dates (for non-finished competitions), skipping stages earlier than `current_stage_id` and filtered by `can_user_view_competition`. A `telegram_daily_reminder_log` row is written per `(user_id, stage_id, kind, sent_on)` only after Telegram confirms delivery; HTTP 403 (bot blocked) disables reminders for that chat.
 - No `service_role` key reaches Vercel: Next.js uses only session-scoped RPCs (`create_telegram_link_token`, `set_telegram_reminders`, `unlink_telegram`) and an RLS-protected self read of `telegram_links`.
 - `can_user_view_competition(user_id, competition_id)` mirrors `can_view_competition` for sessionless jobs; keep the two in sync.
 
@@ -315,21 +322,21 @@ All three AI endpoints (`/api/extract`, `/api/refine-description`, `/api/chat`):
 - `DELETE /api/competitions/[id]`: Delete competition (creator or admin).
 - `POST /api/competitions/[id]/verify`: Admin curation verification endpoint.
 - `GET /api/my/competitions`: List user's joined competitions.
-- `POST /api/my/competitions`: Join competition or update metadata/`progressStatus` via `upsert_user_competition` RPC.
+- `POST /api/my/competitions`: Join competition or update metadata/`progressStatus`/`currentStageId` via `upsert_user_competition` RPC.
 - `DELETE /api/my/competitions`: Leave competition.
-- `GET /api/my/conflicts`: Conflict detection scanner with optional prospective competition check.
+- `GET /api/my/conflicts`: Conflict detection scanner (active/waiting competitions only, excluding past overlaps) with optional prospective competition check.
 - `POST /api/extract`: Safe AI extraction from URL or raw text.
 - `POST /api/refine-description`: AI social media caption cleaner.
 - `POST /api/chat`: Multi-turn streaming assistant with user-scoped read-only database tools.
 - `GET|POST /api/workspaces`, `POST /api/workspaces/[id]/manage`, `GET|POST /api/workspaces/[id]/invitations`, `DELETE /api/workspaces/[id]/invitations/[invitationId]`, `POST /api/invitations/{inspect,accept}`: Team administration.
 - `GET|POST /api/workspaces/[id]/link-hubs`: List hubs / create (idempotent) a hub for a competition.
 - `DELETE /api/link-hubs/[hubId]`, `POST /api/link-hubs/[hubId]/items`, `PATCH|DELETE /api/link-hubs/[hubId]/items/[itemId]`, `PUT /api/link-hubs/[hubId]/reorder`: Link hub management.
-- `POST|PATCH|DELETE /api/telegram/link`: Issue a deep link, toggle reminders, or disconnect Telegram.
+- `GET|POST|PATCH|DELETE /api/telegram/link`: Check link status, issue a deep link, toggle reminders, or disconnect Telegram.
 - `GET /api/admin/users`, `PATCH /api/admin/users/[userId]`, `GET|POST /api/admin/teams`, `PUT|DELETE /api/admin/teams/[workspaceId]/members/[userId]`: Admin user/team management (403 for non-admins, enforced in SQL).
 
 ### Edge Functions (Supabase, Deno)
 - `telegram-webhook` (`verify_jwt = false`, Telegram secret header): `/start <token>`, `/status`, `/stop`, `/resume`.
-- `telegram-reminders` (`verify_jwt = false`, `x-cron-secret`): daily H-3 dispatch.
+- `telegram-reminders` (`verify_jwt = false`, `x-cron-secret`): daily H-3..H-0 countdown and H-0 announcement dispatch.
 
 ---
 

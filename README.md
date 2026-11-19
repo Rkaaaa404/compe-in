@@ -77,12 +77,13 @@ Di ekosistem teknologi Indonesia saat ini, informasi seputar kompetisi mahasiswa
   - `getUserJoinedCompetitions`: Mengecek status lomba yang telah diikuti pengguna.
   - `getUpcomingDeadlines`: Mengingatkan batas waktu terdekat yang perlu diselesaikan.
 
-### 6. 🏷️ Status Keikutsertaan & Pengingat Telegram
-- **Status per kompetisi** di `/my`: `Tertarik` → `Sudah Mendaftar` → `Menyiapkan Submisi` → `Sudah Submit` → `Menunggu Pengumuman` → `Lolos Babak Berikutnya` → `Juara` / `Belum Lolos` / `Mundur`. Filter cepat Aktif / Menunggu / Selesai, dan status juga terbaca oleh asisten AI.
-- **Bot Telegram H-3**: Pengguna menghubungkan akun melalui tautan *deep link* sekali pakai (token 15 menit, disimpan sebagai hash SHA-256). Setiap hari pukul 08:00 WIB, `pg_cron` memanggil Edge Function `telegram-reminders` yang mengirim:
-  - pengingat **deadline submisi** tiga hari WIB sebelumnya (status belum `Sudah Submit`);
-  - pengingat **penutupan pendaftaran** untuk kompetisi berstatus `Tertarik`.
-- Setiap pengingat dicatat per (pengguna, tahap, jenis) sehingga tidak terkirim ganda; perintah bot `/status`, `/stop`, `/resume` tersedia. Seluruh akses lintas pengguna berjalan di Supabase (Edge Function + `service_role`), bukan di Vercel.
+### 6. 🏷️ Status Keikutsertaan, Babak Aktif & Pengingat Telegram
+- **Status & Babak Aktif per kompetisi** di `/my`: 7 status ringkas (`Tertarik` → `Sudah Mendaftar` → `Sudah Submit` → `Lolos ke Tahap Berikutnya` → `Juara / Menang` / `Belum Lolos` / `Mengundurkan Diri`) dilengkapi pemilih **Babak Aktif** (`current_stage_id`) untuk lomba multi-tahap (mis. Top 60 → Top 30 → Final), aksi cepat `✓ Lolos` / `✗ Belum Lolos`, serta filter Aktif / Menunggu / Selesai. Lomba berstatus selesai otomatis dikecualikan dari deteksi bentrok jadwal (yang juga hanya menampilkan bentrok saat ini hingga mendatang).
+- **Bot Telegram Harian (H-3 s.d. H-0)**: Pengguna menghubungkan akun melalui tautan *deep link* sekali pakai (token 15 menit, disimpan sebagai hash SHA-256) dan dapat mengecek status tautan langsung dari `/my`. Setiap hari pukul 08:00 WIB, `pg_cron` memanggil Edge Function `telegram-reminders` yang mengirim:
+  - hitung mundur harian **H-3 hingga H-0 deadline submisi** hingga status berubah dari `Tertarik` / `Sudah Mendaftar` / `Lolos ke Tahap Berikutnya`;
+  - hitung mundur harian **H-3 hingga H-0 penutupan pendaftaran** selama status masih `Tertarik`;
+  - pengingat **Hari Ini Pengumuman (H-0)** untuk kompetisi yang belum selesai; tahap sebelum `current_stage_id` otomatis dilewati.
+- Setiap pengingat dicatat per `(pengguna, tahap, jenis, tanggal WIB)` di `telegram_daily_reminder_log` agar tidak terkirim ganda pada hari yang sama; perintah bot `/status`, `/stop`, `/resume` tersedia. Seluruh akses lintas pengguna berjalan di Supabase (Edge Function + `service_role`), bukan di Vercel.
 
 ### 7. 🔗 Tim & Link Hub per Kompetisi
 - **Workspace Personal & Tim** (`/workspaces`): undangan berbasis token hash berwaktu kedaluwarsa (`/invite`), peran Pemilik / Editor / Pengamat, transfer kepemilikan, dan audiens kompetisi khusus tim.
@@ -217,9 +218,10 @@ erDiagram
         uuid user_id FK "→ users.id"
         uuid competition_id FK "→ competitions.id"
         uuid registered_stage_id FK "→ stages(id, competition_id)"
+        uuid current_stage_id FK "→ stages.id"
         integer fee_paid_idr "Biaya aktual yang telah dibayar"
         text notes "Catatan pribadi peserta"
-        text progress_status "interested | registered | ... | withdrawn"
+        text progress_status "interested | registered | submitted | advanced | won | not_selected | withdrawn"
         timestamptz status_updated_at
         timestamptz joined_at
     }
@@ -267,10 +269,11 @@ erDiagram
         boolean reminders_enabled
     }
 
-    telegram_reminder_log {
+    telegram_daily_reminder_log {
         uuid user_id PK,FK "→ users.id"
         uuid stage_id PK,FK "→ stages.id"
-        text kind PK "submission | registration"
+        text kind PK "submission | registration | announcement"
+        date sent_on PK "Tanggal WIB pengiriman"
     }
 
     competition_poster_bindings {
@@ -290,7 +293,7 @@ erDiagram
     competitions ||--o{ link_hubs : "dikumpulkan_di"
     link_hubs ||--o{ link_hub_items : "berisi"
     users ||--o| telegram_links : "terhubung_telegram"
-    stages ||--o{ telegram_reminder_log : "pengingat_terkirim"
+    stages ||--o{ telegram_daily_reminder_log : "pengingat_terkirim"
     competitions ||--o{ competition_poster_bindings : "mengunci_poster"
 ```
 

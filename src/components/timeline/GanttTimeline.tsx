@@ -83,6 +83,7 @@ export function GanttTimeline({
     stage: Stage;
     compName: string;
     hasConflict: boolean;
+    rect: { top: number; bottom: number; left: number; width: number };
   } | null>(null);
   const trackHeaderRef = useRef<HTMLDivElement>(null);
   const [trackWidthPx, setTrackWidthPx] = useState<number>(720);
@@ -515,13 +516,20 @@ export function GanttTimeline({
                                     minWidth: isMilestone ? '90px' : '50px',
                                     top: `${topPos}px`,
                                   }}
-                                  onMouseEnter={() =>
+                                  onMouseEnter={(e) => {
+                                    const r = e.currentTarget.getBoundingClientRect();
                                     setHoveredStage({
                                       stage,
                                       compName: comp.name,
                                       hasConflict,
-                                    })
-                                  }
+                                      rect: {
+                                        top: r.top,
+                                        bottom: r.bottom,
+                                        left: r.left,
+                                        width: r.width,
+                                      },
+                                    });
+                                  }}
                                   onMouseLeave={() => setHoveredStage(null)}
                                   className={`group/bar absolute h-7 rounded-lg px-2 flex items-center gap-1.5 cursor-pointer transition-all hover:scale-[1.02] hover:z-30 shadow-xs border select-none ${
                                     isStagePassed ? 'opacity-50' : ''
@@ -556,39 +564,6 @@ export function GanttTimeline({
                                       className="text-amber-600 dark:text-amber-400 shrink-0 ml-auto"
                                     />
                                   )}
-
-                                  {/* Floating Tooltip Anchor on Bar */}
-                                  <div className="hidden group-hover/bar:flex absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex-col rounded-xl border border-border bg-popover text-popover-foreground p-3 shadow-xl text-xs w-64 text-left">
-                                    <div className="flex items-center justify-between gap-1 mb-1">
-                                      <span className="font-bold text-foreground text-xs truncate">
-                                        {stage.name}
-                                      </span>
-                                      <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-surface border border-border text-muted shrink-0">
-                                        {STAGE_TYPE_LABELS[stage.type]}
-                                      </span>
-                                    </div>
-                                    <p className="text-[11px] text-muted mb-1.5 truncate">
-                                      {comp.name}
-                                    </p>
-                                    <div className="space-y-0.5 text-[11px] text-muted border-t border-border/50 pt-1.5">
-                                      <div>
-                                        <span className="text-foreground font-medium">Mulai:</span> {formatDateTime(stage.start_date)}
-                                      </div>
-                                      <div>
-                                        <span className="text-foreground font-medium">Batas:</span> {formatDateTime(stage.end_date)}
-                                      </div>
-                                      {stage.is_attendance_required && (
-                                        <div className="text-rose-500 font-semibold mt-1">⚠️ Wajib Hadir</div>
-                                      )}
-                                      {stage.price_note && (
-                                        <div className="text-[10px] text-accent mt-1 italic leading-tight">{stage.price_note}</div>
-                                      )}
-                                      {hasConflict && (
-                                        <div className="text-amber-500 font-bold mt-1">⚠️ Bentrok dengan jadwal kompetisi lain!</div>
-                                      )}
-                                    </div>
-                                    <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-px border-4 border-transparent border-t-border" />
-                                  </div>
                                 </div>
                               );
                             })
@@ -758,6 +733,65 @@ export function GanttTimeline({
           )}
         </div>
       </div>
+
+      {/* Floating Fixed Tooltip (never clipped by overflow-x-auto or top row) */}
+      {hoveredStage && typeof window !== 'undefined' && (() => {
+        const tooltipWidth = 264;
+        const centerX = hoveredStage.rect.left + hoveredStage.rect.width / 2;
+        const clampedLeft = Math.max(
+          12,
+          Math.min(centerX - tooltipWidth / 2, window.innerWidth - tooltipWidth - 12)
+        );
+        const showBelow = hoveredStage.rect.top < 200;
+
+        return (
+          <div
+            style={{
+              left: `${clampedLeft}px`,
+              width: `${tooltipWidth}px`,
+              ...(showBelow
+                ? { top: `${hoveredStage.rect.bottom + 8}px` }
+                : { bottom: `${window.innerHeight - hoveredStage.rect.top + 8}px` }),
+            }}
+            className="fixed z-50 pointer-events-none flex flex-col rounded-xl border border-border bg-popover text-popover-foreground p-3 shadow-2xl text-xs text-left"
+          >
+            <div className="flex items-center justify-between gap-1.5 mb-1">
+              <span className="font-bold text-foreground text-xs truncate">
+                {hoveredStage.stage.name}
+              </span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-surface-hover border border-border text-muted shrink-0">
+                {STAGE_TYPE_LABELS[hoveredStage.stage.type]}
+              </span>
+            </div>
+            <p className="text-[11px] text-muted mb-1.5 truncate">
+              {hoveredStage.compName}
+            </p>
+            <div className="space-y-0.5 text-[11px] text-muted border-t border-border/60 pt-1.5">
+              <div>
+                <span className="text-foreground font-medium">Mulai:</span>{' '}
+                {formatDateTime(hoveredStage.stage.start_date)}
+              </div>
+              <div>
+                <span className="text-foreground font-medium">Batas:</span>{' '}
+                {formatDateTime(hoveredStage.stage.end_date)}
+              </div>
+              {hoveredStage.stage.is_attendance_required && (
+                <div className="text-rose-500 font-semibold mt-1">⚠️ Wajib Hadir</div>
+              )}
+              {hoveredStage.stage.price_note && (
+                <div className="text-[10px] text-accent mt-1 italic leading-tight">
+                  {hoveredStage.stage.price_note}
+                </div>
+              )}
+              {hoveredStage.hasConflict && (
+                <div className="text-amber-500 font-bold mt-1">
+                  ⚠️ Bentrok dengan jadwal kompetisi lain!
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Edit Participation Modal */}
       {selectedCompForEdit && (

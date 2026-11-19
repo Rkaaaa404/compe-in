@@ -95,6 +95,11 @@ npx supabase db push --remote
 - `015_follow_status_and_telegram.sql`: Follow status, Telegram linking/reminder tables and RPCs, enables `pg_cron` + `pg_net`, schedules job `telegram-reminders`.
 - `016_competition_link_hubs.sql`: Link hubs and items with RLS.
 - `017_admin_user_management.sql`: Admin-only RPCs for user roles and direct team membership.
+- `018_telegram_announcement_reminders.sql`: Adds H-0 `announcement` reminders to `due_telegram_reminders`.
+- `019_telegram_daily_countdown_reminders.sql`: Adds `telegram_daily_reminder_log` for daily H-3..H-0 countdown alerts.
+- `020_refine_follow_statuses.sql`: Consolidates `progress_status` to 7 stages (`interested`, `registered`, `submitted`, `advanced`, `won`, `not_selected`, `withdrawn`).
+- `021_user_competition_current_stage.sql`: Adds `user_competitions.current_stage_id` for multi-round tracking and skips earlier stages in `due_telegram_reminders`.
+- `022_fix_check_user_competition_stage_security.sql`: Makes `check_user_competition_stage()` `SECURITY DEFINER` so `FOR SHARE` on `stages` succeeds for `authenticated`.
 Treat migrations 009–011 and their matching app code as one coordinated cutover.
 Pause private authoring until database, project reads, and authenticated poster
 delivery are all ready. Do not make the bucket public to recover an old client.
