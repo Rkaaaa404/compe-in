@@ -123,6 +123,7 @@ export interface UserCompetition {
   user_id: string;
   competition_id: string;
   registered_stage_id: string | null;
+  current_stage_id: string | null;
   fee_paid_idr: number | null;
   notes: string | null;
   progress_status: FollowStatus;
@@ -156,6 +157,7 @@ export interface JoinedCompetition {
   competition: Competition;
   stages: Stage[];
   registered_stage: Stage | null;
+  current_stage?: Stage | null;
 }
 
 /** Time conflict between two attendance-required stages */

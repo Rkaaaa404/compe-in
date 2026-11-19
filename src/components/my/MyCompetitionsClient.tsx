@@ -72,11 +72,17 @@ export function MyCompetitionsClient({
     return hasWaiting ? 'waiting' : 'all';
   });
   const [statusOverrides, setStatusOverrides] = useState<Record<string, FollowStatus>>({});
+  const [stageOverrides, setStageOverrides] = useState<Record<string, string | null>>({});
   const [savingStatusId, setSavingStatusId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
 
   const statusOf = (item: JoinedCompetition): FollowStatus =>
     statusOverrides[item.competition.id] ?? item.user_competition.progress_status;
+
+  const stageOf = (item: JoinedCompetition): string | null =>
+    item.competition.id in stageOverrides
+      ? stageOverrides[item.competition.id]
+      : (item.user_competition.current_stage_id ?? null);
 
   const visibleCompetitions = useMemo(
     () =>
@@ -112,6 +118,34 @@ export function MyCompetitionsClient({
         return copy;
       });
       setStatusError(err instanceof Error ? err.message : 'Gagal memperbarui status');
+    } finally {
+      setSavingStatusId(null);
+    }
+  };
+
+  const handleStageChange = async (competitionId: string, nextStageId: string | null) => {
+    const hadOverride = competitionId in stageOverrides;
+    const previous = stageOverrides[competitionId];
+    setStageOverrides((cur) => ({ ...cur, [competitionId]: nextStageId }));
+    setSavingStatusId(competitionId);
+    setStatusError(null);
+    try {
+      const res = await fetch('/api/my/competitions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ competitionId, currentStageId: nextStageId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Gagal memperbarui tahap');
+      router.refresh();
+    } catch (err: unknown) {
+      setStageOverrides((cur) => {
+        const copy = { ...cur };
+        if (hadOverride) copy[competitionId] = previous ?? null;
+        else delete copy[competitionId];
+        return copy;
+      });
+      setStatusError(err instanceof Error ? err.message : 'Gagal memperbarui tahap');
     } finally {
       setSavingStatusId(null);
     }
@@ -389,6 +423,8 @@ export function MyCompetitionsClient({
           conflicts={initialConflicts}
           statusOf={statusOf}
           onStatusChange={handleStatusChange}
+          stageOf={stageOf}
+          onStageChange={handleStageChange}
           savingStatusId={savingStatusId}
         />
       ) : (
@@ -464,10 +500,43 @@ export function MyCompetitionsClient({
                       )}
                     </div>
 
+                    {item.stages.length > 1 && (
+                      <div className="pt-0.5">
+                        <label className="flex items-center gap-2 text-xs">
+                          <span className="text-[11px] text-muted shrink-0">Tahap:</span>
+                          <select
+                            aria-label="Tahap atau babak saat ini"
+                            value={stageOf(item) ?? ''}
+                            disabled={savingStatusId === comp.id}
+                            onChange={(e) =>
+                              handleStageChange(comp.id, e.target.value ? e.target.value : null)
+                            }
+                            className="min-h-[30px] flex-1 min-w-0 rounded-lg border border-border bg-surface px-2 text-[11px] font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60"
+                          >
+                            <option value="">Belum ditentukan</option>
+                            {item.stages.map((st) => (
+                              <option key={st.id} value={st.id}>
+                                {st.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                    )}
+
                     {WAITING_SET.has(statusOf(item)) &&
-                      item.stages.some(
-                        (s) => s.type === 'announcement' && new Date(s.end_date).getTime() < Date.now()
-                      ) && (
+                      (() => {
+                        const curId = stageOf(item);
+                        const curOrder = curId
+                          ? (item.stages.find((s) => s.id === curId)?.sort_order ?? -1)
+                          : -1;
+                        return item.stages.some(
+                          (s) =>
+                            s.type === 'announcement' &&
+                            new Date(s.end_date).getTime() < Date.now() &&
+                            s.sort_order >= curOrder
+                        );
+                      })() && (
                         <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
                           Jadwal pengumuman sudah lewat — perbarui hasil (Lolos / Juara / Belum Lolos).
                         </p>
@@ -536,6 +605,7 @@ export function MyCompetitionsClient({
           currentFeePaid={selectedCompForEdit.user_competition.fee_paid_idr}
           currentNotes={selectedCompForEdit.user_competition.notes}
           currentProgressStatus={statusOf(selectedCompForEdit)}
+          currentStageId={stageOf(selectedCompForEdit)}
           onSuccess={() => {
             setSelectedCompForEdit(null);
             router.refresh();

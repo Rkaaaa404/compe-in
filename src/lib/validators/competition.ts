@@ -241,6 +241,7 @@ export type CompetitionWithStagesFormData = z.infer<
 export const joinCompetitionSchema = z.object({
   competitionId: z.string().uuid('ID kompetisi tidak valid'),
   registeredStageId: z.string().uuid('ID tahap registrasi tidak valid').nullable().optional(),
+  currentStageId: z.string().uuid('ID tahap saat ini tidak valid').nullable().optional(),
   feePaidIdr: z.number().int().min(0, 'Biaya tidak boleh negatif').max(2147483647, 'Biaya melebihi batas').nullable().optional(),
   notes: z.string().max(5000, 'Catatan maksimal 5000 karakter').nullable().optional(),
   progressStatus: z.enum(FOLLOW_STATUSES, 'Status keikutsertaan tidak valid').optional(),

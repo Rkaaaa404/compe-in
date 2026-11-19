@@ -255,11 +255,14 @@ describe('Competition & Stage Validators', () => {
   });
 });
 
-describe('joinCompetitionSchema progressStatus', () => {
-  it('accepts known follow statuses and rejects others', () => {
+describe('joinCompetitionSchema progressStatus & currentStageId', () => {
+  it('accepts known follow statuses and optional currentStageId UUID or null', () => {
     const id = '11111111-1111-4111-8111-111111111111';
-    expect(joinCompetitionSchema.safeParse({ competitionId: id, progressStatus: 'submitted' }).success).toBe(true);
+    const stageId = '22222222-2222-4222-8222-222222222222';
+    expect(joinCompetitionSchema.safeParse({ competitionId: id, progressStatus: 'submitted', currentStageId: stageId }).success).toBe(true);
+    expect(joinCompetitionSchema.safeParse({ competitionId: id, currentStageId: null }).success).toBe(true);
     expect(joinCompetitionSchema.safeParse({ competitionId: id }).success).toBe(true);
     expect(joinCompetitionSchema.safeParse({ competitionId: id, progressStatus: 'done' }).success).toBe(false);
+    expect(joinCompetitionSchema.safeParse({ competitionId: id, currentStageId: 'not-a-uuid' }).success).toBe(false);
   });
 });

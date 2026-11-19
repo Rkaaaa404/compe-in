@@ -24,7 +24,7 @@ export async function getUserCompetitions(
       `
       *,
       competition:competitions(*, stages(*), competition_audiences(workspace_id)),
-      registered_stage:stages(*)
+      registered_stage:stages!fk_user_competitions_stage(*)
     `
     )
     .eq('user_id', userId)
@@ -53,6 +53,7 @@ export async function getUserCompetitions(
           user_id: row.user_id,
           competition_id: row.competition_id,
           registered_stage_id: row.registered_stage_id,
+          current_stage_id: row.current_stage_id ?? null,
           fee_paid_idr: row.fee_paid_idr,
           notes: row.notes,
           progress_status: row.progress_status ?? 'interested',
@@ -66,6 +67,9 @@ export async function getUserCompetitions(
         },
         stages,
         registered_stage: (row.registered_stage as unknown as Stage) ?? null,
+        current_stage: row.current_stage_id
+          ? (stages.find((s) => s.id === row.current_stage_id) ?? null)
+          : null,
       };
     });
 }
@@ -78,6 +82,7 @@ export async function joinCompetition(params: {
   userId: string;
   competitionId: string;
   registeredStageId?: string | null;
+  currentStageId?: string | null;
   feePaidIdr?: number | null;
   notes?: string | null;
   progressStatus?: FollowStatus;
@@ -87,6 +92,9 @@ export async function joinCompetition(params: {
   const patch: Record<string, unknown> = {};
   if ('registeredStageId' in params) {
     patch.registered_stage_id = params.registeredStageId ?? null;
+  }
+  if ('currentStageId' in params) {
+    patch.current_stage_id = params.currentStageId ?? null;
   }
   if ('feePaidIdr' in params) {
     patch.fee_paid_idr = params.feePaidIdr ?? null;

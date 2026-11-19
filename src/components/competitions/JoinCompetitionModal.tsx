@@ -27,6 +27,7 @@ import { createClient } from '@/lib/supabase/client';
 export interface JoinedSyncData {
   isJoined: boolean;
   registeredStageId: string | null;
+  currentStageId?: string | null;
   feePaidIdr: number | null;
   notes: string | null;
   progressStatus: FollowStatus;
@@ -38,6 +39,7 @@ interface JoinCompetitionModalProps {
   onClose: () => void;
   isAlreadyJoined?: boolean;
   currentRegisteredStageId?: string | null;
+  currentStageId?: string | null;
   currentFeePaid?: number | null;
   currentNotes?: string | null;
   currentProgressStatus?: FollowStatus;
@@ -54,6 +56,7 @@ function JoinCompetitionDialog({
   onClose,
   isAlreadyJoined = false,
   currentRegisteredStageId = null,
+  currentStageId = null,
   currentFeePaid = null,
   currentNotes = '',
   currentProgressStatus,
@@ -66,6 +69,9 @@ function JoinCompetitionDialog({
   const [isCheckingAuth, setIsCheckingAuth] = useState(() => Boolean(createClient()));
   const [selectedStageId, setSelectedStageId] = useState<string>(
     currentRegisteredStageId || ''
+  );
+  const [activeStageId, setActiveStageId] = useState<string>(
+    currentStageId || ''
   );
   const [progressStatus, setProgressStatus] = useState<FollowStatus>(
     currentProgressStatus ?? (currentRegisteredStageId ? 'registered' : 'interested')
@@ -159,6 +165,7 @@ function JoinCompetitionDialog({
         body: JSON.stringify({
           competitionId: competition.id,
           registeredStageId: selectedStageId || null,
+          currentStageId: activeStageId || null,
           feePaidIdr: isNaN(Number(feeNumber)) ? null : feeNumber,
           notes: notes.trim() || null,
           progressStatus,
@@ -173,6 +180,7 @@ function JoinCompetitionDialog({
       onSuccess?.({
         isJoined: true,
         registeredStageId: selectedStageId || null,
+        currentStageId: activeStageId || null,
         feePaidIdr: isNaN(Number(feeNumber)) ? null : feeNumber,
         notes: notes.trim() || null,
         progressStatus,
@@ -420,6 +428,31 @@ function JoinCompetitionDialog({
                 ))}
               </select>
             </div>
+
+            {/* Current Stage / Round (for multi-stage competitions) */}
+            {competition.stages.length > 1 && (
+              <div className="space-y-1">
+                <label htmlFor="join-current-stage" className="text-xs font-semibold text-foreground flex items-center justify-between">
+                  <span>Tahap / Babak Saat Ini</span>
+                  <span className="text-[11px] text-muted font-normal">Opsional</span>
+                </label>
+                <select
+                  id="join-current-stage"
+                  value={activeStageId}
+                  onChange={(e) => setActiveStageId(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:border-accent focus:outline-none"
+                >
+                  <option value="">Belum ditentukan</option>
+                  {[...competition.stages]
+                    .sort((a, b) => a.sort_order - b.sort_order)
+                    .map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
 
             {/* Fee actually paid */}
             <div className="space-y-1">
