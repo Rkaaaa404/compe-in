@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useSyncExternalStore } from 'react';
+import { useState, useMemo, useSyncExternalStore, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import { APP_TIME_ZONE, formatDate, formatDateTime, formatIDR, daysUntil } from '@/lib/utils/dates';
@@ -51,6 +51,8 @@ interface GanttTimelineProps {
   conflicts: TimeConflict[];
   statusOf?: (item: JoinedCompetition) => FollowStatus;
   onStatusChange?: (competitionId: string, next: FollowStatus) => void;
+  stageOf?: (item: JoinedCompetition) => string | null;
+  onStageChange?: (competitionId: string, nextStageId: string | null) => void;
   savingStatusId?: string | null;
 }
 
@@ -61,6 +63,8 @@ export function GanttTimeline({
   conflicts,
   statusOf,
   onStatusChange,
+  stageOf,
+  onStageChange,
   savingStatusId,
 }: GanttTimelineProps) {
   const [selectedCompForEdit, setSelectedCompForEdit] = useState<JoinedCompetition | null>(null);
@@ -80,6 +84,20 @@ export function GanttTimeline({
     compName: string;
     hasConflict: boolean;
   } | null>(null);
+  const trackHeaderRef = useRef<HTMLDivElement>(null);
+  const [trackWidthPx, setTrackWidthPx] = useState<number>(720);
+
+  useEffect(() => {
+    const el = trackHeaderRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const updateWidth = () => {
+      if (el.clientWidth > 0) setTrackWidthPx(el.clientWidth);
+    };
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [viewMode]);
 
   // Map of stage IDs involved in conflicts for instant lookup
   const conflictStageIds = useMemo(() => {
@@ -281,7 +299,7 @@ export function GanttTimeline({
                 </div>
 
                 {/* Time axis header */}
-                <div className="flex-1 relative flex">
+                <div ref={trackHeaderRef} className="flex-1 relative flex">
                   {months.map((m) => {
                     const mStart = startOfMonth(m);
                     const mEnd = endOfMonth(m);
@@ -326,14 +344,34 @@ export function GanttTimeline({
                   const isDone = DONE_STATUS_SET.has(currentStatus);
                   const now = new Date();
 
+                  const currentStageId = stageOf
+                    ? stageOf(item)
+                    : (item.user_competition.current_stage_id ?? null);
+                  const currentStageOrder = currentStageId
+                    ? (item.stages.find((s) => s.id === currentStageId)?.sort_order ?? -1)
+                    : -1;
+
                   // Filter stages if active-only filter is on
                   const displayStages = filterActiveOnly
                     ? item.stages.filter((s) => new Date(s.end_date) >= now)
                     : item.stages;
 
-                  // Greedy lane packing for zero collision with 12h visual proximity buffer
+                  // Pack lanes using rendered bar widths (minWidth px + 8px gap) to prevent visual overlap
                   const { stagedItems, laneCount } = computeGanttLanes(displayStages, {
-                    bufferMs: 12 * 3600 * 1000,
+                    getInterval: (stage) => {
+                      const startPct = getPositionPercent(stage.start_date);
+                      const endPct = getPositionPercent(stage.end_date);
+                      const milestone = isMilestoneStage(stage);
+                      const baseWidthPct = milestone
+                        ? Math.max(endPct - startPct, 3.5)
+                        : Math.max(endPct - startPct, 2.5);
+                      const minPct = ((milestone ? 90 : 50) / trackWidthPx) * 100;
+                      const gapPct = (8 / trackWidthPx) * 100;
+                      return {
+                        start: startPct,
+                        end: startPct + Math.max(baseWidthPct, minPct) + gapPct,
+                      };
+                    },
                   });
                   const trackHeight = Math.max(laneCount * 36 + 16, 68);
 
@@ -400,6 +438,27 @@ export function GanttTimeline({
                               {FOLLOW_STATUS_LABELS[currentStatus]}
                             </span>
                           )}
+
+                          {onStageChange && item.stages.length > 1 && (
+                            <label className="mt-1 block">
+                              <span className="sr-only">Tahap saat ini</span>
+                              <select
+                                value={currentStageId ?? ''}
+                                disabled={savingStatusId === comp.id}
+                                onChange={(e) =>
+                                  onStageChange(comp.id, e.target.value ? e.target.value : null)
+                                }
+                                className="w-full rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px] font-medium text-muted focus:outline-none focus:ring-1 focus:ring-accent/40 disabled:opacity-60"
+                              >
+                                <option value="">Tahap: Belum dipilih</option>
+                                {item.stages.map((st) => (
+                                  <option key={st.id} value={st.id}>
+                                    {st.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          )}
                         </div>
 
                         <div className="mt-2 pt-2 border-t border-border/40 flex items-center justify-between text-[11px]">
@@ -442,6 +501,8 @@ export function GanttTimeline({
                                 STAGE_TYPE_COLORS[stage.type] || STAGE_TYPE_COLORS.registration;
                               const hasConflict = conflictStageIds.has(stage.id);
                               const isMilestone = isMilestoneStage(stage);
+                              const isStagePassed =
+                                currentStageOrder !== -1 && stage.sort_order < currentStageOrder;
                               const topPos = stage.laneIndex * 36 + 8;
 
                               return (
@@ -462,6 +523,8 @@ export function GanttTimeline({
                                   }
                                   onMouseLeave={() => setHoveredStage(null)}
                                   className={`group/bar absolute h-7 rounded-lg px-2 flex items-center gap-1.5 cursor-pointer transition-all hover:scale-[1.02] hover:z-30 shadow-xs border select-none ${
+                                    isStagePassed ? 'opacity-50' : ''
+                                  } ${
                                     hasConflict
                                       ? 'bg-amber-500/25 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/40 animate-pulse'
                                       : isMilestone
@@ -712,6 +775,11 @@ export function GanttTimeline({
             statusOf
               ? statusOf(selectedCompForEdit)
               : selectedCompForEdit.user_competition.progress_status
+          }
+          currentStageId={
+            stageOf
+              ? stageOf(selectedCompForEdit)
+              : (selectedCompForEdit.user_competition.current_stage_id ?? null)
           }
         />
       )}

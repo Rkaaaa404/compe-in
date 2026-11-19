@@ -259,6 +259,7 @@ describe('Gantt Utilities & Lane Packing', () => {
           user_id: 'u1',
           competition_id: 'c1',
           registered_stage_id: 's1',
+          current_stage_id: null,
           fee_paid_idr: 0,
           notes: null,
           progress_status: 'registered',

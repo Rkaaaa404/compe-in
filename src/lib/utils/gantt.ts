@@ -55,13 +55,17 @@ export function doStagesOverlap(
  */
 export function computeGanttLanes<T extends { start_date: string; end_date: string }>(
   stages: T[],
-  options?: { bufferMs?: number }
+  options?: {
+    bufferMs?: number;
+    getInterval?: (item: T) => { start: number; end: number };
+  }
 ): GanttLaneResult<T> {
   if (!stages || stages.length === 0) {
     return { stagedItems: [], laneCount: 1 };
   }
 
   const bufferMs = options?.bufferMs ?? 0;
+  const getInterval = options?.getInterval;
 
   // Sort chronologically by start_date, then end_date
   const sorted = [...stages].sort((a, b) => {
@@ -70,6 +74,15 @@ export function computeGanttLanes<T extends { start_date: string; end_date: stri
     if (sA !== sB) return sA - sB;
     return new Date(a.end_date).getTime() - new Date(b.end_date).getTime();
   });
+
+  const intervalsOverlap = (a: T, b: T): boolean => {
+    if (!getInterval) {
+      return doStagesOverlap(a, b, bufferMs);
+    }
+    const ia = getInterval(a);
+    const ib = getInterval(b);
+    return ia.start < ib.end && ib.start < ia.end;
+  };
 
   // Track the stages currently assigned to each lane
   const lanes: T[][] = [];
@@ -80,9 +93,7 @@ export function computeGanttLanes<T extends { start_date: string; end_date: stri
 
     for (let l = 0; l < lanes.length; l++) {
       const laneStages = lanes[l];
-      const hasConflict = laneStages.some((existing) =>
-        doStagesOverlap(existing, stage, bufferMs)
-      );
+      const hasConflict = laneStages.some((existing) => intervalsOverlap(existing, stage));
 
       if (!hasConflict) {
         placedLane = l;
