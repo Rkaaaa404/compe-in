@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
       'business_case',
       'ui_ux',
       'data_science',
+      'bootcamp',
       'other',
     ];
     if (rawCat && !validCategories.includes(rawCat as CompetitionCategory)) {

@@ -13,6 +13,7 @@ export type CompetitionCategory =
   | 'business_case'
   | 'ui_ux'
   | 'data_science'
+  | 'bootcamp'
   | 'other';
 
 export type CompetitionLevel = 'national' | 'international';
@@ -185,6 +186,7 @@ export const CATEGORY_LABELS: Record<CompetitionCategory, string> = {
   business_case: 'Business Case',
   ui_ux: 'UI/UX',
   data_science: 'Data Science',
+  bootcamp: 'Bootcamp',
   other: 'Lainnya',
 };
 

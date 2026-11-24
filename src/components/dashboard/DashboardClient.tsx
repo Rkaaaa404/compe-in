@@ -65,6 +65,7 @@ export function DashboardClient({
     { id: 'business_case', label: CATEGORY_LABELS.business_case },
     { id: 'ui_ux', label: CATEGORY_LABELS.ui_ux },
     { id: 'data_science', label: CATEGORY_LABELS.data_science },
+    { id: 'bootcamp', label: CATEGORY_LABELS.bootcamp },
     { id: 'other', label: CATEGORY_LABELS.other },
   ];
 

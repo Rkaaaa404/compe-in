@@ -32,7 +32,7 @@ export function createChatTools(userId: string) {
     // 1. Search Competitions Tool
     searchCompetitions: tool({
       description:
-        'Mencari daftar kompetisi/lomba yang tersedia di database berdasarkan kata kunci pencarian/topik, kategori (hackathon, ctf, business_case, ui_ux, data_science, other), tingkat (national/international), status, opsi gratis, atau paginasi.',
+        'Mencari daftar kompetisi/lomba yang tersedia di database berdasarkan kata kunci pencarian/topik, kategori (hackathon, ctf, business_case, ui_ux, data_science, bootcamp, other), tingkat (national/international), status, opsi gratis, atau paginasi.',
       inputSchema: z
         .object({
           query: z
@@ -43,7 +43,7 @@ export function createChatTools(userId: string) {
             .optional()
             .describe('Kata kunci nama lomba, topik spesifik (misal: quantum, AI, IoT), atau penyelenggara'),
           category: z
-            .enum(['hackathon', 'ctf', 'business_case', 'ui_ux', 'data_science', 'other'])
+            .enum(['hackathon', 'ctf', 'business_case', 'ui_ux', 'data_science', 'bootcamp', 'other'])
             .optional()
             .describe('Kategori kompetisi'),
           level: z

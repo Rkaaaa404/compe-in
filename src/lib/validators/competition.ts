@@ -34,6 +34,7 @@ export const competitionSchema = z.object({
     'business_case',
     'ui_ux',
     'data_science',
+    'bootcamp',
     'other',
   ]),
   level: z.enum(['national', 'international']).optional().nullable(),

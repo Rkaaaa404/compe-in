@@ -96,6 +96,7 @@ export const extractionOutputSchema = z.object({
       'business_case',
       'ui_ux',
       'data_science',
+      'bootcamp',
       'other',
     ])
     .describe(
