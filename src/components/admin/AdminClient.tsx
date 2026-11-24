@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   Shield,
   Search,
@@ -52,7 +51,6 @@ export function AdminClient({
   currentUserEmail,
   canCreateCompetition,
 }: AdminClientProps) {
-  const router = useRouter();
   const [tab, setTab] = useState<AdminTab>('competitions');
   const [competitions, setCompetitions] = useState<CompetitionWithStages[]>(initialCompetitions);
   const [searchQuery, setSearchQuery] = useState('');
@@ -137,7 +135,6 @@ export function AdminClient({
 
       setCompetitions((prev) => prev.filter((c) => c.id !== confirmDeleteComp.id));
       setConfirmDeleteComp(null);
-      router.refresh();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Gagal menghapus kompetisi';
       alert(message);

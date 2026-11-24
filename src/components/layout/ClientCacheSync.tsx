@@ -18,7 +18,7 @@ export function ClientCacheSync() {
         invalidateAppCache().catch(() => {
           // Offline or session ended: cached pages expire on their own.
         });
-      }, 150);
+      }, 50);
     };
     window.addEventListener(DATA_CHANGED_EVENT, onChange);
     return () => {

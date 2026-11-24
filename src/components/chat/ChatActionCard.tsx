@@ -89,11 +89,8 @@ export function ChatActionCard({ action, status, onStatusChange }: ChatActionCar
     try {
       await runAction(action);
       onStatusChange('done');
-      if (isImport) {
-        router.push('/competitions/new?draft=chat');
-      } else {
-        router.refresh();
-      }
+      // Other actions refresh pages via apiFetch -> ClientCacheSync
+      if (isImport) router.push('/competitions/new?draft=chat');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Aksi gagal dijalankan');
       onStatusChange('error');

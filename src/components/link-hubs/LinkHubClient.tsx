@@ -126,7 +126,6 @@ export function LinkHubClient({ workspace, competition, hub, canEdit }: LinkHubC
   const handleCreateHub = () =>
     run('create-hub', async () => {
       await request(`/api/workspaces/${workspace.id}/link-hubs`, 'POST', { competitionId: competition.id });
-      router.refresh();
     });
 
   const handleAdd = (e: React.FormEvent) => {

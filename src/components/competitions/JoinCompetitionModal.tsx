@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   X,
   BookmarkPlus,
@@ -63,7 +62,6 @@ function JoinCompetitionDialog({
   currentProgressStatus,
   onSuccess,
 }: JoinCompetitionModalProps) {
-  const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const [user, setUser] = useState<User | null>(null);
@@ -194,7 +192,6 @@ function JoinCompetitionDialog({
         progressStatus,
       });
       onClose();
-      router.refresh();
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : 'Terjadi kesalahan saat mengikuti kompetisi';
@@ -232,7 +229,6 @@ function JoinCompetitionDialog({
         progressStatus: 'interested',
       });
       onClose();
-      router.refresh();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Terjadi kesalahan';
       alert(message);

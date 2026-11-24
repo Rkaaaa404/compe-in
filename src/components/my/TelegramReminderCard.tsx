@@ -70,7 +70,6 @@ export function TelegramReminderCard({ status, botConfigured }: TelegramReminder
         ...currentStatus,
         remindersEnabled: nextEnabled,
       });
-      router.refresh();
     });
 
   const handleUnlink = () =>
@@ -78,7 +77,6 @@ export function TelegramReminderCard({ status, botConfigured }: TelegramReminder
       await call('DELETE');
       setStatusOverride({ linked: false, remindersEnabled: false, linkedAt: null });
       setDeepLink(null);
-      router.refresh();
     });
 
   return (

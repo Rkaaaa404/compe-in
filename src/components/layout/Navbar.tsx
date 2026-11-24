@@ -181,6 +181,9 @@ export default function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  // Full prefetch: the page and its data load in the background and stay
+                  // cached (staleTimes), so the first click on a tab is instant too.
+                  prefetch={true}
                   className={`
                     interactive-press relative flex items-center gap-2 rounded-t-xl px-3.5 h-full text-sm font-medium
                     ${
@@ -306,6 +309,7 @@ export default function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  prefetch={true}
                   onClick={() => setIsMenuOpen(false)}
                   className={`
                     interactive-press flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium min-h-[44px]

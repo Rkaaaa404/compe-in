@@ -145,7 +145,6 @@ export function MyCompetitionsClient({
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Gagal memperbarui status');
-      router.refresh();
     } catch (err: unknown) {
       setStatusOverrides((cur) => {
         const copy = { ...cur };
@@ -173,7 +172,6 @@ export function MyCompetitionsClient({
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Gagal memperbarui tahap');
-      router.refresh();
     } catch (err: unknown) {
       setStageOverrides((cur) => {
         const copy = { ...cur };
@@ -213,7 +211,6 @@ export function MyCompetitionsClient({
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Gagal memperbarui progres');
-      router.refresh();
     } catch (err: unknown) {
       setStatusOverrides((cur) => {
         const copy = { ...cur };
