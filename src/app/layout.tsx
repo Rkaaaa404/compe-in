@@ -24,11 +24,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Compe-In — Temukan & Kelola Kompetisi",
+    default: "Compe-In — Lomba, Bootcamp & Deadline di Satu Tempat",
     template: "%s | Compe-In",
   },
   description:
-    "Platform pribadi untuk menemukan, mengelola, dan melacak kompetisi hackathon, CTF, business case, dan lainnya.",
+    "Platform pribadi untuk menemukan, mengikuti, dan melacak jadwal lomba, bootcamp, dan program pengembangan diri, dengan semua deadline di satu tempat.",
 };
 
 export const viewport: Viewport = {
