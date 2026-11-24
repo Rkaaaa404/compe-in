@@ -12,7 +12,11 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default async function NewCompetitionPage() {
+export default async function NewCompetitionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ draft?: string }>;
+}) {
   const { supabase, role } = await requirePageUser('/competitions/new');
   const { canCreateCompetition } = await getCatalogAccess(supabase);
 
@@ -41,5 +45,6 @@ export default async function NewCompetitionPage() {
     );
   }
 
-  return <NewCompetitionClient isAdmin={role === 'admin'} />;
+  const { draft } = await searchParams;
+  return <NewCompetitionClient isAdmin={role === 'admin'} fromChatDraft={draft === 'chat'} />;
 }

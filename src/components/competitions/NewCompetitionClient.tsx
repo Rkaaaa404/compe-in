@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { SmartImportTab } from '@/components/competitions/SmartImportTab';
 import { CompetitionForm } from '@/components/competitions/CompetitionForm';
+import { extractionToDraft } from '@/lib/utils/extraction-draft';
+import { CHAT_DRAFT_STORAGE_KEY } from '@/lib/ai/chat-constants';
 import type {
   CompetitionDraft,
   CompetitionWithStagesFormData,
@@ -16,11 +18,38 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
-export function NewCompetitionClient({ isAdmin = false }: { isAdmin?: boolean }) {
+const noopSubscribe = () => () => {};
+
+export function NewCompetitionClient({
+  isAdmin = false,
+  fromChatDraft = false,
+}: {
+  isAdmin?: boolean;
+  /** Prefill from a draft the chat assistant stored in sessionStorage. */
+  fromChatDraft?: boolean;
+}) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'smart' | 'manual'>('smart');
   const [extractedData, setExtractedData] = useState<CompetitionDraft | null>(null);
   const [isAiExtracted, setIsAiExtracted] = useState(false);
+  const [chatDraftDismissed, setChatDraftDismissed] = useState(false);
+
+  const storedChatDraft = useSyncExternalStore(
+    noopSubscribe,
+    () => (fromChatDraft ? sessionStorage.getItem(CHAT_DRAFT_STORAGE_KEY) : null),
+    () => null
+  );
+  const chatDraft = useMemo<CompetitionDraft | null>(() => {
+    if (!storedChatDraft) return null;
+    try {
+      const parsed = JSON.parse(storedChatDraft) as Record<string, unknown>;
+      const draft = extractionToDraft(parsed, typeof parsed.source_url === 'string' ? parsed.source_url : undefined);
+      return { ...draft, competition: { ...draft.competition, visibility: 'public', audience_workspace_ids: [] } };
+    } catch {
+      return null;
+    }
+  }, [storedChatDraft]);
+  const activeDraft = extractedData ?? (chatDraftDismissed ? null : chatDraft);
 
   const handleExtracted = (data: CompetitionDraft) => {
     setExtractedData({
@@ -33,6 +62,7 @@ export function NewCompetitionClient({ isAdmin = false }: { isAdmin?: boolean })
   const handleResetExtraction = () => {
     setExtractedData(null);
     setIsAiExtracted(false);
+    setChatDraftDismissed(true);
   };
 
   const handleSubmit = async (data: CompetitionWithStagesFormData) => {
@@ -110,7 +140,7 @@ export function NewCompetitionClient({ isAdmin = false }: { isAdmin?: boolean })
 
       {/* Main Tab Content */}
       <div id="smart-import-panel" hidden={activeTab !== 'smart'}>
-        {extractedData ? (
+        {activeDraft ? (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-2 bg-surface border border-border rounded-xl p-3 px-4">
               <span className="text-xs text-muted">
@@ -127,10 +157,10 @@ export function NewCompetitionClient({ isAdmin = false }: { isAdmin?: boolean })
 
             <CompetitionForm
               key="ai-form"
-              initialData={extractedData}
+              initialData={activeDraft}
               onSubmit={handleSubmit}
               submitButtonText="Konfirmasi & Publikasikan Kompetisi"
-              isAiExtracted={isAiExtracted}
+              isAiExtracted={isAiExtracted || activeDraft === chatDraft}
               isAdmin={isAdmin}
             />
           </div>

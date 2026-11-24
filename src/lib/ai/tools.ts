@@ -8,6 +8,7 @@ import {
 } from '@/lib/services/competitions';
 import { getUserCompetitions } from '@/lib/services/user-competitions';
 import { checkTimeConflicts } from '@/lib/services/conflicts';
+import { createAgentTools, type ChatAttachment } from '@/lib/ai/agent-tools';
 import {
   STATUS_LABELS,
   FOLLOW_STATUS_LABELS,
@@ -24,11 +25,13 @@ function formatStatusLabel(status: CompetitionStatus): string {
 }
 
 /**
- * Creates the 5 AI tools available to the Chatbot.
- * User ID is strictly required from the server session to scope user-specific data.
+ * Creates the chat assistant's tools: 5 read-only catalog/schedule tools plus the
+ * agentic tools (action proposals, smart import, planner, recommendations,
+ * guidebook Q&A, team overview). User ID comes strictly from the server session.
  */
-export function createChatTools(userId: string) {
+export function createChatTools(userId: string, attachment?: ChatAttachment | null) {
   return {
+    ...createAgentTools(userId, attachment),
     // 1. Search Competitions Tool
     searchCompetitions: tool({
       description:

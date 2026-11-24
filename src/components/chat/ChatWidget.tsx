@@ -15,10 +15,13 @@ import {
   Shrink,
   Maximize2,
   Minimize2,
+  ImagePlus,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import dynamic from 'next/dynamic';
+import type { ActionStatus } from '@/lib/ai/actions';
+import { ACTION_NONCE_HEADER, CHAT_ATTACHMENT_MAX_CHARS } from '@/lib/ai/chat-constants';
 
 // react-markdown + remark-gfm load only when the chat renders a message,
 // not with every page (the widget is mounted in the root layout).
@@ -31,20 +34,44 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   isError?: boolean;
+  /** Nonce from the response header; authorizes action-card markers in content. */
+  actionNonce?: string;
+  actionStatuses?: Record<number, ActionStatus>;
+  /** Thumbnail of a poster the user attached. */
+  attachmentPreview?: string;
+}
+
+interface PendingAttachment {
+  dataUrl: string;
+  mediaType: 'image/jpeg' | 'image/png' | 'image/webp';
+  name: string;
+}
+
+const ATTACHMENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+const DEFAULT_ATTACHMENT_PROMPT = 'Tolong buatkan draf lomba dari poster ini.';
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 }
 
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
   content:
-    'Halo! Saya **Compe-In Assistant** 🤖. Saya bisa membantu merekomendasikan lomba, membandingkan deadline dan biaya, atau memeriksa bentrok jadwal antar kompetisi Anda.\n\nAda yang ingin Anda tanyakan?',
+    'Halo! Saya **Compe-In Assistant** 🤖. Selain mencari lomba dan cek bentrok jadwal, sekarang saya bisa:\n\n- **Menjalankan aksi** (ikuti lomba, ubah status/babak, pengingat Telegram) setelah kamu konfirmasi\n- **Smart import** dari link atau poster lomba (lampirkan gambar)\n- **Menyusun rencana mingguan** dan **rekomendasi personal**\n- **Menjawab dari guidebook** resmi lomba, lengkap dengan kutipan\n- **Meringkas tim** dan menambah link ke hub tim\n\nAda yang bisa saya bantu?',
 };
 
 const QUICK_PROMPTS = [
-  '🔍 Rekomendasikan lomba hackathon yang dibuka',
-  '⏰ Batas pendaftaran terdekat yang masih bisa daftar',
+  '🗓️ Minggu ini aku harus ngapain aja?',
+  '🎯 Rekomendasikan lomba yang cocok buatku',
+  '📘 Tanya guidebook: syarat peserta lomba yang aku ikuti',
+  '👥 Ringkas progres timku',
   '⚠️ Cek apakah ada jadwal bentrok di kompetisi saya',
-  '🎯 Ada lomba CTF atau UI/UX yang gratis?',
 ];
 
 type ViewMode = 'compact' | 'expanded' | 'fullscreen';
@@ -58,6 +85,9 @@ export function ChatWidget() {
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
+  const [isPreparingAttachment, setIsPreparingAttachment] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const prevNonFullscreenModeRef = useRef<'compact' | 'expanded'>('compact');
   const currentUserIdRef = useRef<string | null | undefined>(undefined);
@@ -100,6 +130,7 @@ export function ChatWidget() {
 
         // Clear state back to initial welcome
         setMessages([WELCOME_MESSAGE]);
+        setAttachment(null);
         setInputValue('');
         setIsLoading(false);
         setErrorMessage(null);
@@ -219,6 +250,7 @@ export function ChatWidget() {
     }
     setIsLoading(false);
     setErrorMessage(null);
+    setAttachment(null);
     setMessages([
       {
         id: 'welcome',
@@ -229,9 +261,51 @@ export function ChatWidget() {
     ]);
   };
 
+  const handleActionStatusChange = (messageId: string, index: number, status: ActionStatus) => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId ? { ...m, actionStatuses: { ...m.actionStatuses, [index]: status } } : m
+      )
+    );
+  };
+
+  const handlePickAttachment = async (file: File | undefined) => {
+    if (!file) return;
+    if (!(ATTACHMENT_TYPES as readonly string[]).includes(file.type)) {
+      setErrorMessage('Lampiran harus berupa gambar JPG, PNG, atau WebP.');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setErrorMessage('Gambar terlalu besar (maksimal 15 MB sebelum dikompres).');
+      return;
+    }
+    setErrorMessage(null);
+    setIsPreparingAttachment(true);
+    try {
+      const { compressPosterImage } = await import('@/lib/utils/image-compression');
+      const { blob } = await compressPosterImage(file, 'jpg');
+      const dataUrl = await blobToDataUrl(blob);
+      const mediaType = blob.type as PendingAttachment['mediaType'];
+      if (
+        !(ATTACHMENT_TYPES as readonly string[]).includes(mediaType) ||
+        dataUrl.length > CHAT_ATTACHMENT_MAX_CHARS
+      ) {
+        throw new Error('Gambar tidak dapat dikompres di bawah batas ukuran.');
+      }
+      setAttachment({ dataUrl, mediaType, name: file.name });
+      inputRef.current?.focus();
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal memproses gambar.');
+    } finally {
+      setIsPreparingAttachment(false);
+    }
+  };
+
   const handleSendMessage = async (textToSend?: string) => {
-    const text = (textToSend || inputValue).trim();
-    if (!text || isLoading) return;
+    const sentAttachment = textToSend ? null : attachment;
+    const text =
+      (textToSend || inputValue).trim() || (sentAttachment ? DEFAULT_ATTACHMENT_PROMPT : '');
+    if (!text || isLoading || isPreparingAttachment) return;
 
     if (text.length > 8000) {
       setErrorMessage('Pesan terlalu panjang (maksimal 8000 karakter).');
@@ -244,11 +318,13 @@ export function ChatWidget() {
       id: crypto.randomUUID(),
       role: 'user',
       content: text,
+      attachmentPreview: sentAttachment?.dataUrl,
     };
 
     const newMessages = [...messages, userMessage];
     setMessages(newMessages);
     setInputValue('');
+    if (sentAttachment) setAttachment(null);
     setIsLoading(true);
 
     const assistantMsgId = crypto.randomUUID();
@@ -257,13 +333,17 @@ export function ChatWidget() {
       { id: assistantMsgId, role: 'assistant', content: '' },
     ]);
 
-    const validHistory = messages.filter(
-      (m) =>
-        m.id !== 'welcome' &&
-        !m.isError &&
-        m.content.trim().length > 0 &&
-        m.content.trim().length <= 8000
-    );
+    // Action-card markers become short notes (with the user's decision) for the model.
+    // Loaded on send so the card parser (zod) stays out of every page's bundle.
+    const { markersToHistoryText } = await import('@/lib/ai/actions');
+    const validHistory = messages
+      .filter((m) => m.id !== 'welcome' && !m.isError)
+      .map((m) =>
+        m.role === 'assistant'
+          ? { ...m, content: markersToHistoryText(m.content, m.actionNonce, m.actionStatuses) }
+          : m
+      )
+      .filter((m) => m.content.trim().length > 0 && m.content.trim().length <= 8000);
 
     const historyCandidates = [...validHistory.slice(-19), userMessage];
     let totalChars = historyCandidates.reduce(
@@ -289,6 +369,9 @@ export function ChatWidget() {
             role: m.role,
             content: m.content,
           })),
+          ...(sentAttachment
+            ? { attachment: { dataUrl: sentAttachment.dataUrl, mediaType: sentAttachment.mediaType } }
+            : {}),
         }),
         signal: abortCtrl.signal,
       });
@@ -310,6 +393,11 @@ export function ChatWidget() {
       if (!response.body) {
         throw new Error('Tidak ada stream response dari server');
       }
+
+      const actionNonce = response.headers.get(ACTION_NONCE_HEADER) ?? undefined;
+      setMessages((prev) =>
+        prev.map((msg) => (msg.id === assistantMsgId ? { ...msg, actionNonce } : msg))
+      );
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder('utf-8');
@@ -554,10 +642,27 @@ export function ChatWidget() {
                           <span>Sedang mencari data &amp; memproses...</span>
                         </div>
                       ) : (
-                        <ChatMessageContent content={message.content} />
+                        <ChatMessageContent
+                          content={message.content}
+                          actionNonce={message.actionNonce}
+                          actionStatuses={message.actionStatuses}
+                          onActionStatusChange={(index, status) =>
+                            handleActionStatusChange(message.id, index, status)
+                          }
+                        />
                       )
                     ) : (
-                      <div className="whitespace-pre-wrap break-words">{message.content}</div>
+                      <>
+                        {message.attachmentPreview && (
+                          // eslint-disable-next-line @next/next/no-img-element -- local data URL preview
+                          <img
+                            src={message.attachmentPreview}
+                            alt="Poster terlampir"
+                            className="mb-1 max-h-40 rounded-lg object-contain"
+                          />
+                        )}
+                        <div className="whitespace-pre-wrap break-words">{message.content}</div>
+                      </>
                     )}
                   </div>
 
@@ -617,6 +722,21 @@ export function ChatWidget() {
         ) : (
           <div className="border-t border-border bg-surface p-3 pb-safe sm:p-4 sm:pb-4 shrink-0">
             <div className="mx-auto w-full max-w-[960px]">
+              {attachment && (
+                <div className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-surface-hover/60 p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- local data URL preview */}
+                  <img src={attachment.dataUrl} alt="" className="h-10 w-10 rounded-md object-cover" />
+                  <span className="min-w-0 flex-1 truncate text-xs text-muted">{attachment.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setAttachment(null)}
+                    aria-label="Hapus lampiran"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -625,10 +745,38 @@ export function ChatWidget() {
                 className="flex items-center gap-2"
               >
                 <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    handlePickAttachment(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isLoading || isPreparingAttachment}
+                  aria-label="Lampirkan poster lomba"
+                  title="Lampirkan poster lomba (smart import)"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted hover:text-foreground hover:bg-surface-hover transition-colors disabled:opacity-40 min-h-[44px] min-w-[44px]"
+                >
+                  {isPreparingAttachment ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <ImagePlus size={16} />
+                  )}
+                </button>
+                <input
                   ref={inputRef}
                   type="text"
                   maxLength={8000}
-                  placeholder="Ketik pertanyaan seputar lomba..."
+                  placeholder={
+                    attachment
+                      ? 'Tambahkan pesan (opsional)...'
+                      : 'Tanya, tempel link lomba, atau minta aksi...'
+                  }
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   disabled={isLoading}
@@ -637,7 +785,7 @@ export function ChatWidget() {
 
                 <button
                   type="submit"
-                  disabled={!inputValue.trim() || isLoading}
+                  disabled={(!inputValue.trim() && !attachment) || isLoading || isPreparingAttachment}
                   aria-label="Kirim pesan"
                   className="flex h-11 w-11 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground hover:bg-accent-hover transition-colors disabled:opacity-40 min-h-[44px] min-w-[44px]"
                 >

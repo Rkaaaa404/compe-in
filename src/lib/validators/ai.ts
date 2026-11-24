@@ -1,5 +1,6 @@
 import { z } from 'zod/v4';
 import { ServiceError } from '@/lib/services/errors';
+import { CHAT_ATTACHMENT_MAX_CHARS } from '@/lib/ai/chat-constants';
 
 // ---------------------------------------------------------------------------
 // 1. Extraction Input Schema (strictly one nonblank source)
@@ -57,12 +58,31 @@ export const chatMessageSchema = z
   })
   .strict();
 
+export { CHAT_ATTACHMENT_MAX_CHARS };
+/** Body cap for /api/chat: text history plus one compressed image. */
+export const CHAT_BODY_MAX_BYTES = 2_300_000;
+
+export const chatAttachmentSchema = z
+  .object({
+    mediaType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+    dataUrl: z
+      .string()
+      .max(CHAT_ATTACHMENT_MAX_CHARS, 'Gambar terlalu besar (maksimal sekitar 1,5 MB)')
+      .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/, 'Format gambar tidak valid'),
+  })
+  .strict()
+  .refine((a) => a.dataUrl.startsWith(`data:${a.mediaType};`), {
+    message: 'Tipe gambar tidak cocok',
+  });
+
 export const chatInputSchema = z
   .object({
     messages: z
       .array(chatMessageSchema)
       .min(1, 'Minimal satu pesan harus dikirim')
       .max(20, 'Riwayat percakapan maksimal 20 pesan'),
+    /** Optional poster image attached to the last user message. */
+    attachment: chatAttachmentSchema.optional(),
   })
   .strict()
   .refine(
@@ -228,13 +248,17 @@ export type ExtractionOutput = z.infer<typeof extractionOutputSchema>;
 // 5. Bounded JSON parser (128 KiB limit before parsing)
 // ---------------------------------------------------------------------------
 
+function formatLimit(bytes: number): string {
+  return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+}
+
 export async function parseBoundedJson(
   request: Request,
   maxBytes: number = 131072
 ): Promise<unknown> {
   const contentLength = request.headers.get('content-length');
   if (contentLength && parseInt(contentLength, 10) > maxBytes) {
-    throw new ServiceError(413, 'Ukuran payload melebihi batas 128 KB');
+    throw new ServiceError(413, `Ukuran payload melebihi batas ${formatLimit(maxBytes)}`);
   }
 
   const body = request.body;
@@ -253,7 +277,7 @@ export async function parseBoundedJson(
       totalBytes += value.length;
       if (totalBytes > maxBytes) {
         reader.cancel();
-        throw new ServiceError(413, 'Ukuran payload melebihi batas 128 KB');
+        throw new ServiceError(413, `Ukuran payload melebihi batas ${formatLimit(maxBytes)}`);
       }
       chunks.push(value);
     }
