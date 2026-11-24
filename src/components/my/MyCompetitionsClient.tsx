@@ -14,6 +14,7 @@ import {
   ArrowRight,
   Edit,
   Link2,
+  Download,
 } from 'lucide-react';
 import type { JoinedCompetition, TimeConflict, FollowStatus } from '@/types';
 import dynamic from 'next/dynamic';
@@ -307,30 +308,44 @@ export function MyCompetitionsClient({
           </p>
         </div>
 
-        {/* Tab switcher */}
-        <div className="flex w-full sm:w-auto items-center rounded-full border border-gold-soft/50 bg-parchment/70 dark:bg-surface p-1 text-xs font-semibold">
-          <button
-            onClick={() => setActiveTab('timeline')}
-            className={`interactive-press flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 ${
-              activeTab === 'timeline'
-                ? 'bg-cta text-cta-foreground shadow-xs'
-                : 'text-muted hover:text-foreground'
-            }`}
-          >
-            <Calendar size={14} />
-            Gantt Timeline
-          </button>
-          <button
-            onClick={() => setActiveTab('list')}
-            className={`interactive-press flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 ${
-              activeTab === 'list'
-                ? 'bg-cta text-cta-foreground shadow-xs'
-                : 'text-muted hover:text-foreground'
-            }`}
-          >
-            <List size={14} />
-            Daftar ({totalCompetitions})
-          </button>
+        <div className="flex w-full sm:w-auto flex-col sm:flex-row sm:items-center gap-2">
+          {totalCompetitions > 0 && (
+            <a
+              href="/api/my/competitions/export"
+              download
+              className="interactive-press inline-flex items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 text-xs font-semibold text-foreground hover:bg-surface-hover"
+              title="Unduh jadwal sebagai Markdown, siap ditempel ke AI lain"
+            >
+              <Download size={14} />
+              Unduh Jadwal (.md)
+            </a>
+          )}
+
+          {/* Tab switcher */}
+          <div className="flex w-full sm:w-auto items-center rounded-full border border-gold-soft/50 bg-parchment/70 dark:bg-surface p-1 text-xs font-semibold">
+            <button
+              onClick={() => setActiveTab('timeline')}
+              className={`interactive-press flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 ${
+                activeTab === 'timeline'
+                  ? 'bg-cta text-cta-foreground shadow-xs'
+                  : 'text-muted hover:text-foreground'
+              }`}
+            >
+              <Calendar size={14} />
+              Gantt Timeline
+            </button>
+            <button
+              onClick={() => setActiveTab('list')}
+              className={`interactive-press flex flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 ${
+                activeTab === 'list'
+                  ? 'bg-cta text-cta-foreground shadow-xs'
+                  : 'text-muted hover:text-foreground'
+              }`}
+            >
+              <List size={14} />
+              Daftar ({totalCompetitions})
+            </button>
+          </div>
         </div>
       </div>
 
