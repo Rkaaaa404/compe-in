@@ -76,14 +76,22 @@ Di ekosistem teknologi Indonesia saat ini, informasi seputar kompetisi mahasiswa
   - `getCompetitionDetail`: Membaca detail lengkap dan timeline kompetisi tertentu.
   - `getUserJoinedCompetitions`: Mengecek status lomba yang telah diikuti pengguna.
   - `getUpcomingDeadlines`: Mengingatkan batas waktu terdekat yang perlu diselesaikan.
+- **Kemampuan agen** (semua aksi tulis lewat kartu konfirmasi; AI tidak pernah mengubah data sendiri):
+  - **Aksi**: ikuti / berhenti ikuti lomba, ubah status progres, ubah babak aktif, nyalakan/matikan pengingat Telegram. Tombol "Konfirmasi" memanggil API yang sama dengan UI biasa memakai sesi pengguna. Kartu diberi *nonce* per respons sehingga teks dari model atau data sumber tidak bisa memalsukan kartu.
+  - **Smart import**: tempel link atau lampirkan poster lomba → draf kompetisi → "Buka di form" untuk ditinjau sebelum disimpan.
+  - **Perencana mingguan** (`getWeeklyPlan`): agenda 7 hari WIB yang dihitung deterministik, lalu model menyusun prioritasnya.
+  - **Rekomendasi personal** (`recommendCompetitions`): skor dari riwayat minat, jendela pendaftaran, biaya, hadiah, dan bentrok jadwal, lengkap dengan alasan.
+  - **Tanya guidebook** (`askGuidebook`): membaca guidebook resmi (PDF hingga 10 MB atau halaman web, termasuk tautan Google Drive) dan menjawab dengan kutipan.
+  - **Asisten tim** (`getTeamOverview`, `proposeAddHubLink`): ringkasan anggota, link hub, dan deadline tim, serta menambah link ke hub.
 
 ### 6. 🏷️ Status Keikutsertaan, Babak Aktif & Pengingat Telegram
 - **Status & Babak Aktif per kompetisi** di `/my`: 7 status ringkas (`Tertarik` → `Sudah Mendaftar` → `Sudah Submit` → `Lolos ke Tahap Berikutnya` → `Juara / Menang` / `Belum Lolos` / `Mengundurkan Diri`) dilengkapi pemilih **Babak Aktif** (`current_stage_id`) untuk lomba multi-tahap (mis. Top 60 → Top 30 → Final), aksi cepat `✓ Lolos` / `✗ Belum Lolos`, serta filter Aktif / Menunggu / Selesai. Lomba berstatus selesai otomatis dikecualikan dari deteksi bentrok jadwal (yang juga hanya menampilkan bentrok saat ini hingga mendatang).
-- **Bot Telegram Harian (H-3 s.d. H-0)**: Pengguna menghubungkan akun melalui tautan *deep link* sekali pakai (token 15 menit, disimpan sebagai hash SHA-256) dan dapat mengecek status tautan langsung dari `/my`. Setiap hari pukul 08:00 WIB, `pg_cron` memanggil Edge Function `telegram-reminders` yang mengirim:
+- **Bot Telegram Harian (H-3 s.d. H-0)**: Pengguna menghubungkan akun melalui tautan *deep link* sekali pakai (token 15 menit, disimpan sebagai hash SHA-256) dan dapat mengecek status tautan langsung dari `/my`. Setiap hari pukul 00:00 WIB, `pg_cron` memanggil Edge Function `telegram-reminders` yang mengirim:
   - hitung mundur harian **H-3 hingga H-0 deadline submisi** hingga status berubah dari `Tertarik` / `Sudah Mendaftar` / `Lolos ke Tahap Berikutnya`;
   - hitung mundur harian **H-3 hingga H-0 penutupan pendaftaran** selama status masih `Tertarik`;
   - pengingat **Hari Ini Pengumuman (H-0)** untuk kompetisi yang belum selesai; tahap sebelum `current_stage_id` otomatis dilewati.
 - Setiap pengingat dicatat per `(pengguna, tahap, jenis, tanggal WIB)` di `telegram_daily_reminder_log` agar tidak terkirim ganda pada hari yang sama; perintah bot `/status`, `/stop`, `/resume` tersedia. Seluruh akses lintas pengguna berjalan di Supabase (Edge Function + `service_role`), bukan di Vercel.
+- **Digest Mingguan**: setiap Senin pukul 00:00 WIB bot mengirim agenda 7 hari (deadline dan tahap yang dimulai, ditandai bila wajib hadir), dicatat di `telegram_weekly_digest_log` agar hanya terkirim sekali per minggu.
 
 ### 7. 🔗 Tim & Link Hub per Kompetisi
 - **Workspace Personal & Tim** (`/workspaces`): undangan berbasis token hash berwaktu kedaluwarsa (`/invite`), peran Pemilik / Editor / Pengamat, transfer kepemilikan, dan audiens kompetisi khusus tim.

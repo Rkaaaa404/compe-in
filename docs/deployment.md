@@ -149,7 +149,7 @@ curl -s "https://api.telegram.org/bot<bot-token>/setWebhook" \
   -d secret_token=<random-1> -d 'allowed_updates=["message"]'
 ```
 6. Set `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` on Vercel and redeploy.
-7. Verify: connect from `/my`, send `/status` to the bot, then run `select public.invoke_telegram_reminders();` and check `net._http_response` / function logs. The cron job runs daily at 01:00 UTC (08:00 WIB): `select * from cron.job where jobname = 'telegram-reminders';`.
+7. Verify: connect from `/my`, send `/status` to the bot, then run `select public.invoke_telegram_reminders();` and check `net._http_response` / function logs. The reminder job runs daily at 17:00 UTC (00:00 WIB) and the weekly digest every Monday 00:00 WIB: `select jobname, schedule from cron.job where jobname like 'telegram-%';`. Test the digest with `select public.invoke_telegram_weekly_digest();`.
 
 ### Step 4: Admin Role Bootstrapping
 Initial admin privileges cannot be self-assigned via the web UI. Once the intended administrator has logged in for the first time via Google:
