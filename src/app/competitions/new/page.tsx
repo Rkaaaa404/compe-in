@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function NewCompetitionPage() {
-  const { user, supabase } = await requirePageUser('/competitions/new');
+  const { supabase, role } = await requirePageUser('/competitions/new');
   const { canCreateCompetition } = await getCatalogAccess(supabase);
 
   if (!canCreateCompetition) {
@@ -41,7 +41,5 @@ export default async function NewCompetitionPage() {
     );
   }
 
-  const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).single();
-
-  return <NewCompetitionClient isAdmin={profile?.role === 'admin'} />;
+  return <NewCompetitionClient isAdmin={role === 'admin'} />;
 }

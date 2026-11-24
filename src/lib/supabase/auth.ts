@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { ServiceError } from '@/lib/services/errors';
@@ -7,6 +8,8 @@ import type { User, SupabaseClient } from '@supabase/supabase-js';
 export interface VerifiedUserSession {
   user: User;
   supabase: SupabaseClient;
+  /** public.users.role, read in the same query as the ban check. */
+  role: string | null;
 }
 
 /**
@@ -14,8 +17,10 @@ export interface VerifiedUserSession {
  * Verifies session using createClient() and auth.getUser().
  * Throws ServiceError(401) on missing/invalid session.
  * Throws ServiceError(503) if auth backend is offline/unreachable.
+ * Memoized per server request with React cache(), so pages and the services
+ * they call share one Auth round-trip and one profile query.
  */
-export async function requireUser(): Promise<VerifiedUserSession> {
+export const requireUser = cache(async (): Promise<VerifiedUserSession> => {
   let supabase: SupabaseClient;
   try {
     supabase = await createClient();
@@ -44,10 +49,11 @@ export async function requireUser(): Promise<VerifiedUserSession> {
     }
 
     // Enforce admin ban immediately on every server request
+    let role: string | null = null;
     if (typeof supabase.from === 'function') {
       const { data: profile } = await supabase
         .from('users')
-        .select('banned_at')
+        .select('banned_at, role')
         .eq('id', data.user.id)
         .maybeSingle();
 
@@ -60,14 +66,15 @@ export async function requireUser(): Promise<VerifiedUserSession> {
           'Akun Anda telah diblokir oleh administrator.'
         );
       }
+      role = profile?.role ?? null;
     }
 
-    return { user: data.user, supabase };
+    return { user: data.user, supabase, role };
   } catch (err: unknown) {
     if (err instanceof ServiceError) throw err;
     throw new ServiceError(503, 'Layanan autentikasi tidak dapat dihubungi');
   }
-}
+});
 
 /**
  * Server-page specific auth gate.

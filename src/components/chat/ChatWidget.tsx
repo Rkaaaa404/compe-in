@@ -18,7 +18,13 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
-import { ChatMessageContent } from '@/components/chat/ChatMessageContent';
+import dynamic from 'next/dynamic';
+
+// react-markdown + remark-gfm load only when the chat renders a message,
+// not with every page (the widget is mounted in the root layout).
+const ChatMessageContent = dynamic(() =>
+  import('@/components/chat/ChatMessageContent').then((m) => m.ChatMessageContent)
+);
 
 interface ChatMessage {
   id: string;
@@ -67,11 +73,8 @@ export function ChatWidget() {
     const supabase = createClient();
     if (!supabase) return;
 
-    supabase.auth.getUser().then(({ data: { user: initialUser } }) => {
-      setUser(initialUser);
-      currentUserIdRef.current = initialUser?.id ?? null;
-    });
-
+    // INITIAL_SESSION (first event) records the current user; no extra
+    // getUser() round-trip is needed for this UI-only state.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {

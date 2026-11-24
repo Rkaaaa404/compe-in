@@ -110,29 +110,21 @@ export default function Navbar() {
       }
     };
 
-    // Get initial session
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setUser(user);
-      if (user) {
-        void loadUserAccess(user.id);
-      } else {
-        activeUserId = null;
-        setCanCreateCompetition(false);
-      }
-    });
-
-    // Listen for auth changes
+    // Subscribed once per mount (not per route change). INITIAL_SESSION delivers
+    // the current session from cookies without an Auth server round-trip; the
+    // server still verifies every request. Role/access reload only when the
+    // signed-in user changes, not on TOKEN_REFRESHED.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
       if (session?.user) {
-        void loadUserAccess(session.user.id);
+        if (activeUserId !== session.user.id) void loadUserAccess(session.user.id);
       } else {
         activeUserId = null;
         setRole('user');
         setCanCreateCompetition(false);
-        if (event === 'SIGNED_OUT' && pathname !== '/login') {
+        if (event === 'SIGNED_OUT' && window.location.pathname !== '/login') {
           window.location.replace('/login');
         }
       }
@@ -142,7 +134,7 @@ export default function Navbar() {
       activeUserId = null;
       subscription.unsubscribe();
     };
-  }, [pathname, supabase]);
+  }, [supabase]);
 
   const handleLogout = async () => {
     if (!supabase) return;

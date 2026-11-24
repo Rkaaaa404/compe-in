@@ -23,6 +23,11 @@ export default async function WorkspacePage({ params }: WorkspacePageProps) {
   const { id } = await params;
   const { user } = await requirePageUser(`/workspaces/${id}`);
 
+  // Start the hub query alongside the membership check; it is awaited only
+  // after access is confirmed, so a 403/404 still maps to notFound() below.
+  const hubsPromise = listHubsForWorkspace(id);
+  hubsPromise.catch(() => {});
+
   let listing;
   try {
     listing = await listMyWorkspaces(id);
@@ -38,7 +43,7 @@ export default async function WorkspacePage({ params }: WorkspacePageProps) {
 
   const canEdit = workspace.role === 'owner' || workspace.role === 'editor';
   const [hubs, followed] = await Promise.all([
-    listHubsForWorkspace(id),
+    hubsPromise,
     canEdit ? getUserCompetitions(user.id) : Promise.resolve([]),
   ]);
   const hubCompetitionIds = new Set(hubs.map((h) => h.competition_id));

@@ -1,7 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { safeReturnPath } from '@/lib/utils/navigation';
-import type { User } from '@supabase/supabase-js';
 /**
  * Check if Supabase is properly configured (not placeholder values).
  */
@@ -71,17 +70,21 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  let user: User | null = null;
+  let userId: string | null = null;
   let isBackendOutage = false;
 
+  // getClaims() refreshes an expired session like getUser(), but verifies the JWT
+  // locally against the project's signing keys instead of calling the Auth server
+  // on every navigation, prefetch, and API request. This is an optimistic gate:
+  // requireUser() still does the authoritative getUser() + ban check.
   try {
-    const { data, error } = await supabase.auth.getUser();
+    const { data, error } = await supabase.auth.getClaims();
     if (error) {
       if (error.status && error.status >= 500) {
         isBackendOutage = true;
       }
     } else {
-      user = data?.user ?? null;
+      userId = data?.claims?.sub ?? null;
     }
   } catch {
     isBackendOutage = true;
@@ -105,7 +108,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Authenticated user
-  if (user) {
+  if (userId) {
     if (pathname === '/login') {
       const rawNext =
         request.nextUrl.searchParams.get('next') ||

@@ -17,15 +17,15 @@ export const dynamic = 'force-dynamic';
 async function CalendarData() {
   const { user, supabase } = await requirePageUser('/calendar');
 
-  const [competitions, { canCreateCompetition }] = await Promise.all([
+  const [competitions, { canCreateCompetition }, { data: joined, error }] = await Promise.all([
     getAllCompetitionsWithStages(),
     getCatalogAccess(supabase),
+    supabase
+      .from('user_competitions')
+      .select('competition_id, progress_status')
+      .eq('user_id', user.id),
   ]);
   let userJoinedIds: string[] = [];
-  const { data: joined, error } = await supabase
-    .from('user_competitions')
-    .select('competition_id, progress_status')
-    .eq('user_id', user.id);
 
   if (error) {
     console.warn('Could not fetch user joined competitions for calendar:', error);

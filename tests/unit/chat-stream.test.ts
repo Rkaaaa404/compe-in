@@ -37,6 +37,7 @@ describe('POST /api/chat stream transform & error notices', () => {
     vi.mocked(requireUser).mockResolvedValue({
       user: { id: 'usr-chat-1' } as unknown as User,
       supabase: {} as unknown as SupabaseClient,
+      role: null,
     });
   });
 

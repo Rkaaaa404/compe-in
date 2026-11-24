@@ -124,28 +124,21 @@ interface PageProps {
 
 export default async function CompetitionDetailPage({ params }: PageProps) {
   const { slug } = await params;
-  const { user, supabase } = await requirePageUser(`/competitions/${slug}`);
+  const { user, supabase, role } = await requirePageUser(`/competitions/${slug}`);
   const competition = await getCompetitionBySlug(slug);
 
   if (!competition) {
     notFound();
   }
 
-  let isAdmin = false;
-  let userJoinData: UserCompetition | null = null;
-
-  const [{ data: profile }, { data: joinRow }] = await Promise.all([
-    supabase.from('users').select('role').eq('id', user.id).single(),
-    supabase
-      .from('user_competitions')
-      .select('*')
-      .eq('user_id', user.id)
-      .eq('competition_id', competition.id)
-      .maybeSingle(),
-  ]);
-
-  isAdmin = profile?.role === 'admin';
-  userJoinData = joinRow;
+  const isAdmin = role === 'admin';
+  const { data: joinRow } = await supabase
+    .from('user_competitions')
+    .select('*')
+    .eq('user_id', user.id)
+    .eq('competition_id', competition.id)
+    .maybeSingle();
+  const userJoinData: UserCompetition | null = joinRow;
 
   const nearestStage = getNearestDeadline(competition.stages);
   const daysRemaining = nearestStage ? daysUntil(nearestStage.end_date) : null;

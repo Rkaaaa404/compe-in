@@ -5,6 +5,7 @@ import { ShieldAlert, ArrowLeft } from 'lucide-react';
 import { requirePageUser, getCatalogAccess } from '@/lib/supabase/auth';
 import { getAllCompetitionsWithStages } from '@/lib/services/competitions';
 import { AdminClient } from '@/components/admin/AdminClient';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import AdminLoading from './loading';
 
 export const metadata: Metadata = {
@@ -16,15 +17,9 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function AdminPage() {
-  const { user, supabase } = await requirePageUser('/admin');
+  const { user, supabase, role } = await requirePageUser('/admin');
 
-  const { data: profile } = await supabase
-    .from('users')
-    .select('role')
-    .eq('id', user.id)
-    .single();
-
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = role === 'admin';
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center">
@@ -49,12 +44,10 @@ export default async function AdminPage() {
       </div>
     );
   }
-  const { canCreateCompetition } = await getCatalogAccess(supabase);
-
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <Suspense fallback={<AdminLoading />}>
-        <AdminData userEmail={user?.email || null} canCreateCompetition={canCreateCompetition} />
+        <AdminData userEmail={user?.email || null} supabase={supabase} />
       </Suspense>
     </div>
   );
@@ -62,12 +55,15 @@ export default async function AdminPage() {
 
 async function AdminData({
   userEmail,
-  canCreateCompetition,
+  supabase,
 }: {
   userEmail: string | null;
-  canCreateCompetition: boolean;
+  supabase: SupabaseClient;
 }) {
-  const competitions = await getAllCompetitionsWithStages();
+  const [{ canCreateCompetition }, competitions] = await Promise.all([
+    getCatalogAccess(supabase),
+    getAllCompetitionsWithStages(),
+  ]);
   return (
     <AdminClient
       initialCompetitions={competitions}

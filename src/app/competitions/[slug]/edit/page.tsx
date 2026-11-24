@@ -9,7 +9,7 @@ interface PageProps {
 
 export default async function EditCompetitionPage({ params }: PageProps) {
   const { slug } = await params;
-  const { user, supabase } = await requirePageUser(`/competitions/${slug}/edit`);
+  const { user, role } = await requirePageUser(`/competitions/${slug}/edit`);
 
   const competition = await getCompetitionBySlug(slug);
 
@@ -17,13 +17,7 @@ export default async function EditCompetitionPage({ params }: PageProps) {
     notFound();
   }
 
-  const { data: profile } = await supabase
-    .from('users')
-    .select('role')
-    .eq('id', user.id)
-    .single();
-
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = role === 'admin';
   const canManageAudience = isAdmin || competition.created_by === user.id;
 
   return (

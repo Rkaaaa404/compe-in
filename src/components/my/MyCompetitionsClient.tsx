@@ -16,7 +16,7 @@ import {
   Link2,
 } from 'lucide-react';
 import type { JoinedCompetition, TimeConflict, FollowStatus } from '@/types';
-import { GanttTimeline } from '@/components/timeline/GanttTimeline';
+import dynamic from 'next/dynamic';
 import { formatIDR, formatDate, daysUntil } from '@/lib/utils/dates';
 import { getNextStageAfter } from '@/lib/utils/status';
 import {
@@ -27,6 +27,10 @@ import {
   FOLLOW_STATUS_GROUPS,
 } from '@/types';
 import { JoinCompetitionModal } from '@/components/competitions/JoinCompetitionModal';
+
+const GanttTimeline = dynamic(() =>
+  import('@/components/timeline/GanttTimeline').then((m) => m.GanttTimeline)
+);
 
 type StatusFilter = 'all' | keyof typeof FOLLOW_STATUS_GROUPS;
 
