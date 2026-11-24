@@ -57,10 +57,15 @@ export function cleanHtmlToText(html: string): string {
 
 const MAX_REDIRECTS = 3;
 const MAX_BYTES = 1024 * 1024; // 1 MiB
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024; // 10 MiB for guidebook PDFs
+
+/** 'text' accepts HTML/plain pages only; 'document' also accepts PDFs (guidebooks). */
+type FetchMode = 'text' | 'document';
 
 interface RequestSuccess {
   type: 'success';
-  body: string;
+  body: Buffer;
+  contentType: string;
 }
 
 interface RequestRedirect {
@@ -71,8 +76,10 @@ interface RequestRedirect {
 function makePinnedRequest(
   url: URL,
   pinnedRecord: LookupAddress,
-  parentSignal?: AbortSignal
+  parentSignal?: AbortSignal,
+  mode: FetchMode = 'text'
 ): Promise<RequestSuccess | RequestRedirect> {
+  const maxBytes = mode === 'document' ? MAX_DOCUMENT_BYTES : MAX_BYTES;
   const { promise, resolve, reject } =
     Promise.withResolvers<RequestSuccess | RequestRedirect>();
   const isHttps = url.protocol === 'https:';
@@ -88,7 +95,7 @@ function makePinnedRequest(
       headers: {
         Host: url.host,
         'User-Agent': 'Compe-In-Bot/1.0 (Public Source Extraction)',
-        Accept: 'text/html, text/plain',
+        Accept: mode === 'document' ? 'application/pdf, text/html, text/plain' : 'text/html, text/plain',
         'Accept-Encoding': 'identity',
         Connection: 'close',
       },
@@ -124,10 +131,10 @@ function makePinnedRequest(
       }
 
       const contentType = (res.headers['content-type'] || '').toLowerCase();
-      if (
+      const isPdf =
         contentType.includes('application/pdf') ||
-        contentType.includes('application/octet-stream')
-      ) {
+        contentType.includes('application/octet-stream');
+      if (isPdf && mode === 'text') {
         res.resume();
         reject(
           new ServiceError(
@@ -139,6 +146,7 @@ function makePinnedRequest(
       }
 
       if (
+        !(isPdf && mode === 'document') &&
         !contentType.includes('text/html') &&
         !contentType.includes('text/plain') &&
         !contentType.includes('application/xhtml+xml')
@@ -158,12 +166,14 @@ function makePinnedRequest(
 
       res.on('data', (chunk: Buffer) => {
         totalBytes += chunk.length;
-        if (totalBytes > MAX_BYTES) {
+        if (totalBytes > maxBytes) {
           req.destroy();
           reject(
             new ServiceError(
               413,
-              'Ukuran halaman melebihi batas 1 MB. Silakan salin teks ringkasan ke tab "Tempel Teks".'
+              mode === 'document'
+                ? 'Ukuran dokumen melebihi batas 10 MB.'
+                : 'Ukuran halaman melebihi batas 1 MB. Silakan salin teks ringkasan ke tab "Tempel Teks".'
             )
           );
           return;
@@ -172,8 +182,7 @@ function makePinnedRequest(
       });
 
       res.on('end', () => {
-        const body = Buffer.concat(chunks).toString('utf-8');
-        resolve({ type: 'success', body });
+        resolve({ type: 'success', body: Buffer.concat(chunks), contentType });
       });
 
       res.on('error', (err) => {
@@ -231,6 +240,62 @@ export async function fetchSourceText(
   rawUrl: string,
   signal?: AbortSignal
 ): Promise<string> {
+  const result = await fetchPinned(rawUrl, signal, 'text');
+  return cleanHtmlToText(result.body.toString('utf-8'));
+}
+
+export interface FetchedDocument {
+  /** 'pdf' bytes go to the model as a file part; 'text' is cleaned page text. */
+  kind: 'pdf' | 'text';
+  data: Buffer;
+  text: string;
+  url: string;
+}
+
+/**
+ * Turns Google Drive share links (file/d/<id>/view, open?id=<id>) into direct
+ * download URLs so guidebooks hosted on Drive can be read. Other URLs pass through.
+ */
+export function normalizeDocumentUrl(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    if (u.hostname === 'drive.google.com') {
+      const id = u.pathname.match(/\/file\/d\/([\w-]+)/)?.[1] ?? u.searchParams.get('id');
+      if (id) return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
+    }
+  } catch {
+    // invalid URLs are rejected by fetchPinned with a proper message
+  }
+  return rawUrl;
+}
+
+/**
+ * Fetches a guidebook (PDF up to 10 MB, or an HTML/text page) with the same SSRF
+ * defenses as fetchSourceText.
+ */
+export async function fetchSourceDocument(
+  rawUrl: string,
+  signal?: AbortSignal
+): Promise<FetchedDocument> {
+  const url = normalizeDocumentUrl(rawUrl);
+  const result = await fetchPinned(url, signal, 'document');
+  const isPdf =
+    result.contentType.includes('application/pdf') ||
+    result.body.subarray(0, 5).toString('latin1') === '%PDF-';
+  if (isPdf) {
+    return { kind: 'pdf', data: result.body, text: '', url };
+  }
+  if (result.contentType.includes('application/octet-stream')) {
+    throw new ServiceError(400, 'Dokumen bukan PDF atau halaman web yang dapat dibaca.');
+  }
+  return { kind: 'text', data: result.body, text: cleanHtmlToText(result.body.toString('utf-8')), url };
+}
+
+async function fetchPinned(
+  rawUrl: string,
+  signal: AbortSignal | undefined,
+  mode: FetchMode
+): Promise<RequestSuccess> {
   let currentUrl = rawUrl;
   let redirectsRemaining = MAX_REDIRECTS;
 
@@ -296,7 +361,7 @@ export async function fetchSourceText(
     // Pin the first verified address for socket connection
     const pinnedRecord = addresses[0];
 
-    const result = await makePinnedRequest(parsed, pinnedRecord, signal);
+    const result = await makePinnedRequest(parsed, pinnedRecord, signal, mode);
 
     if (result.type === 'redirect') {
       if (redirectsRemaining <= 0) {
@@ -307,6 +372,6 @@ export async function fetchSourceText(
       continue;
     }
 
-    return cleanHtmlToText(result.body);
+    return result;
   }
 }
