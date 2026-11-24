@@ -11,3 +11,4 @@ Follow [engineering discipline](../../rules/engineering-discipline.md).
 - Design mobile-first for 360–414px widths, then expand with responsive breakpoints. Avoid horizontal overflow and retain readable labels and error text.
 - Provide 44px touch targets, explicit form labels, visible keyboard focus, and sufficient contrast. Do not communicate status by color alone.
 - Use concise nonredundant utilities and dimensional shorthands; extract genuinely repeated structures rather than unrelated one-off abstractions.
+- For design critique, polish, audits and new surfaces, use [impeccable](../impeccable/SKILL.md). This app is an Operate surface, so precision and restraint apply. Its generic palette, font and motion advice yields to `globals.css`, `docs/branding.md` and `docs/pastel-genshin-style-guide.md`. There is no PRODUCT.md or DESIGN.md, so treat those docs as the design context.
