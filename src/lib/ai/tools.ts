@@ -9,6 +9,7 @@ import {
 import { getUserCompetitions } from '@/lib/services/user-competitions';
 import { checkTimeConflicts } from '@/lib/services/conflicts';
 import { createAgentTools, type ChatAttachment } from '@/lib/ai/agent-tools';
+import { INACTIVE_STATUSES } from '@/lib/utils/weekly-plan';
 import {
   STATUS_LABELS,
   FOLLOW_STATUS_LABELS,
@@ -204,7 +205,7 @@ export function createChatTools(userId: string, attachment?: ChatAttachment | nu
     // 3. Get My Competitions Tool
     getMyCompetitions: tool({
       description:
-        'Melihat seluruh daftar kompetisi yang sedang diikuti oleh pengguna yang sedang aktif/login, beserta batch yang didaftarkan, status progres pribadi (mis. menunggu pengumuman), tahapan, biaya yang dibayar, dan catatan pribadinya.',
+        'Melihat seluruh daftar kompetisi yang diikuti pengguna beserta status progres pribadi, babak aktif, tahapan, biaya, dan catatan. Lomba dengan is_active=false (juara, tidak lolos, mundur) sudah selesai bagi pengguna: jangan dijadikan tugas atau agenda. JANGAN gunakan tool ini untuk pertanyaan jadwal/agenda/prioritas minggu ini; gunakan getWeeklyPlan.',
       inputSchema: z.object({}).strict(),
       execute: async () => {
         const joined = await getUserCompetitions(userId);
@@ -229,6 +230,9 @@ export function createChatTools(userId: string, attachment?: ChatAttachment | nu
             status: j.competition.status,
             registered_stage: j.registered_stage?.name || 'Umum',
             progress_status: FOLLOW_STATUS_LABELS[j.user_competition.progress_status] ?? j.user_competition.progress_status,
+            progress_status_code: j.user_competition.progress_status,
+            is_active: !INACTIVE_STATUSES.includes(j.user_competition.progress_status),
+            current_stage: j.current_stage?.name ?? null,
             fee_paid_idr: j.user_competition.fee_paid_idr,
             notes: j.user_competition.notes,
             joined_at: j.user_competition.joined_at,

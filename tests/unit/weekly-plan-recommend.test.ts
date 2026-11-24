@@ -107,6 +107,15 @@ describe('buildWeeklyPlan', () => {
     expect(next.days[0].items[0]).toMatchObject({ stage_name: 'Final', kind: 'deadline' });
   });
 
+  it('skips stages before the active round', () => {
+    const early = stage({ name: 'Submit Awal', sort_order: 0, start_date: '2026-12-01T00:00:00+07:00', end_date: '2026-12-11T23:59:00+07:00' });
+    const semi = stage({ name: 'Semifinal', type: 'event', sort_order: 1, start_date: '2026-12-13T09:00:00+07:00', end_date: '2026-12-13T17:00:00+07:00' });
+    const comp = competition({ id: 'c9', name: 'Lomba Semi', slug: 'semi', stages: [early, semi] });
+    const plan = buildWeeklyPlan([joined(comp, { current_stage_id: semi.id })], [], NOW);
+    const names = plan.days.flatMap((d) => d.items.map((i) => i.stage_name));
+    expect(names).toEqual(['Semifinal']);
+  });
+
   it('keeps only conflicts overlapping the window', () => {
     const conflict = (start: string, end: string): TimeConflict => ({
       competition_a: { id: 'a', name: 'A', slug: 'a' },

@@ -5,7 +5,7 @@ import { APP_TIME_ZONE } from '@/lib/utils/dates';
 import type { FollowStatus, JoinedCompetition, StageType, TimeConflict } from '@/types';
 
 /** Followed competitions the user is no longer working on. */
-const INACTIVE_STATUSES: FollowStatus[] = ['won', 'not_selected', 'withdrawn'];
+export const INACTIVE_STATUSES: readonly FollowStatus[] = ['won', 'not_selected', 'withdrawn'];
 
 export interface WeeklyPlanItem {
   competition_name: string;
@@ -70,7 +70,10 @@ export function buildWeeklyPlan(
 
   for (const j of active) {
     const url = `/competitions/${encodeURIComponent(j.competition.slug)}`;
-    for (const s of j.stages) {
+    // Stages before the user's active round are behind them (same rule as Telegram reminders)
+    const current = j.stages.find((s) => s.id === j.user_competition.current_stage_id);
+    const upcoming = current ? j.stages.filter((s) => s.sort_order >= current.sort_order) : j.stages;
+    for (const s of upcoming) {
       const sStart = new Date(s.start_date).getTime();
       const sEnd = new Date(s.end_date).getTime();
       const base = {
