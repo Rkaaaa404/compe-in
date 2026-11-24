@@ -4,15 +4,7 @@ import { useState, useMemo, useSyncExternalStore, useEffect, useRef } from 'reac
 import Link from 'next/link';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import { APP_TIME_ZONE, formatDate, formatDateTime, formatIDR, daysUntil } from '@/lib/utils/dates';
-import {
-  format,
-  differenceInDays,
-  addDays,
-  subDays,
-  startOfMonth,
-  endOfMonth,
-  eachMonthOfInterval,
-} from 'date-fns';
+import { differenceInDays, addDays, subDays } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import {
   Calendar,
@@ -43,7 +35,14 @@ import {
   computeGanttLanes,
   isMilestoneStage,
   getChronologicalAgenda,
+  getTimelinePercent,
+  getTimelineMonths,
+  getTimelineWeekLines,
 } from '@/lib/utils/gantt';
+
+const MIN_BAR_PX = 8;
+const MAX_OUTSIDE_LABEL_PX = 200;
+const LANE_GAP_PX = 8;
 import { JoinCompetitionModal } from '@/components/competitions/JoinCompetitionModal';
 
 interface GanttTimelineProps {
@@ -111,7 +110,7 @@ export function GanttTimeline({
   }, [conflicts]);
 
   // Compute timeline start and end dates in WIB
-  const { timelineStart, timelineEnd, totalDays } = useMemo(() => {
+  const { timelineStart, totalDays } = useMemo(() => {
     let minTime = Infinity;
     let maxTime = -Infinity;
     const now = new Date();
@@ -164,36 +163,39 @@ export function GanttTimeline({
     };
   }, [competitions, filterActiveOnly]);
 
-  // Generate month headers along the timeline
-  const months = useMemo(() => {
-    try {
-      return eachMonthOfInterval({ start: timelineStart, end: timelineEnd });
-    } catch {
-      return [new Date()];
-    }
-  }, [timelineStart, timelineEnd]);
-
-  // Calculate position % for a WIB date
-  const getPositionPercent = (dateStr: string) => {
-    const dWib = fromZonedTime(
-      formatInTimeZone(new Date(dateStr), APP_TIME_ZONE, 'yyyy-MM-dd'),
-      APP_TIME_ZONE
-    );
-    const diff = differenceInDays(dWib, timelineStart);
-    const pct = (diff / totalDays) * 100;
-    return Math.max(0, Math.min(100, pct));
-  };
+  // Month headers and weekly gridlines share the bars' coordinate system (getTimelinePercent)
+  const months = useMemo(() => getTimelineMonths(timelineStart, totalDays), [timelineStart, totalDays]);
+  const weekLines = useMemo(
+    () => getTimelineWeekLines(timelineStart, totalDays),
+    [timelineStart, totalDays]
+  );
 
   // Today position % in WIB
-  const todayPercent = useMemo(() => {
-    const nowWib = fromZonedTime(
-      formatInTimeZone(new Date(), APP_TIME_ZONE, 'yyyy-MM-dd'),
-      APP_TIME_ZONE
-    );
-    const diff = differenceInDays(nowWib, timelineStart);
-    const pct = (diff / totalDays) * 100;
-    return Math.max(0, Math.min(100, pct));
-  }, [timelineStart, totalDays]);
+  const todayPercent = useMemo(
+    () => getTimelinePercent(new Date(), timelineStart, totalDays),
+    [timelineStart, totalDays]
+  );
+
+  /**
+   * Bar geometry from real dates (end date inclusive). Bars are never stretched past
+   * their dates; when the name doesn't fit inside, the label is drawn to the right of
+   * the bar and the lane reserves that space so overlapping stages sit in parallel.
+   */
+  const layoutStage = (stage: Stage) => {
+    const startPct = getTimelinePercent(stage.start_date, timelineStart, totalDays);
+    const endPct = getTimelinePercent(stage.end_date, timelineStart, totalDays, 'end');
+    const widthPct = Math.max(endPct - startPct, 0);
+    const barPx = Math.max((widthPct / 100) * trackWidthPx, MIN_BAR_PX);
+    const labelPx = Math.min(stage.name.length * 6 + 28, MAX_OUTSIDE_LABEL_PX);
+    const labelOutside = barPx < labelPx;
+    const reservedPx = labelOutside ? barPx + 4 + labelPx : barPx;
+    return {
+      startPct,
+      widthPct,
+      labelOutside,
+      reservedEndPct: startPct + ((reservedPx + LANE_GAP_PX) / trackWidthPx) * 100,
+    };
+  };
 
   // Agenda view items
   const agendaItems = useMemo(() => {
@@ -300,24 +302,16 @@ export function GanttTimeline({
                 </div>
 
                 {/* Time axis header */}
-                <div ref={trackHeaderRef} className="flex-1 relative flex">
-                  {months.map((m) => {
-                    const mStart = startOfMonth(m);
-                    const mEnd = endOfMonth(m);
-                    const left = getPositionPercent(mStart.toISOString());
-                    const right = getPositionPercent(mEnd.toISOString());
-                    const width = Math.max(right - left, 5);
-
-                    return (
-                      <div
-                        key={m.toISOString()}
-                        style={{ width: `${width}%` }}
-                        className="px-2 py-3 border-r border-border/40 text-center uppercase tracking-wider text-[11px] truncate text-foreground font-bold"
-                      >
-                        {format(m, 'MMM yyyy', { locale: idLocale })}
-                      </div>
-                    );
-                  })}
+                <div ref={trackHeaderRef} className="flex-1 relative">
+                  {months.map((m) => (
+                    <div
+                      key={m.start.toISOString()}
+                      style={{ left: `${m.leftPct}%`, width: `${m.widthPct}%` }}
+                      className="absolute inset-y-0 px-2 flex items-center justify-center border-l border-border/40 uppercase tracking-wider text-[11px] truncate text-foreground font-bold"
+                    >
+                      {formatInTimeZone(m.start, APP_TIME_ZONE, 'MMM yyyy', { locale: idLocale })}
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -357,21 +351,11 @@ export function GanttTimeline({
                     ? item.stages.filter((s) => new Date(s.end_date) >= now)
                     : item.stages;
 
-                  // Pack lanes using rendered bar widths (minWidth px + 8px gap) to prevent visual overlap
+                  // Overlapping stages (incl. outside labels) go to parallel lanes at their real dates
                   const { stagedItems, laneCount } = computeGanttLanes(displayStages, {
                     getInterval: (stage) => {
-                      const startPct = getPositionPercent(stage.start_date);
-                      const endPct = getPositionPercent(stage.end_date);
-                      const milestone = isMilestoneStage(stage);
-                      const baseWidthPct = milestone
-                        ? Math.max(endPct - startPct, 3.5)
-                        : Math.max(endPct - startPct, 2.5);
-                      const minPct = ((milestone ? 90 : 50) / trackWidthPx) * 100;
-                      const gapPct = (8 / trackWidthPx) * 100;
-                      return {
-                        start: startPct,
-                        end: startPct + Math.max(baseWidthPct, minPct) + gapPct,
-                      };
+                      const geo = layoutStage(stage);
+                      return { start: geo.startPct, end: geo.reservedEndPct };
                     },
                   });
                   const trackHeight = Math.max(laneCount * 36 + 16, 68);
@@ -483,10 +467,25 @@ export function GanttTimeline({
                       {/* Right Timeline Track */}
                       <div
                         style={{ minHeight: `${trackHeight}px`, height: `${trackHeight}px` }}
-                        className="flex-1 relative p-2"
+                        className="flex-1 relative py-2"
                       >
-                        {/* Grid background markers */}
-                        <div className="absolute inset-0 grid grid-cols-6 divide-x divide-border/20 pointer-events-none" />
+                        {/* Weekly and month gridlines, aligned with the header */}
+                        <div className="absolute inset-0 pointer-events-none" aria-hidden>
+                          {weekLines.map((pct) => (
+                            <div
+                              key={`w${pct}`}
+                              style={{ left: `${pct}%` }}
+                              className="absolute inset-y-0 border-l border-border/15"
+                            />
+                          ))}
+                          {months.map((m) => (
+                            <div
+                              key={`m${m.start.toISOString()}`}
+                              style={{ left: `${m.leftPct}%` }}
+                              className="absolute inset-y-0 border-l border-border/40"
+                            />
+                          ))}
+                        </div>
 
                         {/* Stage Bars / Milestones */}
                         <div className="relative w-full h-full">
@@ -496,9 +495,7 @@ export function GanttTimeline({
                             </div>
                           ) : (
                             stagedItems.map((stage) => {
-                              const startPct = getPositionPercent(stage.start_date);
-                              const endPct = getPositionPercent(stage.end_date);
-                              const widthPct = Math.max(endPct - startPct, 2.5);
+                              const { startPct, widthPct, labelOutside } = layoutStage(stage);
                               const colors =
                                 STAGE_TYPE_COLORS[stage.type] || STAGE_TYPE_COLORS.registration;
                               const hasConflict = conflictStageIds.has(stage.id);
@@ -512,8 +509,8 @@ export function GanttTimeline({
                                   key={stage.id}
                                   style={{
                                     left: `${startPct}%`,
-                                    width: isMilestone ? `${Math.max(widthPct, 3.5)}%` : `${widthPct}%`,
-                                    minWidth: isMilestone ? '90px' : '50px',
+                                    width: `${widthPct}%`,
+                                    minWidth: `${MIN_BAR_PX}px`,
                                     top: `${topPos}px`,
                                   }}
                                   onMouseEnter={(e) => {
@@ -531,7 +528,9 @@ export function GanttTimeline({
                                     });
                                   }}
                                   onMouseLeave={() => setHoveredStage(null)}
-                                  className={`group/bar absolute h-7 rounded-lg px-2 flex items-center gap-1.5 cursor-pointer transition-all hover:scale-[1.02] hover:z-30 shadow-xs border select-none ${
+                                  className={`group/bar absolute h-7 rounded-lg flex items-center gap-1.5 cursor-pointer ${
+                                    labelOutside ? 'px-0 justify-center' : 'px-2'
+                                  } transition-all hover:scale-[1.02] hover:z-30 shadow-xs border select-none ${
                                     isStagePassed ? 'opacity-50' : ''
                                   } ${
                                     hasConflict
@@ -547,18 +546,30 @@ export function GanttTimeline({
                                   {isMilestone ? (
                                     <span className="h-2 w-2 rotate-45 bg-accent rounded-[1px] shrink-0" />
                                   ) : (
-                                    <span
-                                      className={`h-2 w-2 rounded-full shrink-0 ${
-                                        hasConflict ? 'bg-amber-500' : colors.dot
-                                      }`}
-                                    />
+                                    !labelOutside && (
+                                      <span
+                                        className={`h-2 w-2 rounded-full shrink-0 ${
+                                          hasConflict ? 'bg-amber-500' : colors.dot
+                                        }`}
+                                      />
+                                    )
                                   )}
 
-                                  <span className="text-[11px] truncate font-medium">
+                                  {/* Name inside the bar, or to its right when the bar is shorter than the name */}
+                                  <span
+                                    style={
+                                      labelOutside ? { maxWidth: `${MAX_OUTSIDE_LABEL_PX}px` } : undefined
+                                    }
+                                    className={`text-[11px] truncate font-medium ${
+                                      labelOutside
+                                        ? 'absolute left-full ml-1 whitespace-nowrap text-foreground'
+                                        : ''
+                                    }`}
+                                  >
                                     {stage.name}
                                   </span>
 
-                                  {hasConflict && (
+                                  {!labelOutside && hasConflict && (
                                     <AlertTriangle
                                       size={12}
                                       className="text-amber-600 dark:text-amber-400 shrink-0 ml-auto"

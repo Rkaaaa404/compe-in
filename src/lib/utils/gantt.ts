@@ -3,6 +3,79 @@ import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import { APP_TIME_ZONE } from '@/lib/utils/dates';
 import type { Stage, JoinedCompetition } from '@/types';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Midnight (WIB) of the WIB calendar day that contains `date`. */
+export function wibDayStart(date: Date | string): Date {
+  return fromZonedTime(formatInTimeZone(new Date(date), APP_TIME_ZONE, 'yyyy-MM-dd'), APP_TIME_ZONE);
+}
+
+/**
+ * Horizontal position (0–100%) of a WIB calendar day on a timeline that starts at
+ * `timelineStart` (a WIB midnight) and spans `totalDays`. `edge: 'end'` returns the
+ * end of that day, so a stage ending on 16 Dec is drawn through 16 Dec (inclusive).
+ * Every element of the Gantt chart (bars, month headers, gridlines, today line)
+ * uses this one function so they share a single coordinate system.
+ */
+export function getTimelinePercent(
+  date: Date | string,
+  timelineStart: Date,
+  totalDays: number,
+  edge: 'start' | 'end' = 'start'
+): number {
+  const days =
+    Math.round((wibDayStart(date).getTime() - timelineStart.getTime()) / DAY_MS) +
+    (edge === 'end' ? 1 : 0);
+  return Math.max(0, Math.min(100, (days / totalDays) * 100));
+}
+
+export interface TimelineSegment {
+  /** WIB midnight at which the segment starts (or the timeline start if clipped). */
+  start: Date;
+  leftPct: number;
+  widthPct: number;
+}
+
+/** Calendar months (in WIB) clipped to the timeline, positioned with getTimelinePercent. */
+export function getTimelineMonths(timelineStart: Date, totalDays: number): TimelineSegment[] {
+  const timelineEnd = new Date(timelineStart.getTime() + totalDays * DAY_MS);
+  const months: TimelineSegment[] = [];
+  let [year, month] = formatInTimeZone(timelineStart, APP_TIME_ZONE, 'yyyy-MM')
+    .split('-')
+    .map(Number);
+
+  while (true) {
+    const monthStart = fromZonedTime(`${year}-${String(month).padStart(2, '0')}-01`, APP_TIME_ZONE);
+    if (monthStart >= timelineEnd) break;
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+    const nextStart = fromZonedTime(`${year}-${String(month).padStart(2, '0')}-01`, APP_TIME_ZONE);
+    const leftPct = getTimelinePercent(monthStart, timelineStart, totalDays);
+    const rightPct = getTimelinePercent(nextStart, timelineStart, totalDays);
+    if (rightPct > leftPct) {
+      months.push({
+        start: monthStart < timelineStart ? timelineStart : monthStart,
+        leftPct,
+        widthPct: rightPct - leftPct,
+      });
+    }
+  }
+  return months;
+}
+
+/** Left positions (%) of every Monday (WIB) on the timeline, for weekly gridlines. */
+export function getTimelineWeekLines(timelineStart: Date, totalDays: number): number[] {
+  const isoWeekday = Number(formatInTimeZone(timelineStart, APP_TIME_ZONE, 'i')); // 1 = Monday
+  const lines: number[] = [];
+  for (let d = (8 - isoWeekday) % 7; d < totalDays; d += 7) {
+    lines.push((d / totalDays) * 100);
+  }
+  return lines;
+}
+
 export interface GanttLaneItem<T> {
   item: T;
   laneIndex: number;
