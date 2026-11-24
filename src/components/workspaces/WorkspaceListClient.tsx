@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Users, User, Plus, Loader2, ArrowRight } from 'lucide-react';
 import type { Workspace, WorkspaceMember } from '@/types/workspaces';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 const ROLE_LABELS = { owner: 'Pemilik', editor: 'Editor', viewer: 'Pengamat' } as const;
 
@@ -25,7 +26,7 @@ export function WorkspaceListClient({ workspaces, members }: WorkspaceListClient
     setIsCreating(true);
     setError(null);
     try {
-      const res = await fetch('/api/workspaces', {
+      const res = await apiFetch('/api/workspaces', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: name.trim() }),

@@ -31,6 +31,7 @@ import {
 } from '@/types';
 import { formatDate } from '@/lib/utils/dates';
 import { isDataStale } from '@/lib/utils/status';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 const ADMIN_TABS = [
   { id: 'competitions', label: 'Kompetisi', icon: Trophy },
@@ -104,7 +105,7 @@ export function AdminClient({
   const handleVerify = async (comp: CompetitionWithStages) => {
     try {
       setVerifyingId(comp.id);
-      const res = await fetch(`/api/competitions/${comp.id}/verify`, {
+      const res = await apiFetch(`/api/competitions/${comp.id}/verify`, {
         method: 'POST',
       });
       const data = await res.json();
@@ -128,7 +129,7 @@ export function AdminClient({
 
     try {
       setDeletingId(confirmDeleteComp.id);
-      const res = await fetch(`/api/competitions/${confirmDeleteComp.id}`, {
+      const res = await apiFetch(`/api/competitions/${confirmDeleteComp.id}`, {
         method: 'DELETE',
       });
       const data = await res.json();

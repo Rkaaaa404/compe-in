@@ -22,6 +22,7 @@ import type {
   CreatedInvitation,
   WorkspaceRole,
 } from '@/types/workspaces';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 interface WorkspaceSettingsDialogProps {
   isOpen: boolean;
@@ -90,7 +91,7 @@ export function WorkspaceSettingsDialog({
   const loadInvitations = async (wsId: string) => {
     setIsLoadingInvites(true);
     try {
-      const res = await fetch(`/api/workspaces/${wsId}/invitations`);
+      const res = await apiFetch(`/api/workspaces/${wsId}/invitations`);
       const data = await res.json();
       if (res.ok && data.success) {
         setInvitations(data.invitations || []);
@@ -119,7 +120,7 @@ export function WorkspaceSettingsDialog({
     setSuccessMsg(null);
 
     try {
-      const res = await fetch(`/api/workspaces/${workspace.id}/manage`, {
+      const res = await apiFetch(`/api/workspaces/${workspace.id}/manage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -156,7 +157,7 @@ export function WorkspaceSettingsDialog({
     setSuccessMsg(null);
 
     try {
-      const res = await fetch(`/api/workspaces/${workspace.id}/manage`, {
+      const res = await apiFetch(`/api/workspaces/${workspace.id}/manage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -191,7 +192,7 @@ export function WorkspaceSettingsDialog({
     setSuccessMsg(null);
 
     try {
-      const res = await fetch(`/api/workspaces/${workspace.id}/manage`, {
+      const res = await apiFetch(`/api/workspaces/${workspace.id}/manage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -225,7 +226,7 @@ export function WorkspaceSettingsDialog({
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/workspaces/${workspace.id}/manage`, {
+      const res = await apiFetch(`/api/workspaces/${workspace.id}/manage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -261,7 +262,7 @@ export function WorkspaceSettingsDialog({
     setSuccessMsg(null);
 
     try {
-      const res = await fetch(`/api/workspaces/${workspace.id}/manage`, {
+      const res = await apiFetch(`/api/workspaces/${workspace.id}/manage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -295,7 +296,7 @@ export function WorkspaceSettingsDialog({
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/workspaces/${workspace.id}/manage`, {
+      const res = await apiFetch(`/api/workspaces/${workspace.id}/manage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -325,7 +326,7 @@ export function WorkspaceSettingsDialog({
     setSuccessMsg(null);
 
     try {
-      const res = await fetch(`/api/workspaces/${workspace.id}/invitations`, {
+      const res = await apiFetch(`/api/workspaces/${workspace.id}/invitations`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: inviteRole }),
@@ -350,7 +351,7 @@ export function WorkspaceSettingsDialog({
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/workspaces/${workspace.id}/invitations/${invitationId}`, {
+      const res = await apiFetch(`/api/workspaces/${workspace.id}/invitations/${invitationId}`, {
         method: 'DELETE',
       });
       const data = await res.json();

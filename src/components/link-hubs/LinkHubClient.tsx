@@ -36,6 +36,7 @@ import {
 } from '@/types/link-hubs';
 import { safeLinkHref } from '@/lib/utils/links';
 import { InstagramIcon } from '@/components/ui/Icons';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 const CATEGORY_ICONS: Record<LinkHubCategory, typeof Link2> = {
   drive: FolderOpen,
@@ -71,7 +72,7 @@ function hostOf(url: string): string {
 }
 
 async function request<T = Record<string, unknown>>(url: string, method: string, body?: unknown): Promise<T> {
-  const res = await fetch(url, {
+  const res = await apiFetch(url, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,

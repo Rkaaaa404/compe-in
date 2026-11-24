@@ -7,9 +7,10 @@ import { describeAction, type ActionStatus, type ChatAction } from '@/lib/ai/act
 import { CHAT_DRAFT_STORAGE_KEY } from '@/lib/ai/chat-constants';
 import { formatDateTime } from '@/lib/utils/dates';
 import { CATEGORY_LABELS, STAGE_TYPE_LABELS } from '@/types';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 async function request(url: string, method: string, body: unknown): Promise<Record<string, unknown>> {
-  const res = await fetch(url, {
+  const res = await apiFetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

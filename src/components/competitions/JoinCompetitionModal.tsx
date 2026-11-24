@@ -23,6 +23,7 @@ import {
 import type { User } from '@supabase/supabase-js';
 import { formatIDR, formatDate } from '@/lib/utils/dates';
 import { createClient } from '@/lib/supabase/client';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 export interface JoinedSyncData {
   isJoined: boolean;
@@ -109,7 +110,7 @@ function JoinCompetitionDialog({
     if (!user) return;
     const abortCtrl = new AbortController();
 
-    fetch(`/api/my/conflicts?newCompetitionId=${encodeURIComponent(competition.id)}`, {
+    apiFetch(`/api/my/conflicts?newCompetitionId=${encodeURIComponent(competition.id)}`, {
       signal: abortCtrl.signal,
     })
       .then((res) => res.json())
@@ -166,7 +167,7 @@ function JoinCompetitionDialog({
     try {
       setIsSubmitting(true);
       const feeNumber = feePaid !== '' ? parseInt(feePaid, 10) : null;
-      const res = await fetch('/api/my/competitions', {
+      const res = await apiFetch('/api/my/competitions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -212,7 +213,7 @@ function JoinCompetitionDialog({
 
     try {
       setIsUnjoining(true);
-      const res = await fetch('/api/my/competitions', {
+      const res = await apiFetch('/api/my/competitions', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ competitionId: competition.id }),

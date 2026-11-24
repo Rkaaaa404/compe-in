@@ -1,11 +1,12 @@
 import type { AdminAccessSettings, AdminTeam, AdminUserPage } from '@/types/admin';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 /** Small fetch wrapper for /api/admin/*: throws the API error message on failure. */
 export async function adminFetch<T = Record<string, unknown>>(
   url: string,
   init?: { method?: string; body?: unknown; signal?: AbortSignal }
 ): Promise<T> {
-  const res = await fetch(url, {
+  const res = await apiFetch(url, {
     method: init?.method ?? 'GET',
     headers: init?.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,

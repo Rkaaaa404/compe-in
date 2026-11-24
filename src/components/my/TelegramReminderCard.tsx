@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, BellOff, Send, Loader2, Unlink, RefreshCw, ExternalLink } from 'lucide-react';
 import type { TelegramLinkStatus } from '@/lib/services/telegram';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 interface TelegramReminderCardProps {
   status: TelegramLinkStatus;
@@ -20,7 +21,7 @@ export function TelegramReminderCard({ status, botConfigured }: TelegramReminder
   const currentStatus = statusOverride ?? status;
 
   const call = async (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', body?: unknown) => {
-    const res = await fetch('/api/telegram/link', {
+    const res = await apiFetch('/api/telegram/link', {
       method,
       cache: 'no-store',
       headers: body ? { 'Content-Type': 'application/json' } : undefined,

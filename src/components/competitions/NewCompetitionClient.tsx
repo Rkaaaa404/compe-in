@@ -17,6 +17,7 @@ import {
   ArrowLeft,
   RotateCcw,
 } from 'lucide-react';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 const noopSubscribe = () => () => {};
 
@@ -66,7 +67,7 @@ export function NewCompetitionClient({
   };
 
   const handleSubmit = async (data: CompetitionWithStagesFormData) => {
-    const response = await fetch('/api/competitions', {
+    const response = await apiFetch('/api/competitions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),

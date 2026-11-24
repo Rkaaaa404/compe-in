@@ -10,6 +10,7 @@ import type {
   CompetitionWithStagesFormData,
 } from '@/lib/validators/competition';
 import { toDateTimeInput } from '@/lib/utils/dates';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 interface EditCompetitionClientProps {
   competition: CompetitionWithStages;
@@ -60,7 +61,7 @@ export function EditCompetitionClient({
   };
 
   const handleUpdate = async (data: CompetitionWithStagesFormData) => {
-    const res = await fetch(`/api/competitions/${competition.id}`, {
+    const res = await apiFetch(`/api/competitions/${competition.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),

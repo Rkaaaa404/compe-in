@@ -28,6 +28,7 @@ import {
   FOLLOW_STATUS_GROUPS,
 } from '@/types';
 import { JoinCompetitionModal } from '@/components/competitions/JoinCompetitionModal';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 const GanttTimeline = dynamic(() =>
   import('@/components/timeline/GanttTimeline').then((m) => m.GanttTimeline)
@@ -137,7 +138,7 @@ export function MyCompetitionsClient({
     setSavingStatusId(competitionId);
     setStatusError(null);
     try {
-      const res = await fetch('/api/my/competitions', {
+      const res = await apiFetch('/api/my/competitions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ competitionId, progressStatus: next }),
@@ -165,7 +166,7 @@ export function MyCompetitionsClient({
     setSavingStatusId(competitionId);
     setStatusError(null);
     try {
-      const res = await fetch('/api/my/competitions', {
+      const res = await apiFetch('/api/my/competitions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ competitionId, currentStageId: nextStageId }),
@@ -201,7 +202,7 @@ export function MyCompetitionsClient({
     setSavingStatusId(compId);
     setStatusError(null);
     try {
-      const res = await fetch('/api/my/competitions', {
+      const res = await apiFetch('/api/my/competitions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

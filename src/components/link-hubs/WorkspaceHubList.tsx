@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Link2, Loader2, Plus } from 'lucide-react';
 import type { LinkHubSummary } from '@/types/link-hubs';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 interface WorkspaceHubListProps {
   workspaceId: string;
@@ -26,7 +27,7 @@ export function WorkspaceHubList({ workspaceId, hubs, canEdit, candidateCompetit
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/link-hubs`, {
+      const res = await apiFetch(`/api/workspaces/${workspaceId}/link-hubs`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ competitionId }),

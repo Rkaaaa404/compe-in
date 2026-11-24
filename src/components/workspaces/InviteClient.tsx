@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Mail, Check, AlertTriangle, Loader2, ArrowRight, LogIn } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { User } from '@supabase/supabase-js';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 export function InviteClient() {
   const router = useRouter();
@@ -73,7 +74,7 @@ export function InviteClient() {
     setInspectedInfo(null);
 
     try {
-      const res = await fetch('/api/invitations/inspect', {
+      const res = await apiFetch('/api/invitations/inspect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: tok }),
@@ -112,7 +113,7 @@ export function InviteClient() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch('/api/invitations/accept', {
+      const res = await apiFetch('/api/invitations/accept', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: activeToken }),

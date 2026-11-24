@@ -3,6 +3,7 @@ import { Outfit, Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import Navbar from "@/components/layout/Navbar";
 import { ChatWidget } from "@/components/chat/ChatWidget";
+import { ClientCacheSync } from "@/components/layout/ClientCacheSync";
 import "./globals.css";
 
 const outfitDisplay = Outfit({
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Navbar />
         <main className="flex-1">{children}</main>
         <ChatWidget />
+        <ClientCacheSync />
         <Analytics />
       </body>
     </html>

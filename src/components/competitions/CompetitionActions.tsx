@@ -11,6 +11,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import type { CompetitionWithStages } from '@/types';
+import { apiFetch } from '@/lib/utils/api-fetch';
 
 interface CompetitionActionsProps {
   competition: CompetitionWithStages;
@@ -50,7 +51,7 @@ export function CompetitionActions({
   const handleDelete = async () => {
     try {
       setIsDeleting(true);
-      const res = await fetch(`/api/competitions/${competition.id}`, {
+      const res = await apiFetch(`/api/competitions/${competition.id}`, {
         method: 'DELETE',
       });
       const data = await res.json();
