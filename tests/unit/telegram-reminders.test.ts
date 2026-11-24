@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addDaysToDate,
   buildReminderMessage,
+  buildWeeklyDigestMessage,
   escapeHtml,
   parseStartToken,
   safeEqual,
   wibDate,
   type DueReminder,
+  type WeeklyDigestItem,
 } from '../../supabase/functions/_shared/reminders';
 
 const TOKEN = 'a'.repeat(48);
@@ -82,5 +85,39 @@ describe('buildReminderMessage', () => {
 
   it('escapes HTML metacharacters', () => {
     expect(escapeHtml('<a>&')).toBe('&lt;a&gt;&amp;');
+  });
+});
+
+describe('buildWeeklyDigestMessage', () => {
+  const item = (over: Partial<WeeklyDigestItem>): WeeklyDigestItem => ({
+    user_id: 'u1',
+    chat_id: 1,
+    competition_name: 'Huawei <ICT>',
+    competition_slug: 'huawei-ict',
+    stage_name: 'Penyisihan',
+    event: 'deadline',
+    event_at: '2026-12-16T16:59:00Z', // Wed 16 Dec 23:59 WIB
+    is_attendance_required: false,
+    ...over,
+  });
+
+  it('groups items by WIB day in time order with escaped names and links', () => {
+    const msg = buildWeeklyDigestMessage(
+      [
+        item({}),
+        item({ stage_name: 'Final', event: 'starts', event_at: '2026-12-14T02:00:00Z', is_attendance_required: true }),
+      ],
+      '2026-12-14',
+      'https://compe.in/'
+    );
+    expect(msg).toContain('Senin, 14 Desember – Minggu, 20 Desember');
+    expect(msg.indexOf('Senin, 14 Desember</b>')).toBeLessThan(msg.indexOf('Rabu, 16 Desember</b>'));
+    expect(msg).toContain('📍 09.00 — <a href="https://compe.in/competitions/huawei-ict">Huawei &lt;ICT&gt;</a>: Final mulai (wajib hadir)');
+    expect(msg).toContain('⏰ 23.59');
+    expect(msg).toContain('Penyisihan batas');
+  });
+
+  it('adds whole days to dates across month ends', () => {
+    expect(addDaysToDate('2026-12-28', 6)).toBe('2027-01-03');
   });
 });

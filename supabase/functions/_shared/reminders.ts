@@ -92,3 +92,71 @@ export function safeEqual(a: string | null | undefined, b: string | null | undef
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
+
+export interface WeeklyDigestItem {
+  user_id: string;
+  chat_id: number;
+  competition_name: string;
+  competition_slug: string;
+  stage_name: string;
+  /** 'deadline' = the stage ends this week; 'starts' = it begins this week. */
+  event: 'deadline' | 'starts';
+  event_at: string;
+  is_attendance_required: boolean;
+}
+
+/** Adds whole days to a YYYY-MM-DD date string. */
+export function addDaysToDate(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function formatWibDay(date: string): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'UTC',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+function formatWibClock(iso: string): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: WIB_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(iso));
+}
+
+/**
+ * Monday digest: one user's deadlines and stage starts for the 7 WIB days from
+ * weekStart, grouped by day. Items must belong to a single user.
+ */
+export function buildWeeklyDigestMessage(items: WeeklyDigestItem[], weekStart: string, baseUrl: string): string {
+  const weekEnd = addDaysToDate(weekStart, 6);
+  const byDay = new Map<string, WeeklyDigestItem[]>();
+  for (const item of [...items].sort((a, b) => a.event_at.localeCompare(b.event_at))) {
+    const day = wibDate(new Date(item.event_at));
+    byDay.set(day, [...(byDay.get(day) ?? []), item]);
+  }
+
+  const lines = [
+    '🗓️ <b>Agenda Lomba Minggu Ini</b>',
+    `${escapeHtml(formatWibDay(weekStart))} – ${escapeHtml(formatWibDay(weekEnd))}`,
+  ];
+  for (const [day, dayItems] of byDay) {
+    lines.push('', `<b>${escapeHtml(formatWibDay(day))}</b>`);
+    for (const item of dayItems) {
+      const icon = item.event === 'deadline' ? '⏰' : item.is_attendance_required ? '📍' : '▶️';
+      const what = item.event === 'deadline' ? 'batas' : 'mulai';
+      const attendance = item.is_attendance_required ? ' (wajib hadir)' : '';
+      lines.push(
+        `${icon} ${formatWibClock(item.event_at)} — <a href="${escapeHtml(competitionUrl(baseUrl, item.competition_slug))}">${escapeHtml(item.competition_name)}</a>: ${escapeHtml(item.stage_name)} ${what}${attendance}`
+      );
+    }
+  }
+  lines.push('', 'Tanya asisten AI di Compe-In: "minggu ini aku ngapain?" untuk saran prioritas.');
+  return lines.join('\n');
+}
