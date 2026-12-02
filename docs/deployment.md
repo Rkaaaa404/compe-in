@@ -146,10 +146,22 @@ select vault.create_secret('<random-2>', 'telegram_reminders_cron_secret');
 ```bash
 curl -s "https://api.telegram.org/bot<bot-token>/setWebhook" \
   -d url=https://<ref>.supabase.co/functions/v1/telegram-webhook \
-  -d secret_token=<random-1> -d 'allowed_updates=["message"]'
+  -d secret_token=<random-1> -d 'allowed_updates=["message","callback_query"]'
 ```
 6. Set `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` on Vercel and redeploy.
 7. Verify: connect from `/my`, send `/status` to the bot, then run `select public.invoke_telegram_reminders();` and check `net._http_response` / function logs. The reminder job runs daily at 17:00 UTC (00:00 WIB) and the weekly digest every Monday 00:00 WIB: `select jobname, schedule from cron.job where jobname like 'telegram-%';`. Test the digest with `select public.invoke_telegram_weekly_digest();`.
+
+### Step 3c: Competition Import via the Bot (admins)
+Admins send an Instagram link, a competition web page, or poster photos to the bot; it extracts every competition, crosschecks the drafts against the source, and saves only after a button tap.
+1. Generate a shared secret (`openssl rand -hex 32`) and set it on **both** sides:
+```bash
+npx supabase secrets set TELEGRAM_IMPORT_SECRET=<random-3>   # optional: NEXT_INTERNAL_URL (defaults to APP_BASE_URL)
+npx vercel env add TELEGRAM_IMPORT_SECRET production
+```
+2. Deploy the ig-fetch worker on the VM (`deploy/ig-fetch/README.md`), add its DNS record, then set on Vercel: `IG_FETCH_URL=https://<worker-host>/fetch` and `IG_FETCH_SECRET` (the value in the VM's `/etc/compe-ig-fetch.env`).
+3. Apply migrations 027–028, redeploy Vercel, then `npx supabase functions deploy telegram-webhook --no-verify-jwt`.
+4. Re-register the webhook with `allowed_updates=["message","callback_query"]` (Step 3b.5); without `callback_query` the Save buttons do nothing.
+5. Verify as an admin: send a competition link to the bot → cards appear → **Simpan** → the competition shows in the catalog. A non-admin gets "Fitur impor lomba khusus admin".
 
 ### Step 4: Admin Role Bootstrapping
 Initial admin privileges cannot be self-assigned via the web UI. Once the intended administrator has logged in for the first time via Google:

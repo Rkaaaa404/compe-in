@@ -92,6 +92,7 @@ Di ekosistem teknologi Indonesia saat ini, informasi seputar kompetisi mahasiswa
   - pengingat **Hari Ini Pengumuman (H-0)** untuk kompetisi yang belum selesai; tahap sebelum `current_stage_id` otomatis dilewati.
 - Setiap pengingat dicatat per `(pengguna, tahap, jenis, tanggal WIB)` di `telegram_daily_reminder_log` agar tidak terkirim ganda pada hari yang sama; perintah bot `/status`, `/stop`, `/resume` tersedia. Seluruh akses lintas pengguna berjalan di Supabase (Edge Function + `service_role`), bukan di Vercel.
 - **Digest Mingguan**: setiap Senin pukul 00:00 WIB bot mengirim agenda 7 hari (deadline dan tahap yang dimulai, ditandai bila wajib hadir), dicatat di `telegram_weekly_digest_log` agar hanya terkirim sekali per minggu.
+- **Impor Lomba via Bot (khusus admin)**: admin mengirim link Instagram, link website lomba, atau foto/screenshot poster (album carousel didukung, lalu tekan **Proses**). Gemini mengekstrak **semua** lomba di sumber itu, lalu satu putaran *crosscheck* hemat token membandingkan draf dengan sumber yang sama dan hanya mengembalikan daftar koreksi (resolusi gambar rendah; putaran kedua hanya jika ragu). Bot mengirim kartu per lomba (tahap & tanggal WIB, peringatan duplikat) dengan tombol **Simpan / Lewati / Simpan semua**; tidak ada yang tersimpan tanpa konfirmasi. Ekstraksi berjalan di route server-to-server `/api/internal/telegram-extract`; penyimpanan memakai RPC `create_competition_as` (service role, verifikasi admin). Post Instagram dibaca oleh worker `ig-fetch` di VM (`deploy/ig-fetch`); bila Instagram menolak, bot meminta screenshot.
 
 ### 7. 🔗 Tim & Link Hub per Kompetisi
 - **Workspace Personal & Tim** (`/workspaces`): undangan berbasis token hash berwaktu kedaluwarsa (`/invite`), peran Pemilik / Editor / Pengamat, transfer kepemilikan, dan audiens kompetisi khusus tim.
@@ -350,6 +351,9 @@ Salin dari `.env.example` ke `.env.local`:
 | `GOOGLE_GENERATIVE_AI_API_KEY` | **Ya** | Kunci API Google AI Studio untuk Gemini. Dapatkan di [aistudio.google.com](https://aistudio.google.com/). |
 | `GEMINI_API_KEY` | Opsional | Kunci cadangan jika nama variabel standar tidak tersedia. |
 | `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` | Opsional | Username bot Telegram (tanpa `@`) untuk tombol "Hubungkan Telegram". Secret bot disimpan sebagai secret Edge Function Supabase, bukan di `.env.local` — lihat `docs/deployment.md`. |
+| `TELEGRAM_IMPORT_SECRET` | Opsional | Secret bersama (min. 16 karakter) antara Edge Function `telegram-webhook` dan route `/api/internal/telegram-extract`. Tanpa ini impor via bot nonaktif (401). |
+| `IG_FETCH_URL` / `IG_FETCH_SECRET` | Opsional | Endpoint dan bearer worker `ig-fetch` (lihat `deploy/ig-fetch/README.md`) untuk membaca post Instagram. |
+| `AI_VERIFY_MODEL` | Opsional | Model Gemini untuk putaran crosscheck impor (default `gemini-2.5-flash`). |
 
 > ⚠️ **PENTING — Keamanan Variabel**:
 > - **Jangan gunakan `ADMIN_EMAIL`**: Hak administrator tidak ditentukan oleh env var, melainkan kolom role di database (`public.users.role = 'admin'`).
@@ -463,7 +467,7 @@ compe-in/
 │   └── types/                    # Definisi antarmuka TypeScript terpusat
 ├── supabase/
 │   ├── functions/                # Edge Functions telegram-webhook & telegram-reminders (Deno)
-│   └── migrations/               # Forward SQL Migrations 001–016 (skema, RLS, RPCs, audiences, link hub, Telegram)
+│   └── migrations/               # Forward SQL Migrations 001–028 (skema, RLS, RPCs, audiences, link hub, Telegram, impor bot)
 └── tests/
     ├── unit/                     # Unit testing algoritma status, tanggal, dan validator
     └── integration/              # Skenario pengujian akses database lokal terisolasi
