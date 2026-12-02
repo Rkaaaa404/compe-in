@@ -100,9 +100,14 @@ function makePinnedRequest(
         Connection: 'close',
       },
       servername: url.hostname, // TLS SNI
-      lookup: (_hostname, _options, callback) => {
-        // Pin socket connection directly to the verified IP
-        callback(null, pinnedRecord.address, pinnedRecord.family);
+      lookup: (_hostname, options, callback) => {
+        // Pin socket connection directly to the verified IP. Node 20+ asks for
+        // `all: true` (autoSelectFamily) and then expects an address array.
+        if ((options as { all?: boolean }).all) {
+          (callback as unknown as (err: null, addresses: LookupAddress[]) => void)(null, [pinnedRecord]);
+        } else {
+          callback(null, pinnedRecord.address, pinnedRecord.family);
+        }
       },
       timeout: 10000,
     },
