@@ -6,7 +6,7 @@
 import { answerCallbackQuery, requireEnv, sendTelegramMessage, serviceClient } from '../_shared/telegram.ts';
 import { competitionUrl, escapeHtml, formatWib, parseStartToken, safeEqual } from '../_shared/reminders.ts';
 import { parseImportCallback, splitUrlMessage, type TelegramPhotoSize } from '../_shared/import.ts';
-import { handleImportCallback, queuePhoto, runImport } from '../_shared/import-flow.ts';
+import { handleImportCallback, handleImportResult, queuePhoto, runImport } from '../_shared/import-flow.ts';
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 
@@ -45,6 +45,21 @@ const HELP = [
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+
+  // Import results posted back by /api/internal/telegram-extract (never by Telegram).
+  const internalSecret = req.headers.get('x-internal-secret');
+  if (internalSecret !== null) {
+    if (!safeEqual(internalSecret, requireEnv('TELEGRAM_IMPORT_SECRET'))) {
+      return new Response('Unauthorized', { status: 401 });
+    }
+    try {
+      const payload = await req.json();
+      if (payload?.type === 'import_result') await handleImportResult(serviceClient(), payload);
+    } catch (err) {
+      console.error('telegram-webhook import result error', err instanceof Error ? err.message : err);
+    }
+    return new Response('ok');
+  }
 
   if (!safeEqual(req.headers.get('x-telegram-bot-api-secret-token'), requireEnv('TELEGRAM_WEBHOOK_SECRET'))) {
     return new Response('Unauthorized', { status: 401 });

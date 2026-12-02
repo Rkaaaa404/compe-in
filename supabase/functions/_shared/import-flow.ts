@@ -12,9 +12,11 @@ import {
 import { competitionUrl, escapeHtml } from './reminders.ts';
 import {
   buildDraftCard,
+  buildEnrichmentLine,
   buildVerificationLine,
   pickPhoto,
   type ImportAction,
+  type EnrichmentSummary,
   type ImportItem,
   type SimilarCompetition,
   type TelegramPhotoSize,
@@ -31,6 +33,7 @@ interface ExtractResponse {
   details?: { code?: string };
   items?: ImportItem[];
   verification?: VerificationSummary;
+  enrichment?: EnrichmentSummary;
   imageCount?: number;
 }
 
@@ -90,18 +93,17 @@ async function takeQueuedMedia(db: SupabaseClient, chatId: number) {
 // Extraction run
 // ---------------------------------------------------------------------------
 
-async function callExtract(body: Record<string, unknown>): Promise<ExtractResponse> {
+/** Starts extraction on Vercel; the result arrives later through handleImportResult. */
+async function startExtract(body: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
   const res = await fetch(`${appBaseUrl().replace(/\/$/, '')}/api/internal/telegram-extract`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-internal-secret': requireEnv('TELEGRAM_IMPORT_SECRET') },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(130000),
+    signal: AbortSignal.timeout(30000),
   });
+  if (res.status === 202) return { ok: true };
   const json = (await res.json().catch(() => ({}))) as ExtractResponse;
-  if (!res.ok || !json.success) {
-    return { success: false, error: json.error || `HTTP ${res.status}`, details: json.details };
-  }
-  return json;
+  return { ok: false, error: json.error || `HTTP ${res.status}` };
 }
 
 export async function runImport(
@@ -110,13 +112,18 @@ export async function runImport(
   userId: string,
   source: { url?: string; caption?: string; mediaFromQueue?: boolean }
 ): Promise<void> {
-  const status = await sendTelegramMessage(chatId, '⏳ Membaca sumber dan mengecek ulang data… (bisa sampai 1–2 menit)');
+  const status = await sendTelegramMessage(
+    chatId,
+    '⏳ Membaca sumber, menelusuri link/QR/web resmi, lalu mengecek ulang… (bisa 1–3 menit)'
+  );
   const statusId = status.messageId;
   const report = (html: string) =>
     statusId ? editTelegramMessage(chatId, statusId, html) : sendTelegramMessage(chatId, html);
 
   try {
-    const body: Record<string, unknown> = {};
+    const body: Record<string, unknown> = {
+      callback: { chatId, userId, statusMessageId: statusId ?? null, sourceUrl: source.url ?? null },
+    };
     if (source.url) body.url = source.url;
     const captions: string[] = source.caption ? [source.caption] : [];
 
@@ -143,28 +150,53 @@ export async function runImport(
     }
     if (captions.length > 0) body.caption = captions.join('\n\n').slice(0, 4096);
 
-    const result = await callExtract(body);
-    if (!result.success) {
-      await report(
-        result.details?.code === 'instagram_blocked'
-          ? '⚠️ Post Instagram ini tidak bisa dibaca otomatis.\nKirim screenshot slide-nya sebagai foto (bisa sekaligus album), lalu tekan <b>Proses</b>.'
-          : `⚠️ Gagal membaca sumber: ${escapeHtml(result.error ?? 'kesalahan tidak diketahui')}`
-      );
-      return;
-    }
-
-    const items = result.items ?? [];
-    if (items.length === 0) {
-      await report('Tidak ditemukan informasi lomba pada sumber ini.');
-      return;
-    }
-
-    await report(`🔎 Ditemukan <b>${items.length}</b> lomba. ${escapeHtml(buildVerificationLine(result.verification))}`);
-    await sendDraftCards(db, chatId, userId, items, source.url ?? null);
+    const started = await startExtract(body);
+    if (!started.ok) await report(`⚠️ Gagal memulai pemrosesan: ${escapeHtml(started.error ?? 'kesalahan tidak diketahui')}`);
   } catch (err) {
     console.error('runImport error', err instanceof Error ? err.message : err);
     await report('⚠️ Terjadi kesalahan saat memproses. Coba lagi nanti.');
   }
+}
+
+export interface ImportResultCallback {
+  type: 'import_result';
+  callback: { chatId: number; userId: string; statusMessageId?: number | null; sourceUrl?: string | null };
+  result: ExtractResponse;
+}
+
+/** Result posted back by /api/internal/telegram-extract (authenticated by the caller). */
+export async function handleImportResult(db: SupabaseClient, payload: ImportResultCallback): Promise<void> {
+  const { chatId, userId, statusMessageId, sourceUrl } = payload.callback ?? ({} as ImportResultCallback['callback']);
+  if (typeof chatId !== 'number' || typeof userId !== 'string') return;
+  // The chat must still belong to the same admin.
+  const { data: adminId, error } = await db.rpc('telegram_admin_user', { p_chat_id: chatId });
+  if (error) throw error;
+  if (adminId !== userId) return;
+
+  const report = (html: string) =>
+    statusMessageId ? editTelegramMessage(chatId, statusMessageId, html) : sendTelegramMessage(chatId, html);
+  const result = payload.result ?? { success: false };
+
+  if (!result.success) {
+    await report(
+      result.details?.code === 'instagram_blocked'
+        ? '⚠️ Post Instagram ini tidak bisa dibaca otomatis.\nKirim screenshot slide-nya sebagai foto (bisa sekaligus album), lalu tekan <b>Proses</b>.'
+        : `⚠️ Gagal membaca sumber: ${escapeHtml(result.error ?? 'kesalahan tidak diketahui')}`
+    );
+    return;
+  }
+  const items = result.items ?? [];
+  if (items.length === 0) {
+    await report('Tidak ditemukan informasi lomba pada sumber ini.');
+    return;
+  }
+  const lines = [
+    `🔎 Ditemukan <b>${items.length}</b> lomba.`,
+    escapeHtml(buildEnrichmentLine(result.enrichment)),
+    escapeHtml(buildVerificationLine(result.verification)),
+  ].filter(Boolean);
+  await report(lines.join('\n'));
+  await sendDraftCards(db, chatId, userId, items, sourceUrl ?? null);
 }
 
 async function sendDraftCards(

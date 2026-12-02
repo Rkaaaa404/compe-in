@@ -152,7 +152,7 @@ curl -s "https://api.telegram.org/bot<bot-token>/setWebhook" \
 7. Verify: connect from `/my`, send `/status` to the bot, then run `select public.invoke_telegram_reminders();` and check `net._http_response` / function logs. The reminder job runs daily at 17:00 UTC (00:00 WIB) and the weekly digest every Monday 00:00 WIB: `select jobname, schedule from cron.job where jobname like 'telegram-%';`. Test the digest with `select public.invoke_telegram_weekly_digest();`.
 
 ### Step 3c: Competition Import via the Bot (admins)
-Admins send an Instagram link, a competition web page, or poster photos to the bot; it extracts every competition, crosschecks the drafts against the source, and saves only after a button tap.
+Admins send an Instagram link, a competition web page, or poster photos to the bot; it extracts every competition, follows linked pages (caption links, printed URLs, QR codes, the IG bio link, link hubs, organizer subpages, then Google Search grounding), crosschecks the drafts against everything it read, and saves only after a button tap. The Next route answers 202 and posts the result back to `telegram-webhook` (header `x-internal-secret`), so Vercel needs `NEXT_PUBLIC_SUPABASE_URL` and `TELEGRAM_IMPORT_SECRET`.
 1. Generate a shared secret (`openssl rand -hex 32`) and set it on **both** sides:
 ```bash
 npx supabase secrets set TELEGRAM_IMPORT_SECRET=<random-3>   # optional: NEXT_INTERNAL_URL (defaults to APP_BASE_URL)

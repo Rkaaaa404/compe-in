@@ -1,9 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { extractCompetitions, type MultiExtractionSource } from '@/lib/ai/extract';
-import { verifyExtractions } from '@/lib/ai/verify-extraction';
-import { extractionToImportItem, isInstagramUrl } from '@/lib/ai/telegram-import';
-import { downloadInstagramImages, fetchInstagramPost } from '@/lib/ai/instagram';
-import { fetchSourceText } from '@/lib/ai/fetch-source';
+import { after, NextRequest, NextResponse } from 'next/server';
+import { runTelegramPipeline } from '@/lib/ai/telegram-pipeline';
 import {
   parseBoundedJson,
   telegramExtractInputSchema,
@@ -13,18 +9,26 @@ import { ServiceError, handleRouteError } from '@/lib/services/errors';
 import { isAuthorizedInternal } from '@/lib/utils/internal-auth';
 
 export const runtime = 'nodejs';
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
+function callbackUrl(): string | null {
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  return base ? `${base.replace(/\/$/, '')}/functions/v1/telegram-webhook` : null;
+}
+
 /**
- * Server-to-server: extracts and crosschecks every competition in one source
- * (Instagram post, web page, or photos) for the Telegram bot. Stateless: the
- * Edge Function stores the drafts and performs the save after confirmation.
+ * Server-to-server: extracts, enriches (links, QR codes, bio link, web search)
+ * and crosschecks every competition in one source for the Telegram bot.
+ * With `callback`, answers 202 and posts the result to telegram-webhook later;
+ * without it, answers synchronously (used for probes). Stateless: the Edge
+ * Function stores drafts and saves only after the admin confirms.
  */
 export async function POST(request: NextRequest) {
   try {
-    if (!isAuthorizedInternal(request.headers.get('x-internal-secret'), process.env.TELEGRAM_IMPORT_SECRET)) {
+    const secret = process.env.TELEGRAM_IMPORT_SECRET;
+    if (!isAuthorizedInternal(request.headers.get('x-internal-secret'), secret)) {
       throw new ServiceError(401, 'Unauthorized');
     }
 
@@ -32,37 +36,37 @@ export async function POST(request: NextRequest) {
       await parseBoundedJson(request, TELEGRAM_EXTRACT_MAX_BYTES)
     );
     if (!parsed.success) throw new ServiceError(400, 'Input impor tidak valid', parsed.error.format());
-    const input = parsed.data;
+    const { callback, ...input } = parsed.data;
 
-    const signal = AbortSignal.timeout(110000);
-    const source: MultiExtractionSource = {
-      text: input.caption ?? '',
-      images: (input.images ?? []).map((img) => ({
-        image: Buffer.from(img.data, 'base64'),
-        mediaType: img.mediaType,
-      })),
-    };
-
-    if (input.url && isInstagramUrl(input.url)) {
-      const post = await fetchInstagramPost(input.url, signal);
-      source.text = [post.owner ? `Akun: @${post.owner}` : '', post.caption, source.text].filter(Boolean).join('\n\n');
-      source.images.push(...(await downloadInstagramImages(post.images, signal)));
-    } else if (input.url) {
-      source.text = [await fetchSourceText(input.url, signal), source.text].filter(Boolean).join('\n\n');
+    if (!callback) {
+      const result = await runTelegramPipeline(input, AbortSignal.timeout(280000));
+      return NextResponse.json({ success: true, ...result }, { headers: NO_STORE });
     }
 
-    if (!source.text?.trim() && source.images.length === 0) {
-      throw new ServiceError(422, 'Sumber tidak memuat teks atau gambar yang bisa dibaca');
-    }
+    const target = callbackUrl();
+    if (!target) throw new ServiceError(503, 'NEXT_PUBLIC_SUPABASE_URL belum disetel');
 
-    const extracted = await extractCompetitions(source, signal);
-    const { drafts, summary } = await verifyExtractions(source, extracted, signal);
-    const items = drafts.map((d) => extractionToImportItem(d, input.url ?? null));
+    after(async () => {
+      let result: Record<string, unknown>;
+      try {
+        result = { success: true, ...(await runTelegramPipeline(input, AbortSignal.timeout(280000))) };
+      } catch (err: unknown) {
+        result = handleRouteError(err).body;
+      }
+      try {
+        const res = await fetch(target, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-internal-secret': secret! },
+          body: JSON.stringify({ type: 'import_result', callback, result }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!res.ok) console.error('telegram import callback failed', res.status);
+      } catch (err) {
+        console.error('telegram import callback error', err instanceof Error ? err.message : err);
+      }
+    });
 
-    return NextResponse.json(
-      { success: true, items, verification: summary, imageCount: source.images.length },
-      { headers: NO_STORE }
-    );
+    return NextResponse.json({ success: true, accepted: true }, { status: 202, headers: NO_STORE });
   } catch (err: unknown) {
     const res = handleRouteError(err);
     return NextResponse.json(res.body, { status: res.status, headers: NO_STORE });

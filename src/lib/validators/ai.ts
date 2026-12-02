@@ -412,6 +412,19 @@ export const telegramExtractInputSchema = z
       )
       .max(10)
       .optional(),
+    /**
+     * When present the route answers 202 at once and posts the result to the
+     * telegram-webhook function afterwards (long runs stay off the Edge wall clock).
+     */
+    callback: z
+      .object({
+        chatId: z.number().int(),
+        userId: z.string().uuid(),
+        statusMessageId: z.number().int().nullable().optional(),
+        sourceUrl: z.string().max(2048).nullable().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine((d) => Boolean(d.url) || (d.images?.length ?? 0) > 0 || Boolean(d.caption?.trim()), {

@@ -66,6 +66,8 @@ interface RequestSuccess {
   type: 'success';
   body: Buffer;
   contentType: string;
+  /** URL after redirects (set by fetchPinned). */
+  finalUrl?: string;
 }
 
 interface RequestRedirect {
@@ -288,12 +290,12 @@ export async function fetchSourceDocument(
     result.contentType.includes('application/pdf') ||
     result.body.subarray(0, 5).toString('latin1') === '%PDF-';
   if (isPdf) {
-    return { kind: 'pdf', data: result.body, text: '', url };
+    return { kind: 'pdf', data: result.body, text: '', url: result.finalUrl ?? url };
   }
   if (result.contentType.includes('application/octet-stream')) {
     throw new ServiceError(400, 'Dokumen bukan PDF atau halaman web yang dapat dibaca.');
   }
-  return { kind: 'text', data: result.body, text: cleanHtmlToText(result.body.toString('utf-8')), url };
+  return { kind: 'text', data: result.body, text: cleanHtmlToText(result.body.toString('utf-8')), url: result.finalUrl ?? url };
 }
 
 async function fetchPinned(
@@ -377,6 +379,6 @@ async function fetchPinned(
       continue;
     }
 
-    return result;
+    return { ...result, finalUrl: currentUrl };
   }
 }

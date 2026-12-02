@@ -1,6 +1,6 @@
 import { generateText, Output, type ModelMessage } from 'ai';
 import { getLanguageModel } from '@/lib/ai/provider';
-import { buildSourceContent, type MultiExtractionSource } from '@/lib/ai/extract';
+import { buildSourceContent, dateContext, type MultiExtractionSource } from '@/lib/ai/extract';
 import {
   extractionOutputSchema,
   verificationModelSchema,
@@ -155,13 +155,14 @@ export const callVerifier: VerifyFn = async (source, drafts, lowResolution, sign
   const messages: ModelMessage[] = [
     {
       role: 'user',
-      content: buildSourceContent(source, `DRAF:\n${compactDrafts(drafts)}\n\nSUMBER:`),
+      content: buildSourceContent(source, `DRAF:\n${compactDrafts(drafts)}\n\nSUMBER:`, 24000),
     } as ModelMessage,
   ];
   const result = await generateText({
     model: getLanguageModel(process.env.AI_VERIFY_MODEL || 'gemini-2.5-flash'),
     output: Output.object({ schema: verificationModelSchema }),
-    system: VERIFY_SYSTEM,
+    system: `${VERIFY_SYSTEM}
+${dateContext()}`,
     messages,
     maxOutputTokens: 1024,
     abortSignal: signal,

@@ -16,9 +16,10 @@ const workerResponseSchema = z.object({
   caption: z.string().max(10000).nullable().optional(),
   owner: z.string().max(100).nullable().optional(),
   images: z.array(z.string().max(4096)).max(20),
+  bio_url: z.string().max(2048).nullable().optional(),
 });
 
-export type InstagramPost = { caption: string; owner: string | null; images: string[] };
+export type InstagramPost = { caption: string; owner: string | null; images: string[]; bioUrl: string | null };
 
 export function isAllowedInstagramImage(url: string): boolean {
   try {
@@ -60,6 +61,7 @@ export async function fetchInstagramPost(url: string, signal?: AbortSignal): Pro
     caption: parsed.data.caption ?? '',
     owner: parsed.data.owner ?? null,
     images: parsed.data.images.filter(isAllowedInstagramImage).slice(0, MAX_IMAGES),
+    bioUrl: parsed.data.bio_url ?? null,
   };
 }
 

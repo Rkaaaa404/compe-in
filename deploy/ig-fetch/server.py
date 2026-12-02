@@ -32,6 +32,9 @@ POST_URL = re.compile(
     r"^https?://(?:www\.|m\.)?instagram\.com/(?:[A-Za-z0-9_.]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,40})/?(?:[?#].*)?$"
 )
 
+BIO_HINT = re.compile(r"\b(bio|link\s*(in|di|pada)\s*bio)\b", re.IGNORECASE)
+URL_IN_TEXT = re.compile(r"https?://|\b[a-z0-9-]+\.(id|com|org|net|io|dev|ac\.id|co\.id)\b", re.IGNORECASE)
+
 _cache: dict[str, tuple[float, dict]] = {}
 _lock = threading.Lock()
 _last_call = 0.0
@@ -70,11 +73,21 @@ def fetch_post(shortcode: str) -> dict:
                 images = [node.display_url for node in post.get_sidecar_nodes()]
             else:
                 images = [post.url]
+            caption = post.caption or ""
             result = {
-                "caption": post.caption or "",
+                "caption": caption,
                 "owner": post.owner_username,
                 "images": [u for u in images if u][:20],
+                "bio_url": None,
             }
+            # "Link di bio" is how most competition posts point to their page;
+            # the profile costs one extra request, so only ask when hinted.
+            if BIO_HINT.search(caption) or not URL_IN_TEXT.search(caption):
+                time.sleep(MIN_INTERVAL)
+                try:
+                    result["bio_url"] = post.owner_profile.external_url or None
+                except Exception as exc:
+                    print(f"bio lookup failed {shortcode}: {type(exc).__name__}", flush=True)
         finally:
             _last_call = time.time()
 

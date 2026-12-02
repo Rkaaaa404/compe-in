@@ -54,6 +54,7 @@ export interface ImportItem {
   summary: string[];
   warnings: string[];
   saveable: boolean;
+  enrichedFrom?: { url: string; viaSearch: boolean }[];
 }
 
 export interface SimilarCompetition {
@@ -68,6 +69,19 @@ export function buildDraftCard(
   baseUrl: string
 ): string {
   const lines = [`<b>${position}. ${escapeHtml(item.name)}</b>`, ...item.summary.map(escapeHtml)];
+  const pages = item.enrichedFrom ?? [];
+  if (pages.length > 0) {
+    const links = pages.map((p) => {
+      let host = p.url;
+      try {
+        host = new URL(p.url).hostname.replace(/^www[.]/, '');
+      } catch {
+        // keep the raw URL
+      }
+      return `<a href="${escapeHtml(p.url)}">${escapeHtml(host)}</a>${p.viaSearch ? ' (pencarian)' : ''}`;
+    });
+    lines.push(`🌐 Dilengkapi dari: ${links.join(', ')}`);
+  }
   for (const w of item.warnings) lines.push(`⚠️ ${escapeHtml(w)}`);
   for (const s of similar) {
     lines.push(`⚠️ Mungkin sudah ada: <a href="${escapeHtml(competitionUrl(baseUrl, s.slug))}">${escapeHtml(s.name)}</a>`);
@@ -89,4 +103,20 @@ export function buildVerificationLine(v: VerificationSummary | undefined): strin
   if (v.corrected > 0) parts.push(`${v.corrected} koreksi`);
   if (v.removed > 0) parts.push(`${v.removed} info tak berdasar dihapus`);
   return `✔ Dicek ulang: ${parts.join(', ')}.`;
+}
+
+export interface EnrichmentSummary {
+  fetched: number;
+  used: number;
+  searched: number;
+  qr: number;
+}
+
+export function buildEnrichmentLine(e: EnrichmentSummary | undefined): string {
+  if (!e) return '';
+  const parts = [];
+  if (e.qr > 0) parts.push(`${e.qr} QR`);
+  if (e.searched > 0) parts.push(`${e.searched} pencarian web`);
+  if (e.fetched > 0) parts.push(`${e.used}/${e.fetched} halaman tertaut cocok`);
+  return parts.length > 0 ? `🌐 Ditelusuri: ${parts.join(', ')}.` : '';
 }

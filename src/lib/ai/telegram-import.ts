@@ -12,6 +12,8 @@ export interface TelegramImportItem {
   summary: string[];
   warnings: string[];
   saveable: boolean;
+  /** Linked/searched pages that matched this competition during enrichment. */
+  enrichedFrom?: { url: string; viaSearch: boolean }[];
 }
 
 const CATEGORY_LABEL: Record<string, string> = {
