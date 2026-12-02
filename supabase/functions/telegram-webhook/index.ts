@@ -1,8 +1,35 @@
 // Telegram bot webhook: links accounts via /start <token> and handles
-// /stop, /resume and /status. Deploy with verify_jwt = false; requests are
-// authenticated with Telegram's X-Telegram-Bot-Api-Secret-Token header.
-import { requireEnv, sendTelegramMessage, serviceClient } from '../_shared/telegram.ts';
+// /stop, /resume and /status. Admins can also send a link (Instagram or web)
+// or poster photos to import competitions, confirmed with inline buttons.
+// Deploy with verify_jwt = false; requests are authenticated with Telegram's
+// X-Telegram-Bot-Api-Secret-Token header.
+import { answerCallbackQuery, requireEnv, sendTelegramMessage, serviceClient } from '../_shared/telegram.ts';
 import { competitionUrl, escapeHtml, formatWib, parseStartToken, safeEqual } from '../_shared/reminders.ts';
+import { parseImportCallback, splitUrlMessage, type TelegramPhotoSize } from '../_shared/import.ts';
+import { handleImportCallback, queuePhoto, runImport } from '../_shared/import-flow.ts';
+
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
+
+/** Keeps long work alive after the 200 reply, so Telegram does not retry the update. */
+function defer(promise: Promise<unknown>) {
+  EdgeRuntime.waitUntil(
+    promise.catch((err) => console.error('telegram-webhook background error', err instanceof Error ? err.message : err))
+  );
+}
+
+interface TelegramUpdate {
+  message?: {
+    chat?: { id?: number; type?: string };
+    text?: string;
+    caption?: string;
+    photo?: TelegramPhotoSize[];
+  };
+  callback_query?: {
+    id: string;
+    data?: string;
+    message?: { message_id: number; chat?: { id?: number; type?: string } };
+  };
+}
 
 const HELP = [
   '<b>Compe-In Reminder Bot</b>',
@@ -12,6 +39,8 @@ const HELP = [
   '/status — 5 deadline terdekat',
   '/stop — matikan pengingat',
   '/resume — nyalakan kembali pengingat',
+  '',
+  '<i>Admin:</i> kirim link lomba/Instagram atau foto poster untuk impor lomba.',
 ].join('\n');
 
 Deno.serve(async (req) => {
@@ -21,10 +50,34 @@ Deno.serve(async (req) => {
     return new Response('Unauthorized', { status: 401 });
   }
 
-  let update: { message?: { chat?: { id?: number; type?: string }; text?: string } };
+  let update: TelegramUpdate;
   try {
     update = await req.json();
   } catch {
+    return new Response('ok');
+  }
+
+  const db = serviceClient();
+
+  const callback = update.callback_query;
+  if (callback) {
+    const action = parseImportCallback(callback.data);
+    const cbChatId = callback.message?.chat?.id;
+    try {
+      if (!action || typeof cbChatId !== 'number' || callback.message?.chat?.type !== 'private') {
+        await answerCallbackQuery(callback.id);
+      } else {
+        await handleImportCallback(
+          db,
+          { id: callback.id, data: callback.data!, messageId: callback.message!.message_id, chatId: cbChatId },
+          action,
+          defer
+        );
+      }
+    } catch (err) {
+      console.error('telegram-webhook callback error', err instanceof Error ? err.message : err);
+      await answerCallbackQuery(callback.id, 'Terjadi kesalahan').catch(() => {});
+    }
     return new Response('ok');
   }
 
@@ -33,11 +86,22 @@ Deno.serve(async (req) => {
   // Only private chats can link an account.
   if (typeof chatId !== 'number' || update.message?.chat?.type !== 'private') return new Response('ok');
 
-  const db = serviceClient();
   const command = text.split(/\s+/)[0].replace(/@\w+$/, '').toLowerCase();
+  const photo = update.message?.photo;
+  const urlMessage = !command.startsWith('/') ? splitUrlMessage(text) : null;
 
   try {
-    if (command === '/start') {
+    if (photo || urlMessage) {
+      const { data: adminId, error } = await db.rpc('telegram_admin_user', { p_chat_id: chatId });
+      if (error) throw error;
+      if (!adminId) {
+        await sendTelegramMessage(chatId, 'Fitur impor lomba khusus admin.');
+      } else if (photo) {
+        defer(queuePhoto(db, chatId, photo, update.message?.caption));
+      } else {
+        defer(runImport(db, chatId, adminId as string, { url: urlMessage!.url, caption: urlMessage!.rest || undefined }));
+      }
+    } else if (command === '/start') {
       const token = parseStartToken(text);
       if (!token) {
         await sendTelegramMessage(chatId, HELP);

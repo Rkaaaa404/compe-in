@@ -1,0 +1,18 @@
+# Append to /etc/caddy/Caddyfile (leave the existing ghostshift block untouched).
+compe-worker.rkaaaa.my.id {
+	encode gzip
+	header -Server
+
+	handle /fetch {
+		request_body {
+			max_size 4KB
+		}
+		reverse_proxy 127.0.0.1:8790
+	}
+	handle /health {
+		reverse_proxy 127.0.0.1:8790
+	}
+	handle {
+		respond 404
+	}
+}

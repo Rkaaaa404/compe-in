@@ -1,6 +1,10 @@
-import { generateText, Output, type ModelMessage } from 'ai';
+import { generateText, Output, type ImagePart, type ModelMessage, type TextPart } from 'ai';
 import { getLanguageModel } from '@/lib/ai/provider';
-import { extractionOutputSchema, type ExtractionOutput } from '@/lib/validators/ai';
+import {
+  extractionOutputSchema,
+  multiExtractionModelSchema,
+  type ExtractionOutput,
+} from '@/lib/validators/ai';
 
 export const EXTRACTION_SYSTEM_PROMPT = `Anda adalah pakar ekstraksi informasi kompetisi teknologi untuk platform Compe-In.
 Tugas Anda mengekstrak informasi lomba dari teks sumber secara faktual ke dalam skema terstruktur.
@@ -68,4 +72,80 @@ ${source.text.slice(0, 15000)}
     result = await run('gemini-2.5-flash');
   }
   return result.output;
+}
+
+export interface ExtractionImage {
+  image: Uint8Array | string;
+  mediaType: string;
+}
+
+/** Caption/page text plus any images (poster, carousel slides) from one source. */
+export interface MultiExtractionSource {
+  text?: string;
+  images: ExtractionImage[];
+}
+
+export const MULTI_EXTRACTION_RULE = `8. Satu sumber bisa memuat BEBERAPA lomba (misal post rekap atau carousel). Buat satu entri per lomba yang berbeda; jangan gabungkan dua lomba dan jangan menduplikasi lomba yang sama. Slide yang menjelaskan lomba yang sama digabung menjadi satu entri. Jika sumber tidak memuat informasi lomba, kembalikan daftar kosong.`;
+
+export function buildSourceContent(source: MultiExtractionSource, intro: string): Array<TextPart | ImagePart> {
+  const parts: Array<TextPart | ImagePart> = [];
+  const text = source.text?.trim();
+  parts.push({
+    type: 'text',
+    text: text ? `${intro}
+
+Teks Sumber:
+"""
+${text.slice(0, 15000)}
+"""` : intro,
+  });
+  for (const img of source.images) {
+    parts.push({ type: 'image', image: img.image, mediaType: img.mediaType });
+  }
+  return parts;
+}
+
+/**
+ * Extracts every competition found in one source (text and/or images).
+ * Used by the Telegram import; same rules and model fallback as extractCompetition.
+ */
+export async function extractCompetitions(
+  source: MultiExtractionSource,
+  abortSignal?: AbortSignal
+): Promise<ExtractionOutput[]> {
+  const messages: ModelMessage[] = [
+    {
+      role: 'user',
+      content: buildSourceContent(
+        source,
+        source.images.length > 0
+          ? `Ekstrak semua lomba dari sumber berikut (${source.images.length} gambar terlampir).`
+          : 'Ekstrak semua lomba dari sumber berikut.'
+      ),
+    },
+  ];
+
+  const run = (modelId: string) =>
+    generateText({
+      model: getLanguageModel(modelId),
+      output: Output.object({ schema: multiExtractionModelSchema }),
+      system: `${EXTRACTION_SYSTEM_PROMPT}
+${MULTI_EXTRACTION_RULE}`,
+      messages,
+      maxOutputTokens: 16384,
+      abortSignal,
+    });
+
+  let result;
+  try {
+    result = await run('gemini-3.8-flash');
+  } catch (err: unknown) {
+    if (!isModelMissing(err)) throw err;
+    result = await run('gemini-2.5-flash');
+  }
+  // Re-validate against the bounded schema; drop entries that do not fit it.
+  return result.output.competitions.slice(0, 10).flatMap((c) => {
+    const parsed = extractionOutputSchema.safeParse(c);
+    return parsed.success ? [parsed.data] : [];
+  });
 }

@@ -301,3 +301,121 @@ export async function parseBoundedJson(
     throw new ServiceError(400, 'Format JSON tidak valid');
   }
 }
+
+// ---------------------------------------------------------------------------
+// 6. Telegram import: multi-competition extraction, verification, route input
+// ---------------------------------------------------------------------------
+
+// Gemini rejects deeply bounded schemas inside arrays ("too many states"), so the
+// model-facing schemas below carry no min/max bounds; results are re-validated
+// against extractionOutputSchema / verificationOutputSchema afterwards.
+const STAGE_TYPES = ['registration', 'submission', 'evaluation', 'event', 'announcement', 'workshop', 'mentoring', 'networking'] as const;
+const CATEGORIES = ['hackathon', 'ctf', 'business_case', 'ui_ux', 'data_science', 'bootcamp', 'other'] as const;
+const nullableText = z.string().nullable().optional();
+const nullableInt = z.number().int().nullable().optional();
+
+export const multiExtractionModelSchema = z.object({
+  competitions: z.array(
+    z.object({
+      name: z.string(),
+      organizer: nullableText,
+      category: z.enum(CATEGORIES),
+      level: z.enum(['national', 'international']).nullable().optional(),
+      description: nullableText,
+      prize_pool_idr: nullableInt.describe('Total hadiah IDR eksplisit, angka utuh (Rp12.345.678 = 12345678)'),
+      prize_details: nullableText,
+      team_size_min: nullableInt,
+      team_size_max: nullableInt,
+      website_url: nullableText,
+      guidebook_url: nullableText,
+      source_url: nullableText,
+      instagram_url: nullableText,
+      contact_url: nullableText,
+      stages: z.array(
+        z.object({
+          name: z.string(),
+          type: z.enum(STAGE_TYPES),
+          is_attendance_required: z.boolean(),
+          start_date: nullableText.describe('ISO +07:00'),
+          end_date: nullableText.describe('ISO +07:00'),
+          is_free: z.boolean().nullable().optional(),
+          price_idr: nullableInt,
+          price_note: nullableText,
+        })
+      ),
+    })
+  ),
+});
+
+export type MultiExtractionModelOutput = z.infer<typeof multiExtractionModelSchema>;
+
+/** Field paths the verifier may correct: top-level fields or stages.<i>.<key>. */
+export const VERIFIABLE_FIELDS = [
+  'name', 'organizer', 'category', 'level', 'description', 'prize_pool_idr', 'prize_details',
+  'team_size_min', 'team_size_max', 'website_url', 'guidebook_url', 'instagram_url', 'contact_url',
+] as const;
+export const VERIFIABLE_STAGE_KEYS = [
+  'name', 'type', 'is_attendance_required', 'start_date', 'end_date', 'is_free', 'price_idr', 'price_note',
+] as const;
+
+export const verificationOutputSchema = z.object({
+  corrections: z
+    .array(
+      z.object({
+        index: z.number().int().min(0),
+        field: z.string().max(40),
+        value: z.string().max(5000).nullable(),
+        quote: z.string().max(300),
+      })
+    )
+    .max(40),
+  unsupported: z.array(z.object({ index: z.number().int().min(0), field: z.string().max(40) })).max(40),
+  confidence: z.enum(['high', 'low']),
+});
+
+/** Unbounded twin of verificationOutputSchema for the model (see note above). */
+export const verificationModelSchema = z.object({
+  corrections: z.array(
+    z.object({
+      index: z.number().int().describe('Indeks lomba pada daftar draf'),
+      field: z.string().describe('Nama field, atau stages.<i>.<key> untuk tahap'),
+      value: z.string().nullable().describe('Nilai benar sesuai sumber (angka/boolean sebagai teks)'),
+      quote: z.string().describe('Kutipan singkat dari sumber'),
+    })
+  ),
+  unsupported: z.array(
+    z.object({
+      index: z.number().int(),
+      field: z.string().describe('Field tanpa dasar di sumber; stages.<i> untuk satu tahap'),
+    })
+  ),
+  confidence: z.enum(['high', 'low']),
+});
+
+export type VerificationOutput = z.infer<typeof verificationOutputSchema>;
+
+/** Total JSON body cap for /api/internal/telegram-extract (below Vercel's 4.5 MB). */
+export const TELEGRAM_EXTRACT_MAX_BYTES = 4_400_000;
+
+export const telegramExtractInputSchema = z
+  .object({
+    url: z.string().max(2048).regex(/^https?:\/\//i, 'URL harus http(s)').optional(),
+    caption: z.string().max(4096).optional(),
+    images: z
+      .array(
+        z
+          .object({
+            mediaType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+            data: z.string().max(1_500_000).regex(/^[A-Za-z0-9+/]+=*$/, 'Base64 tidak valid'),
+          })
+          .strict()
+      )
+      .max(10)
+      .optional(),
+  })
+  .strict()
+  .refine((d) => Boolean(d.url) || (d.images?.length ?? 0) > 0 || Boolean(d.caption?.trim()), {
+    message: 'Sertakan URL, gambar, atau caption',
+  });
+
+export type TelegramExtractInput = z.infer<typeof telegramExtractInputSchema>;
