@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { computeStatus, getNearestDeadline } from '@/lib/utils/status';
 import { daysUntil } from '@/lib/utils/dates';
-import { generateSlug } from '@/lib/utils/slug';
+import { toCreateRpcPayload } from '@/lib/utils/competition-payload';
 import type { CompetitionWithStagesFormData } from '@/lib/validators/competition';
 import { ServiceError } from '@/lib/services/errors';
 import type {
@@ -372,50 +372,9 @@ export async function createCompetition(
 ): Promise<CompetitionWithStages> {
   void _userId;
   const supabase = await createClient();
-
-  let slug = generateSlug(data.competition.name);
-  if (!slug) slug = 'kompetisi';
-
-  const compPayload: Record<string, unknown> = {
-    name: data.competition.name,
-    slug,
-    description: data.competition.description || null,
-    category: data.competition.category,
-    level: data.competition.level || null,
-    organizer: data.competition.organizer || null,
-    website_url: data.competition.website_url || null,
-    guidebook_url: data.competition.guidebook_url || null,
-    source_url: data.competition.source_url || null,
-    instagram_url: data.competition.instagram_url || null,
-    linkedin_url: data.competition.linkedin_url || null,
-    contact_url: data.competition.contact_url || null,
-    image_path: data.competition.image_path || null,
-    prize_pool_idr: data.competition.prize_pool_idr ?? null,
-    prize_details: data.competition.prize_details || null,
-    team_size_min: data.competition.team_size_min ?? null,
-    team_size_max: data.competition.team_size_max ?? null,
-    visibility: data.competition.visibility ?? 'public',
-    audience_workspace_ids: data.competition.audience_workspace_ids ?? [],
-  };
-
-  const stagesPayload = data.stages.map((s, idx) => ({
-    name: s.name,
-    type: s.type,
-    is_attendance_required: s.is_attendance_required,
-    start_date: s.start_date,
-    end_date: s.end_date,
-    is_free: s.is_free,
-    price_idr: s.is_free ? 0 : s.price_idr,
-    price_note: s.price_note || null,
-    sort_order: s.sort_order ?? idx,
-  }));
-
   const { data: rpcResult, error } = await supabase.rpc(
     'create_competition_with_stages',
-    {
-      p_competition: compPayload,
-      p_stages: stagesPayload,
-    }
+    toCreateRpcPayload(data)
   );
 
   if (error) {
