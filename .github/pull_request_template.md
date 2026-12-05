@@ -10,7 +10,7 @@ Closes #
 
 ## Checklist
 
-- [ ] `npm run lint`, `npx tsc --noEmit`, dan `npm test` lolos
+- [ ] `npx tsc --noEmit` dan `npm test` lolos, dan `npm run lint` tidak menambah error baru
 - [ ] Test ditambahkan/diperbarui untuk logika baru
 - [ ] Perubahan skema berupa migrasi **baru** di `supabase/migrations/`
 - [ ] Screenshot disertakan untuk perubahan UI
