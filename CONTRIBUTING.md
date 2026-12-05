@@ -47,11 +47,11 @@ Langkah dasarnya (Node.js, `npm ci`, `.env.local`, `npm run dev`) ada di README 
    ```bash
    npx tsc --noEmit
    npm test
-   npm run lint   # masih ada beberapa error lama; pastikan kamu tidak menambah error baru
+   npm run lint
    ```
 5. Push, lalu buka **Pull Request ke `main`** dan isi template-nya.
 6. Otomatis akan terjadi:
-   - **CI** (GitHub Actions) menjalankan typecheck dan unit test (wajib lolos), plus lint.
+   - **CI** (GitHub Actions) menjalankan lint, typecheck, dan unit test. Ketiganya wajib lolos.
    - **Vercel** membuat *Preview Deployment* dan memposting URL-nya di PR. Pakai URL itu untuk mencoba perubahanmu.
 7. Maintainer me-review. Setelah di-merge ke `main`, Vercel **otomatis me-redeploy production**.
 
