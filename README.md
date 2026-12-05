@@ -1,5 +1,8 @@
 # Compe-In 🏆
 
+[![CI](https://github.com/Rkaaaa404/compe-in/actions/workflows/ci.yml/badge.svg)](https://github.com/Rkaaaa404/compe-in/actions/workflows/ci.yml)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+
 > **Platform Terpadu Pencarian, Pelacakan Linimasa, Pengingat Deadline, Link Hub Tim, dan Asisten AI untuk Kompetisi Teknologi di Indonesia.**
 
 Compe-In adalah platform web modern yang dirancang untuk membantu mahasiswa, pengembang perangkat lunak, desainer, dan penggiat teknologi di Indonesia dalam menemukan, melacak, dan menjuarai berbagai kompetisi teknologi (Hackathon, Capture The Flag / CTF, Business Case, UI/UX Design, Data Science, dan kompetisi inovasi lainnya).
@@ -18,6 +21,8 @@ Compe-In adalah platform web modern yang dirancang untuk membantu mahasiswa, pen
 9. [Prinsip Rekayasa Penting untuk Pengembang & AI Assistant](#-prinsip-rekayasa-penting-untuk-pengembang--ai-assistant)
 10. [Struktur Direktori Repositori](#-struktur-direktori-repositori)
 11. [Dokumentasi Terkait](#-dokumentasi-terkait)
+12. [Kontribusi](#-kontribusi)
+13. [Lisensi](#-lisensi)
 
 ---
 
@@ -481,3 +486,17 @@ Untuk pemahaman teknis lebih mendalam, baca dokumen spesifikasi berikut:
 - 📐 **[Spesifikasi Arsitektur Lengkap (`docs/architecture.md`)](docs/architecture.md)**: Detail teknis skema tabel, State Machine Status Kompetisi, Kamus Stored Procedure / RPC, alur pengingat Telegram, dan Protokol Pertahanan SSRF.
 - 🚀 **[Runbook Deployment & Operasional (`docs/deployment.md`)](docs/deployment.md)**: Panduan rilis produksi bertahap ke Vercel dan Supabase, checklist smoke test sebelum rilis, dan mitigasi *disaster recovery* / *rollback*.
 - 🤖 **[Aturan Agen & Disiplin Rekayasa (`AGENTS.md`)](AGENTS.md)**: Panduan perilaku agen otomatis, pemeliharaan kode bersih, dan larangan halusinasi dependensi.
+
+---
+
+## 🤝 Kontribusi
+
+Ide fitur, laporan bug, dan pull request sangat diterima! Baca **[`CONTRIBUTING.md`](CONTRIBUTING.md)** untuk cara menyiapkan lingkungan lokal, alur branch & PR, dan cara mengusulkan fitur. Celah keamanan dilaporkan secara privat sesuai **[`SECURITY.md`](SECURITY.md)**.
+
+---
+
+## 📄 Lisensi
+
+Copyright (C) 2026 Rkaaaa404 dan kontributor Compe-In.
+
+Proyek ini dilisensikan di bawah **[GNU Affero General Public License v3.0](LICENSE)** (AGPL-3.0-only). Anda bebas memakai, mempelajari, memodifikasi, dan mendistribusikan ulang kode ini, termasuk untuk keperluan komersial, **dengan syarat** setiap versi modifikasi yang didistribusikan *atau dijalankan sebagai layanan jaringan* (misalnya situs web) wajib membuka kode sumbernya di bawah lisensi yang sama.

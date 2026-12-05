@@ -1,0 +1,39 @@
+name: Usulan Fitur
+description: Punya ide fitur atau perbaikan untuk Compe-In? Ceritakan di sini.
+title: "[Fitur]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Masalah apa yang ingin diselesaikan?
+      description: Ceritakan situasinya. Contoh "Saat mendaftar banyak lomba, aku sering lupa ..."
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Ide solusinya
+      description: Seperti apa fiturnya bekerja? Sketsa atau screenshot sangat membantu.
+    validations:
+      required: true
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Siapa yang paling terbantu?
+      multiple: true
+      options:
+        - Peserta lomba
+        - Tim
+        - Admin / kurator
+        - Semua pengguna
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatif yang sudah dipertimbangkan
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Kontribusi
+      options:
+        - label: Aku bersedia ikut mengerjakan fitur ini
