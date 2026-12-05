@@ -11,7 +11,7 @@ EnvironmentFile=/etc/compe-ig-fetch.env
 ExecStart=/opt/compe-ig-fetch/venv/bin/python /opt/compe-ig-fetch/server.py
 Restart=on-failure
 RestartSec=5
-# Keep ghost-shift and anything else on this VM unaffected.
+# Keep other services on this VM unaffected.
 MemoryMax=256M
 CPUQuota=50%
 NoNewPrivileges=true

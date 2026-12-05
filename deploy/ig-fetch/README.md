@@ -6,7 +6,7 @@ calls it with `Authorization: Bearer $IG_FETCH_SECRET`.
 
 - Python stdlib HTTP server + [instaloader](https://instaloader.github.io/), loopback `127.0.0.1:8790`
 - systemd unit with `MemoryMax=256M`, `CPUQuota=50%` so the VM's other apps stay unaffected
-- Caddy site `compe-worker.rkaaaa.my.id` (TLS, 4 KB body limit, only `/fetch` and `/health`)
+- Caddy site `compe-worker.example.com` (TLS, 4 KB body limit, only `/fetch` and `/health`)
 - One Instagram request at a time, 3 s apart, 1 h cache per post
 
 ## Deploy
@@ -29,9 +29,9 @@ sudo sh -c 'cat /tmp/Caddyfile.snippet >> /etc/caddy/Caddyfile'
 sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 ```
 
-DNS: `A compe-worker.rkaaaa.my.id -> <vm ip>` (must exist before Caddy can get a certificate).
+DNS: `A compe-worker.example.com -> <vm ip>` (must exist before Caddy can get a certificate).
 
-Vercel env: `IG_FETCH_URL=https://compe-worker.rkaaaa.my.id/fetch`, `IG_FETCH_SECRET=<same secret>`.
+Vercel env: `IG_FETCH_URL=https://compe-worker.example.com/fetch`, `IG_FETCH_SECRET=<same secret>`.
 
 ## Optional: Instagram session
 
@@ -53,8 +53,8 @@ for screenshots instead.
 ## Check
 
 ```bash
-curl -s https://compe-worker.rkaaaa.my.id/health
-curl -s -X POST https://compe-worker.rkaaaa.my.id/fetch \
+curl -s https://compe-worker.example.com/health
+curl -s -X POST https://compe-worker.example.com/fetch \
   -H "Authorization: Bearer $IG_FETCH_SECRET" -H 'Content-Type: application/json' \
   -d '{"url":"https://www.instagram.com/p/<shortcode>/"}'
 journalctl -u compe-ig-fetch -n 50
