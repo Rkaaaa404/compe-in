@@ -1,0 +1,37 @@
+name: Laporan Bug
+description: Ada yang tidak berjalan sebagaimana mestinya?
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Apa yang terjadi?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah reproduksi
+      placeholder: |
+        1. Buka halaman ...
+        2. Klik ...
+        3. Muncul error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Yang seharusnya terjadi
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Browser / perangkat
+      placeholder: Chrome 140, Android
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot / log
+      description: Pastikan tidak ada data pribadi, token, atau key di screenshot/log.
