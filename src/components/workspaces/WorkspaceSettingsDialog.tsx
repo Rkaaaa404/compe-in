@@ -24,6 +24,16 @@ import type {
 } from '@/types/workspaces';
 import { apiFetch } from '@/lib/utils/api-fetch';
 
+async function requestInvitations(wsId: string): Promise<WorkspaceInvitation[] | null> {
+  try {
+    const res = await apiFetch(`/api/workspaces/${wsId}/invitations`);
+    const data = await res.json();
+    return res.ok && data.success ? data.invitations || [] : null;
+  } catch {
+    return null;
+  }
+}
+
 interface WorkspaceSettingsDialogProps {
   isOpen: boolean;
   workspace: Workspace | null;
@@ -65,7 +75,20 @@ export function WorkspaceSettingsDialog({
   const isOwner = currentUserRole === 'owner';
   const isTeam = workspace?.kind === 'team';
 
-  useEffect(() => {
+  // Reset the form whenever the dialog opens or its workspace changes
+  const [prevDeps, setPrevDeps] = useState({
+    isOpen: false,
+    workspace: null as Workspace | null,
+    isOwner,
+    isTeam,
+  });
+  if (
+    prevDeps.isOpen !== isOpen ||
+    prevDeps.workspace !== workspace ||
+    prevDeps.isOwner !== isOwner ||
+    prevDeps.isTeam !== isTeam
+  ) {
+    setPrevDeps({ isOpen, workspace, isOwner, isTeam });
     if (isOpen && workspace) {
       setName(workspace.name);
       setErrorMsg(null);
@@ -73,9 +96,29 @@ export function WorkspaceSettingsDialog({
       setLatestCreatedInvite(null);
       setTransferTargetId('');
       if (isTeam && isOwner) {
-        loadInvitations(workspace.id);
+        setIsLoadingInvites(true);
       }
     }
+  }
+
+  const loadInvitations = async (wsId: string) => {
+    setIsLoadingInvites(true);
+    const list = await requestInvitations(wsId);
+    if (list) setInvitations(list);
+    setIsLoadingInvites(false);
+  };
+
+  useEffect(() => {
+    if (!isOpen || !workspace || !isTeam || !isOwner) return;
+    let cancelled = false;
+    requestInvitations(workspace.id).then((list) => {
+      if (cancelled) return;
+      if (list) setInvitations(list);
+      setIsLoadingInvites(false);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, workspace, isOwner, isTeam]);
 
   useEffect(() => {
@@ -87,21 +130,6 @@ export function WorkspaceSettingsDialog({
       dialog.close();
     }
   }, [isOpen]);
-
-  const loadInvitations = async (wsId: string) => {
-    setIsLoadingInvites(true);
-    try {
-      const res = await apiFetch(`/api/workspaces/${wsId}/invitations`);
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setInvitations(data.invitations || []);
-      }
-    } catch {
-      // Ignore
-    } finally {
-      setIsLoadingInvites(false);
-    }
-  };
 
   if (!isOpen || !workspace) return null;
 

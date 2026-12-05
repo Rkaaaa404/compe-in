@@ -24,50 +24,6 @@ export function InviteClient() {
   const [isAccepting, setIsAccepting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // 1. Capture token from URL hash on mount, persist to sessionStorage, clear URL hash
-  useEffect(() => {
-    let capturedToken: string | null = null;
-
-    if (typeof window !== 'undefined') {
-      const hash = window.location.hash;
-      const match = hash.match(/code=([a-f0-9]+)/i);
-      if (match && match[1]) {
-        capturedToken = match[1];
-        try {
-          sessionStorage.setItem('workspace-invite-token', capturedToken);
-        } catch {
-          // sessionStorage unavailable
-        }
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      } else {
-        try {
-          capturedToken = sessionStorage.getItem('workspace-invite-token');
-        } catch {
-          // ignore
-        }
-      }
-    }
-
-    if (capturedToken) {
-      setActiveToken(capturedToken);
-      setTokenInput(capturedToken);
-    }
-
-    // 2. Check auth
-    const supabase = createClient();
-    if (supabase) {
-      supabase.auth.getUser().then(({ data: { user } }) => {
-        setUser(user);
-        setIsCheckingAuth(false);
-        if (user && capturedToken) {
-          inspectToken(capturedToken);
-        }
-      });
-    } else {
-      setIsCheckingAuth(false);
-    }
-  }, []);
-
   const inspectToken = async (tok: string) => {
     setIsInspecting(true);
     setErrorMsg(null);
@@ -92,6 +48,48 @@ export function InviteClient() {
       setIsInspecting(false);
     }
   };
+
+  // 1. Capture token from URL hash on mount, persist to sessionStorage, clear URL hash
+  useEffect(() => {
+    let capturedToken: string | null = null;
+
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash;
+      const match = hash.match(/code=([a-f0-9]+)/i);
+      if (match && match[1]) {
+        capturedToken = match[1];
+        try {
+          sessionStorage.setItem('workspace-invite-token', capturedToken);
+        } catch {
+          // sessionStorage unavailable
+        }
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } else {
+        try {
+          capturedToken = sessionStorage.getItem('workspace-invite-token');
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    // 2. Check auth, then apply the captured token (the form is hidden until then)
+    const supabase = createClient();
+    const userPromise = supabase
+      ? supabase.auth.getUser().then(({ data: { user } }) => user)
+      : Promise.resolve(null);
+    userPromise.then((user) => {
+      if (capturedToken) {
+        setActiveToken(capturedToken);
+        setTokenInput(capturedToken);
+      }
+      setUser(user);
+      setIsCheckingAuth(false);
+      if (user && capturedToken) {
+        inspectToken(capturedToken);
+      }
+    });
+  }, []);
 
   const handleManualInspect = (e: React.FormEvent) => {
     e.preventDefault();
