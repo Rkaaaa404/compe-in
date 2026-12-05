@@ -79,6 +79,11 @@ type ViewMode = 'compact' | 'expanded' | 'fullscreen';
 export function ChatWidget() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    if (pathname === '/login') setIsOpen(false);
+  }
   const [viewMode, setViewMode] = useState<ViewMode>('compact');
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
@@ -190,15 +195,12 @@ export function ChatWidget() {
     }
   }, [messages, isOpen]);
 
-  // Close and cleanup when navigating to /login
+  // Release the scroll lock when navigating to /login (the chat closes above)
   useEffect(() => {
     if (pathname === '/login') {
-      if (isOpen) {
-        setIsOpen(false);
-      }
       document.body.style.overflow = '';
     }
-  }, [pathname, isOpen]);
+  }, [pathname]);
 
   const openChat = () => {
     setIsOpen(true);

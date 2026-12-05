@@ -492,7 +492,6 @@ export function AdminUsersTab({ currentUserEmail }: { currentUserEmail?: string 
 
 function AccessAllowlistCard({ currentUserEmail }: { currentUserEmail?: string | null }) {
   const [settings, setSettings] = useState<AdminAccessSettings | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toggling, setToggling] = useState(false);
   const [emailInput, setEmailInput] = useState('');
@@ -500,10 +499,11 @@ function AccessAllowlistCard({ currentUserEmail }: { currentUserEmail?: string |
   const [adding, setAdding] = useState(false);
   const [removingEmail, setRemovingEmail] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [loadedToken, setLoadedToken] = useState<number | null>(null);
+  const loading = loadedToken !== reloadToken;
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setLoading(true);
     fetchAdminAccessSettings(ctrl.signal)
       .then((res) => {
         setSettings(res);
@@ -513,7 +513,9 @@ function AccessAllowlistCard({ currentUserEmail }: { currentUserEmail?: string |
         if (err instanceof Error && err.name === 'AbortError') return;
         setError(err instanceof Error ? err.message : 'Gagal memuat pengaturan akses');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!ctrl.signal.aborted) setLoadedToken(reloadToken);
+      });
     return () => ctrl.abort();
   }, [reloadToken]);
 
